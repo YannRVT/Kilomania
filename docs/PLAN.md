@@ -9,7 +9,9 @@ Décisions durables qui s'appliquent à toutes les phases :
 - **Autorité serveur** : l'app n'envoie que des intentions (choisir une étape, mettre en file, changer d'itinéraire, manger, mettre en pause, reprendre, régler le coucher, réveiller). Le serveur vérifie, calcule et renvoie l'état du coureur et une **chronologie** d'environ 6 h (heure, position, énergie, vitesse, statut) que l'app anime. L'app ne contient aucune formule de jeu. L'horloge de référence est celle du serveur.
 - **Simulation paresseuse** : l'état est avancé jusqu'à « maintenant » seulement à la demande (ouverture, action, classement, notification). Aucune boucle par joueur.
 - **Moteur unique** : un seul moteur de jeu en TypeScript, utilisé par le simulateur d'équilibrage et par les fonctions serveur. Déterministe : même état de départ + même graine météo = même chronologie.
-- **Stack** : app Flutter (Android, iOS) avec carte MapLibre ; Supabase (auth, Postgres + PostGIS, fonctions serveur) ; routeur vélo auto-hébergé (GraphHopper par défaut) ; RevenueCat pour les achats ; Firebase Cloud Messaging pour le push.
+- **Stack** : app React Native avec Expo (Android, iOS), en TypeScript, avec carte MapLibre ; Supabase (auth, Postgres + PostGIS, fonctions serveur) ; routeur vélo auto-hébergé (GraphHopper par défaut) ; RevenueCat pour les achats ; Firebase Cloud Messaging pour le push.
+  - *Pourquoi Expo plutôt que Flutter (2 décembre 2026)* : une seule langue, TypeScript, pour l'app, le moteur et les fonctions serveur (types de l'état et de la chronologie partagés) ; test sur iPhone sans passer par l'App Store pendant le développement. L'app ne contient toujours aucune formule de jeu : elle n'importe que les types du moteur.
+  - MapLibre et RevenueCat sont des modules natifs, absents d'Expo Go : à partir de la phase 2, on teste avec un *development build* (voir le README, « Tester sur iPhone »).
 - **Frontières des services tiers** :
   - le routeur fournit uniquement la forme du tracé ;
   - l'altitude, les pentes, le D+ et les catégories de cols viennent de notre traitement (BD ALTI 25 m, segments de 100 m), figés en base ;
@@ -32,13 +34,13 @@ Le moteur de jeu (vitesse, énergie, estomac, fringale, nuit calquée, XP, nivea
 
 ### Critères d'acceptation
 
-- [ ] **P1-C1** : Le développeur lance la commande de simulation, il voit un tableau de 30 jours par profil avec km, D+, pignons gagnés, pignons dépensés et niveau.
-- [ ] **P1-C2** : Le développeur lance la commande, il voit une synthèse qui indique pour chaque critère d'équilibre du PRD (premier équipement, plafond d'équipement, écart acheteur, écart joueur météo) la valeur obtenue et « OK » ou « HORS CIBLE ».
-- [ ] **P1-C3** : Le développeur lance deux fois la commande avec la même graine, il voit deux sorties identiques.
-- [ ] **P1-C4** : Le développeur change la graine, il voit une météo différente et des km différents pour le joueur météo.
-- [ ] **P1-C5** : Le développeur modifie un paramètre (par exemple 10 pignons par km), il voit les résultats changer sans modification du moteur.
-- [ ] **P1-C6** : Le développeur simule un coureur niveau 50 équipé au maximum, en forme et vent de dos sur le plat, il voit une vitesse qui ne dépasse jamais 52 km/h.
-- [ ] **P1-C7** : Le développeur simule le profil passif, il voit le coureur passer en fringale à 0 % et repartir seul à 30 %.
+- [x] **P1-C1** : Le développeur lance la commande de simulation, il voit un tableau de 30 jours par profil avec km, D+, pignons gagnés, pignons dépensés et niveau.
+- [x] **P1-C2** : Le développeur lance la commande, il voit une synthèse qui indique pour chaque critère d'équilibre du PRD (premier équipement, plafond d'équipement, écart acheteur, écart joueur météo) la valeur obtenue et « OK » ou « HORS CIBLE ».
+- [x] **P1-C3** : Le développeur lance deux fois la commande avec la même graine, il voit deux sorties identiques.
+- [x] **P1-C4** : Le développeur change la graine, il voit une météo différente et des km différents pour le joueur météo.
+- [x] **P1-C5** : Le développeur modifie un paramètre (par exemple 10 pignons par km), il voit les résultats changer sans modification du moteur.
+- [x] **P1-C6** : Le développeur simule un coureur niveau 50 équipé au maximum, en forme et vent de dos sur le plat, il voit une vitesse qui ne dépasse jamais 52 km/h.
+- [x] **P1-C7** : Le développeur simule le profil passif, il voit le coureur passer en fringale à 0 % et repartir seul à 30 %.
 
 ### Invariants
 

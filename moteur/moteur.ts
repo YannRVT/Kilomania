@@ -69,6 +69,7 @@ export function creerCoureur(t: Minute, p: Parametres, decalageHoraireMin = 0): 
     musette: { gel: 0, barre: 0 },
     equipement,
     ravitoAutoJusqua: t,
+    dernierRavitoAuto: null,
     packsAchetes: 0,
   };
 }
@@ -357,10 +358,16 @@ function energieAVenir(e: EtatCoureur): number {
   return e.energie + e.barres.reduce((a, b) => a + b.restant, 0);
 }
 
-/** Ravito automatique : mange dès que c'est utile, dans la limite de l'estomac et de la musette. */
+/**
+ * Ravito automatique : fait ce qu'un joueur actif fait à la main. Il relance une fringale
+ * au gel tout de suite, et sinon passe toutes les `intervalleMin` minutes manger ce qui est
+ * utile, dans la limite de l'estomac et de la musette.
+ */
 function ravitoAuto(e: EtatCoureur, p: Parametres, s: Sortie) {
   if (e.t >= e.ravitoAutoJusqua || e.statut === "nuit") return;
   if (e.fringale && !refusManger(e, "gel", p)) manger(e, "gel", true, p, s);
+  if (e.dernierRavitoAuto !== null && e.t - e.dernierRavitoAuto < p.options.ravitoAutoIntervalleMin) return;
+  e.dernierRavitoAuto = e.t;
   while (!refusManger(e, "barre", p) && energieAVenir(e) + p.ravito.barre.energie <= 100) manger(e, "barre", true, p, s);
   if (e.energie < 20 && !refusManger(e, "gel", p) && energieAVenir(e) + p.ravito.gel.energie <= 100)
     manger(e, "gel", true, p, s);

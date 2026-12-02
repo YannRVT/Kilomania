@@ -213,6 +213,7 @@ Public secondaire : des adolescents fans de vélo, accueillis avec des protectio
 
 - Prévision exacte à 6 h, puis fourchette jusqu'à 24 h, puis tendance jusqu'à 48 h. La météo réelle reste toujours dans la fourchette annoncée.
 - Tous les coureurs d'une même zone ont la même météo à la même heure.
+- Le vent de face coûte de l'énergie et le vent de dos en fait gagner : la consommation par km est divisée par le facteur de vent, à la puissance 1,5 (réglé au simulateur, phase 1). Sans cette règle, l'énergie limite la distance et la météo ne rapporte presque rien.
 
 **Écrans**
 
@@ -244,12 +245,12 @@ Public secondaire : des adolescents fans de vélo, accueillis avec des protectio
 - Packs de pignons : Bidon 0,99 € (1 000), Musette 4,99 € (5 500), Sacoche 9,99 € (12 000), Coffre de voiture suiveuse 19,99 € (26 000), Camion d'équipe 49,99 € (70 000).
 - Premier achat : pignons doublés, une fois par compte.
 - Prix en euros affichés à côté des pignons.
-- Ravito automatique : 300 pignons pour 24 h ou 6 000 pignons pour 30 jours.
+- Ravito automatique : 300 pignons pour 24 h ou 6 000 pignons pour 30 jours. Il relance une fringale au gel tout de suite et, sinon, passe toutes les 2 h, comme un joueur actif.
 - Stats avancées et export de trace : 4 000 pignons, définitif.
 
 **Équipement et cosmétiques**
 
-- Équipement par niveau : 1 500, 4 000 ou 8 000 pignons.
+- Équipement par niveau : 1 500, 5 000 ou 13 000 pignons (78 000 pour le plafond, réglé au simulateur, phase 1).
 - Bonus total plafonné à +5 % de vitesse et −5 % de consommation.
 - Cosmétiques de 500 à 20 000 pignons.
 
@@ -263,6 +264,7 @@ Public secondaire : des adolescents fans de vélo, accueillis avec des protectio
 
 - **Hypothèses non vérifiées :** la place libre sur le marché, l'appétit du public prouvé par les jeux de voile virtuelle, les taux de conversion (2 à 5 %) et les seuils de rétention. Ce sont des repères généraux, non sourcés.
 - **Équilibrage à recalculer au simulateur :** profils de joueurs, journée type, ratio de l'économie, gain du joueur météo, choix de 5 ou 10 pignons par km.
+- **Équilibrage de la phase 1 (2 décembre 2026) :** avec les trois réglages ci-dessus (vent sur la consommation, ravito automatique toutes les 2 h, équipement à 1 500 / 5 000 / 13 000), les quatre critères d'équilibre sont dans la cible : premier équipement au jour 5, plafond en 13,6 semaines, acheteur +2,0 % et joueur météo +12,0 % de km (moyenne de 8 graines). Le GDD garde les valeurs d'avant.
 - **Dépendances à vérifier :** licences d'usage commercial des données publiques d'altitude et de cartographie, règles des stores sur les achats intégrés et les mineurs.
 - **Juridique :** dépôt de la marque Kilomania à l'INPI (classes 9 et 41, voire 28), avec une vigilance sur l'app Cyclomania au nom proche ; relecture de la politique de confidentialité (RGPD, consentement parental).
 - **Moyens :** développement seul, à temps partiel, avec Claude Code. Environ 10 semaines jusqu'au test fermé et 18 semaines jusqu'à la monétisation : ce sont des estimations.

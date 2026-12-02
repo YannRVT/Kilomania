@@ -7,30 +7,48 @@
 //   npm run simule -- --journal passif --jour 1  événements d'un profil (fringale, reprise…)
 //   npm run simule -- vitesse                    vitesse maximale possible (niveau 50, tout au max)
 import { parseArgs } from "node:util";
-import { facteurPente } from "../moteur/regles.ts";
-import { vitesse } from "../moteur/regles.ts";
+import { facteurPente, vitesse } from "../moteur/regles.ts";
 import { EMPLACEMENTS, type Parametres } from "../moteur/parametres.ts";
 import { chargerParametres } from "./parametres.ts";
 import { journal, resumeMeteo, synthese, tableauProfil } from "./rapport.ts";
-import { debutSimulation, PROFILS, simulerProfil, type NomProfil, type ResultatProfil } from "./simulation.ts";
+import { simulerRapport } from "./rapport-complet.ts";
+import { debutSimulation, PROFILS, simulerProfil, type NomProfil } from "./simulation.ts";
 
-const { values, positionals } = parseArgs({
-  allowPositionals: true,
-  options: {
-    graine: { type: "string" },
-    jours: { type: "string" },
-    param: { type: "string", multiple: true },
-    params: { type: "string" },
-    journal: { type: "string" },
-    jour: { type: "string" },
-    aide: { type: "boolean", short: "h" },
-  },
-});
+const USAGE =
+  "Usage : npm run simule -- [vitesse] [--graine N] [--jours N] [--param chemin=valeur]… [--params fichier.json] [--journal profil --jour N]";
+
+function erreur(message: string): never {
+  console.error(`✗ ${message}`);
+  process.exit(2);
+}
+
+let arguments_: ReturnType<typeof lireArguments>;
+function lireArguments() {
+  return parseArgs({
+    allowPositionals: true,
+    options: {
+      graine: { type: "string" },
+      jours: { type: "string" },
+      param: { type: "string", multiple: true },
+      params: { type: "string" },
+      journal: { type: "string" },
+      jour: { type: "string" },
+      aide: { type: "boolean", short: "h" },
+    },
+  });
+}
+try {
+  arguments_ = lireArguments();
+} catch (e) {
+  const option = /'([^']+)'/.exec((e as Error).message)?.[1];
+  erreur(`${option ? `Option inconnue ou incomplète : ${option}` : (e as Error).message}\n  ${USAGE}`);
+}
+const { values, positionals } = arguments_;
+if (positionals.length > 1 || (positionals[0] !== undefined && positionals[0] !== "vitesse"))
+  erreur(`Sous-commande inconnue : ${positionals.join(" ")} (seule « vitesse » existe)\n  ${USAGE}`);
 
 if (values.aide) {
-  console.log(
-    "Usage : npm run simule -- [vitesse] [--graine N] [--jours N] [--param chemin=valeur]… [--params fichier.json] [--journal profil --jour N]",
-  );
+  console.log(USAGE);
   process.exit(0);
 }
 
@@ -78,30 +96,24 @@ if (!Number.isInteger(graine) || !Number.isInteger(jours) || jours < 1) {
   process.exit(2);
 }
 
-const resultats = {} as Record<NomProfil, ResultatProfil>;
-for (const profil of PROFILS) {
-  resultats[profil] = simulerProfil(profil, p, {
-    graine,
-    jours,
-    joursMaxPlafond: profil === "actif" ? p.simulation.joursMaxPlafond : undefined,
-  });
-}
-
-console.log(`Kilomania — simulateur d'équilibrage · graine ${graine} · ${jours} jours · départ ${p.simulation.dateDepart.slice(0, 10)}`);
-
+if (values.jour !== undefined && !values.journal) erreur("--jour s'utilise avec --journal <profil>.");
 if (values.journal) {
   const profil = values.journal as NomProfil;
-  if (!PROFILS.includes(profil)) {
-    console.error(`✗ Profil inconnu : ${profil} (${PROFILS.join(", ")})`);
-    process.exit(2);
-  }
+  if (!PROFILS.includes(profil)) erreur(`Profil inconnu : ${profil} (${PROFILS.join(", ")})`);
   const jour = Number(values.jour ?? 1);
+  if (!Number.isInteger(jour) || jour < 1 || jour > jours)
+    erreur(`--jour doit être un entier entre 1 et ${jours} (la durée simulée ; voir --jours).`);
+  const r = simulerProfil(profil, p, { graine, jours });
   const debut = debutSimulation(p);
+  console.log(`Kilomania — simulateur d'équilibrage · graine ${graine} · ${jours} jours · départ ${p.simulation.dateDepart.slice(0, 10)}`);
   console.log(`\n■ Journal du profil ${profil}, jour ${jour}\n`);
-  console.log(journal(resultats[profil].evenements, p.simulation.decalageHoraireMin, debut, debut + (jour - 1) * 1440, debut + jour * 1440));
+  console.log(journal(r.evenements, p.simulation.decalageHoraireMin, debut, debut + (jour - 1) * 1440, debut + jour * 1440));
   process.exit(0);
 }
 
-for (const profil of PROFILS) console.log(tableauProfil(resultats[profil], jours));
-console.log(synthese(resultats, p, jours));
+const rapport = await simulerRapport(p, graine, jours);
+
+console.log(`Kilomania — simulateur d'équilibrage · graine ${graine} · ${jours} jours · départ ${p.simulation.dateDepart.slice(0, 10)}`);
+for (const profil of PROFILS) console.log(tableauProfil(rapport.principal[profil], jours));
+console.log(synthese(rapport, p));
 console.log(resumeMeteo(graine, p, debutSimulation(p), jours));

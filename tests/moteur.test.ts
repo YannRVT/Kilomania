@@ -196,3 +196,15 @@ test("changement d'itinéraire : un toutes les 10 minutes, étape et file chang�
   assert.equal(r2.refus?.code, "changement");
   assert.equal(r2.refus?.attenteMin, 6);
 });
+
+test("ravito automatique : passe toutes les 2 h, mais relance une fringale au gel tout de suite", () => {
+  const e = { ...coureurEnRoute(), musette: { gel: 20, barre: 20 }, ravitoAutoJusqua: T0 + 3 * 1440 };
+  const r = avancer(e, T0 + 23 * 60, ctx);
+  const passages = [...new Set(r.evenements.filter((x) => x.type === "manger" && x.auto && x.aliment === "barre").map((x) => x.t))];
+  assert.ok(passages.length >= 2, "plusieurs passages dans la journée");
+  for (let i = 1; i < passages.length; i++) assert.ok(passages[i] - passages[i - 1] >= p.options.ravitoAutoIntervalleMin);
+  for (const f of r.evenements.filter((x) => x.type === "statut" && x.vers === "fringale")) {
+    const gel = r.evenements.find((x) => x.type === "manger" && x.aliment === "gel" && x.t >= f.t);
+    assert.ok(gel && gel.t - f.t <= 1, "gel dans la minute qui suit la fringale");
+  }
+});

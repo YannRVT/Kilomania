@@ -95,3 +95,14 @@ test("P1-C7 (commande) : le journal du passif montre la fringale à 0 % et la re
   assert.match(sortie, /roule → fringale \(énergie 0,0 %\)/);
   assert.match(sortie, /fringale → roule \(énergie 30,\d %\)/);
 });
+
+test("erreurs de saisie : un message ✗ d'une ligne, code 2, sans trace de pile", async () => {
+  for (const args of [["--frobnicate"], ["--graine"], ["vitese"], ["--journal", "passif", "--jour", "99"], ["--journal", "inconnu"], ["--jour", "2"]]) {
+    await assert.rejects(simule(...args), (e: { code: number; stderr: string }) => {
+      assert.equal(e.code, 2, args.join(" "));
+      assert.match(e.stderr, /^✗ /, args.join(" "));
+      assert.doesNotMatch(e.stderr, /node:internal|at .*\(/, args.join(" "));
+      return true;
+    });
+  }
+});

@@ -26,7 +26,7 @@
     "recupJourParH": 5,
     "recupNuitParH": 12.5,
     "repriseFringale": 30,
-    "ventSurConsommation": 0
+    "ventSurConsommation": 1.5
   },
   "estomac": { "capacite": 50, "digestionParH": 5 },
   "ravito": {
@@ -54,12 +54,12 @@
     "plafondVitessePct": 5,
     "plafondConsoPct": 5,
     "emplacements": {
-      "velo": { "prix": [1500, 4000, 8000], "niveauRequis": 1, "vitessePct": [1, 2, 3] },
-      "roues": { "prix": [1500, 4000, 8000], "niveauRequis": 10, "vitessePlatPct": [0.5, 1, 2] },
-      "casque": { "prix": [1500, 4000, 8000], "niveauRequis": 10, "consoPct": [1, 2, 3] },
-      "chaussures": { "prix": [1500, 4000, 8000], "niveauRequis": 20, "vitesseMonteePct": [2, 4, 6] },
+      "velo": { "prix": [1500, 5000, 13000], "niveauRequis": 1, "vitessePct": [1, 2, 3] },
+      "roues": { "prix": [1500, 5000, 13000], "niveauRequis": 10, "vitessePlatPct": [0.5, 1, 2] },
+      "casque": { "prix": [1500, 5000, 13000], "niveauRequis": 10, "consoPct": [1, 2, 3] },
+      "chaussures": { "prix": [1500, 5000, 13000], "niveauRequis": 20, "vitesseMonteePct": [2, 4, 6] },
       "eclairage": { "prix": [1500], "niveauRequis": 5, "supprimeObscurite": true },
-      "bidon": { "prix": [1500, 4000, 8000], "niveauRequis": 20, "consoPct": [0.5, 1, 2] }
+      "bidon": { "prix": [1500, 5000, 13000], "niveauRequis": 20, "consoPct": [0.5, 1, 2] }
     }
   },
   "profilsCoureur": {
@@ -68,7 +68,7 @@
     "aventurier": { "seuilsVilles": [25, 100, 300], "fileMax": [4, 5, 6] }
   },
   "itineraire": { "fileMax": 3, "delaiChangementMin": 10 },
-  "options": { "ravitoAuto24hPrix": 300, "ravitoAuto30jPrix": 6000 },
+  "options": { "ravitoAuto24hPrix": 300, "ravitoAuto30jPrix": 6000, "ravitoAutoIntervalleMin": 120 },
   "packs": [
     { "nom": "Bidon", "euros": 0.99, "pignons": 1000 },
     { "nom": "Musette", "euros": 4.99, "pignons": 5500 },
@@ -101,6 +101,7 @@
     "graine": 1,
     "jours": 30,
     "joursMaxPlafond": 224,
+    "grainesEcarts": 8,
     "dateDepart": "2027-04-05T00:00:00Z",
     "decalageHoraireMin": 120
   },

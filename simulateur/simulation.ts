@@ -58,6 +58,9 @@ export interface ResultatProfil {
   plafondJour: number | null;
 }
 
+/** Ce que le rapport utilise d'une simulation (sans le journal complet). */
+export type ResumeProfil = Pick<ResultatProfil, "profil" | "jours" | "premierEquipementJour" | "plafondJour">;
+
 export interface OptionsSimulation {
   graine: number;
   jours: number;

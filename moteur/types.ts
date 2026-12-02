@@ -83,6 +83,8 @@ export interface EtatCoureur {
   musette: { gel: number; barre: number };
   equipement: NiveauxEquipement;
   ravitoAutoJusqua: Minute;
+  /** Dernier passage du ravito automatique. */
+  dernierRavitoAuto: Minute | null;
   /** Nombre de packs de pignons achetés (le premier est doublé). */
   packsAchetes: number;
 }

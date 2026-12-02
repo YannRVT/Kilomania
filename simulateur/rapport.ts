@@ -2,7 +2,8 @@
 import { creerMeteo } from "../moteur/meteo.ts";
 import type { Parametres } from "../moteur/parametres.ts";
 import type { Evenement } from "../moteur/types.ts";
-import { LIBELLES, type LigneJour, type NomProfil, type ResultatProfil } from "./simulation.ts";
+import type { Rapport } from "./rapport-complet.ts";
+import { LIBELLES, type LigneJour, type NomProfil, type ResumeProfil } from "./simulation.ts";
 
 const nombre = (n: number, decimales = 0) =>
   n
@@ -33,7 +34,7 @@ export function totaux(jours: LigneJour[]) {
   };
 }
 
-export function tableauProfil(r: ResultatProfil, jours: number): string {
+export function tableauProfil(r: ResumeProfil, jours: number): string {
   const lignes = r.jours.slice(0, jours);
   const t = totaux(lignes);
   const corps = lignes.map((l) => [
@@ -81,16 +82,34 @@ export interface Critere {
   ok: boolean;
 }
 
-export function criteres(resultats: Record<NomProfil, ResultatProfil>, p: Parametres, jours: number): Critere[] {
-  const c = p.cibles;
-  const km = (n: NomProfil) => totaux(resultats[n].jours.slice(0, jours)).km;
-  const actif = resultats.actif;
-  const ecart = (n: NomProfil) => (km(n) / km("actif") - 1) * 100;
+/** Écart de km d'un profil sur le gratuit actif, en %, sur les `jours` premiers jours. */
+function ecart(resultats: Record<NomProfil, ResumeProfil>, n: NomProfil, jours: number): number {
+  const km = (x: NomProfil) => totaux(resultats[x].jours.slice(0, jours)).km;
+  return (km(n) / km("actif") - 1) * 100;
+}
 
+/** Écart moyen sur toutes les graines du rapport, avec le minimum et le maximum. */
+export function ecartMoyen(r: Rapport, n: NomProfil): { moyenne: number; min: number; max: number } {
+  const valeurs = r.parGraine.map((g) => ecart(g.resultats, n, r.jours));
+  return {
+    moyenne: valeurs.reduce((a, v) => a + v, 0) / valeurs.length,
+    min: Math.min(...valeurs),
+    max: Math.max(...valeurs),
+  };
+}
+
+export function criteres(r: Rapport, p: Parametres): Critere[] {
+  const c = p.cibles;
+  const actif = r.principal.actif;
   const premier = actif.premierEquipementJour;
   const plafondSem = actif.plafondJour === null ? null : actif.plafondJour / 7;
-  const eAch = ecart("acheteur");
-  const eMet = ecart("meteo");
+  const nbGraines = r.parGraine.length;
+  const libelleEcart = (e: { moyenne: number; min: number; max: number }) =>
+    nbGraines > 1
+      ? `${signe(e.moyenne)} de km (${nbGraines} graines : ${signe(e.min)} à ${signe(e.max)})`
+      : `${signe(e.moyenne)} de km`;
+  const eAch = ecartMoyen(r, "acheteur");
+  const eMet = ecartMoyen(r, "meteo");
   return [
     {
       nom: "Premier équipement (gratuit actif)",
@@ -106,21 +125,22 @@ export function criteres(resultats: Record<NomProfil, ResultatProfil>, p: Parame
     },
     {
       nom: "Écart acheteur / gratuit actif",
-      valeur: `${signe(eAch)} de km`,
+      valeur: libelleEcart(eAch),
       cible: `≤ +${c.ecartAcheteurMaxPct} %`,
-      ok: eAch <= c.ecartAcheteurMaxPct,
+      ok: eAch.moyenne <= c.ecartAcheteurMaxPct,
     },
     {
       nom: "Écart joueur météo / gratuit actif",
-      valeur: `${signe(eMet)} de km`,
+      valeur: libelleEcart(eMet),
       cible: `+${c.ecartMeteoPct[0]} à +${c.ecartMeteoPct[1]} %`,
-      ok: eMet >= c.ecartMeteoPct[0] && eMet <= c.ecartMeteoPct[1],
+      ok: eMet.moyenne >= c.ecartMeteoPct[0] && eMet.moyenne <= c.ecartMeteoPct[1],
     },
   ];
 }
 
-export function synthese(resultats: Record<NomProfil, ResultatProfil>, p: Parametres, jours: number): string {
-  const lignes = criteres(resultats, p, jours).map((c) => [c.nom, c.valeur, c.cible, c.ok ? "OK" : "HORS CIBLE"]);
+export function synthese(r: Rapport, p: Parametres): string {
+  const { principal: resultats, jours } = r;
+  const lignes = criteres(r, p).map((c) => [c.nom, c.valeur, c.cible, c.ok ? "OK" : "HORS CIBLE"]);
   const t = (n: NomProfil) => totaux(resultats[n].jours.slice(0, jours));
   const actif = t("actif");
   const coutRavitoMax = ((p.estomac.digestionParH * 24) / p.ravito.gel.estomac) * p.ravito.gel.prix;
@@ -142,7 +162,11 @@ export function synthese(resultats: Record<NomProfil, ResultatProfil>, p: Parame
   return (
     `\n■ Synthèse des critères d'équilibre (PRD)\n\n` +
     tableau(["Critère", "Valeur obtenue", "Cible", "Verdict"], lignes, new Set([0, 1, 2, 3])) +
-    `\n\n■ Moyennes par jour sur ${jours} jours\n\n` +
+    (r.parGraine.length > 1
+      ? `\n\nLes écarts sont la moyenne de ${r.parGraine.length} graines (${r.parGraine[0].graine} à ${r.parGraine.at(-1)!.graine}) : ` +
+        `sur 30 jours, la chance du vent fait varier l'écart d'une graine à l'autre.`
+      : "") +
+    `\n\n■ Moyennes par jour sur ${jours} jours (graine ${r.graine})\n\n` +
     tableau(
       ["Profil", "Km", "D+ (m)", "Gagnés", "Dépensés", "h route", "h fringale", "Ravito", "Niveau final", "Km vs actif"],
       indicateurs,

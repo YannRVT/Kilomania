@@ -5,7 +5,8 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { chargerParametres } from "./parametres.ts";
 import { criteres } from "./rapport.ts";
-import { LIBELLES, PROFILS, simulerProfil, type NomProfil, type ResultatProfil } from "./simulation.ts";
+import { simulerRapport } from "./rapport-complet.ts";
+import { LIBELLES, PROFILS } from "./simulation.ts";
 
 const { values } = parseArgs({
   options: { graine: { type: "string" }, sortie: { type: "string" }, param: { type: "string", multiple: true } },
@@ -14,13 +15,8 @@ const p = chargerParametres({ surcharges: values.param });
 const graine = Number(values.graine ?? p.simulation.graine);
 const jours = p.simulation.jours;
 
-const resultats = {} as Record<NomProfil, ResultatProfil>;
-for (const profil of PROFILS)
-  resultats[profil] = simulerProfil(profil, p, {
-    graine,
-    jours,
-    joursMaxPlafond: profil === "actif" ? p.simulation.joursMaxPlafond : undefined,
-  });
+const rapport = await simulerRapport(p, graine, jours);
+const resultats = rapport.principal;
 
 const arrondi = (n: number, d = 1) => Math.round(n * 10 ** d) / 10 ** d;
 const rows = PROFILS.flatMap((profil) =>
@@ -40,7 +36,7 @@ const rows = PROFILS.flatMap((profil) =>
     equipement: l.equipement || "",
   })),
 );
-const crit = criteres(resultats, p, jours).map((c) => ({ ...c, verdict: c.ok ? "OK" : "HORS CIBLE" }));
+const crit = criteres(rapport, p).map((c) => ({ ...c, verdict: c.ok ? "OK" : "HORS CIBLE" }));
 const code = readFileSync(fileURLToPath(import.meta.url), "utf8");
 const sortie = {
   rows,
