@@ -1,0 +1,700 @@
+# Plan : Kilomania — lancement v1.0 France
+
+> PRD source : `docs/PRD.md` (référence détaillée : `Kilomania — Game Design Document.md`)
+
+## Décisions architecturales
+
+Décisions durables qui s'appliquent à toutes les phases :
+
+- **Autorité serveur** : l'app n'envoie que des intentions (choisir une étape, mettre en file, changer d'itinéraire, manger, mettre en pause, reprendre, régler le coucher, réveiller). Le serveur vérifie, calcule et renvoie l'état du coureur et une **chronologie** d'environ 6 h (heure, position, énergie, vitesse, statut) que l'app anime. L'app ne contient aucune formule de jeu. L'horloge de référence est celle du serveur.
+- **Simulation paresseuse** : l'état est avancé jusqu'à « maintenant » seulement à la demande (ouverture, action, classement, notification). Aucune boucle par joueur.
+- **Moteur unique** : un seul moteur de jeu en TypeScript, utilisé par le simulateur d'équilibrage et par les fonctions serveur. Déterministe : même état de départ + même graine météo = même chronologie.
+- **Stack** : app Flutter (Android, iOS) avec carte MapLibre ; Supabase (auth, Postgres + PostGIS, fonctions serveur) ; routeur vélo auto-hébergé (GraphHopper par défaut) ; RevenueCat pour les achats ; Firebase Cloud Messaging pour le push.
+- **Frontières des services tiers** :
+  - le routeur fournit uniquement la forme du tracé ;
+  - l'altitude, les pentes, le D+ et les catégories de cols viennent de notre traitement (BD ALTI 25 m, segments de 100 m), figés en base ;
+  - les achats ne sont crédités qu'après vérification du reçu ;
+  - le push est programmé par le serveur à partir de la chronologie.
+- **Modèles clés** : `Joueur`, `Coureur`, `EtatCoureur` (position sur l'itinéraire, énergie, estomac, statut : roule / fringale / pause / repos / nuit, horodatage), `Etape`, `Itineraire` (segments de 100 m avec altitude et pente), `Chronologie`, `Ville`, `Col` (catégorie figée), `ZoneMeteo`, `Front`, `Badge`, `TransactionPignons` (journal de toutes les entrées et sorties), `Amitie`, `GroupeLigue`, `Achat`, `Equipement`, `Cosmetique`.
+- **Statuts du coureur** : `roule`, `fringale`, `pause`, `repos` (arrivé sans étape), `nuit`, `ferry`.
+- **Données géographiques** : villes et cols de France métropolitaine importés une fois, mise à jour mensuelle ; liste des lieux mythiques saisie à la main.
+- **Comptes** : authentification Supabase ; pseudo obligatoire ; tranche d'âge stockée (moins de 15 ans = compte « jeune »).
+
+---
+
+## Phase 1 : Moteur de simulation et rapport d'équilibrage
+
+**User stories** : aucune directement (critères de succès « Équilibre du jeu » du PRD)
+
+### Ce qu'on livre
+
+Le moteur de jeu (vitesse, énergie, estomac, fringale, nuit calquée, XP, niveaux, pignons, cols, villes) et le générateur de fronts météo, pilotés par une commande qui rejoue 30 jours de jeu pour quatre profils : passif, actif, acheteur, joueur météo. La commande sort un tableau jour par jour (km, D+, pignons gagnés et dépensés, niveau) et une synthèse des critères d'équilibre. Les paramètres (pignons par km, seuils de fringale, récupérations) sont réglables sans toucher au code du moteur.
+
+### Critères d'acceptation
+
+- [ ] **P1-C1** : Le développeur lance la commande de simulation, il voit un tableau de 30 jours par profil avec km, D+, pignons gagnés, pignons dépensés et niveau.
+- [ ] **P1-C2** : Le développeur lance la commande, il voit une synthèse qui indique pour chaque critère d'équilibre du PRD (premier équipement, plafond d'équipement, écart acheteur, écart joueur météo) la valeur obtenue et « OK » ou « HORS CIBLE ».
+- [ ] **P1-C3** : Le développeur lance deux fois la commande avec la même graine, il voit deux sorties identiques.
+- [ ] **P1-C4** : Le développeur change la graine, il voit une météo différente et des km différents pour le joueur météo.
+- [ ] **P1-C5** : Le développeur modifie un paramètre (par exemple 10 pignons par km), il voit les résultats changer sans modification du moteur.
+- [ ] **P1-C6** : Le développeur simule un coureur niveau 50 équipé au maximum, en forme et vent de dos sur le plat, il voit une vitesse qui ne dépasse jamais 52 km/h.
+- [ ] **P1-C7** : Le développeur simule le profil passif, il voit le coureur passer en fringale à 0 % et repartir seul à 30 %.
+
+### Invariants
+
+- L'énergie reste toujours entre 0 et 100 %.
+- L'estomac reste toujours entre 0 et 50 points.
+- L'énergie apportée par le ravito ne dépasse jamais environ 120 % par 24 h.
+- La vitesse sur le plat ne dépasse jamais 52 km/h, et 55 km/h en descente.
+- Déterminisme : même état de départ et même graine donnent la même chronologie.
+- Découpage : avancer de t0 à t2 donne le même état qu'avancer de t0 à t1 puis de t1 à t2.
+- Le solde de pignons est toujours égal à la somme des transactions.
+- Pendant la nuit, le coureur ne roule pas et ne mange pas.
+
+## Bloquée par
+
+Aucune — démarrable immédiatement.
+
+---
+
+## Phase 2 : Premier trajet de bout en bout
+
+**User stories** : US-3, US-6, US-7, US-8, US-16, US-17, US-19
+
+### Ce qu'on livre
+
+Le chemin le plus étroit qui traverse tout : un joueur crée un compte minimal avec un pseudo, son coureur apparaît à Paris (point zéro devant Notre-Dame), il voit les villes entre 5 et 150 km, consulte une étape (distance, D+, profil d'altitude, cols, durée estimée), la valide, et voit son coureur avancer en direct sur la carte avec sa trace. Le serveur calcule l'itinéraire sur les vraies routes, l'altitude via notre traitement, et renvoie une chronologie que l'app anime. Pas encore d'énergie (énergie fixe), de météo ni de file.
+
+### Critères d'acceptation
+
+- [ ] **P2-C1** : Un nouveau joueur saisit un pseudo, il voit son coureur sur la carte au point zéro devant Notre-Dame.
+- [ ] **P2-C2** : Un joueur saisit un pseudo déjà pris, il voit un message qui lui demande d'en choisir un autre.
+- [ ] **P2-C3** : Un joueur ouvre le choix d'étape, il voit uniquement des villes situées entre 5 et 150 km.
+- [ ] **P2-C4** : Un joueur touche une ville, il voit la distance, le D+, le profil d'altitude, la liste des cols et la durée estimée avant de valider.
+- [ ] **P2-C5** : Un joueur valide une étape, il voit son coureur avancer sur la carte le long de vraies routes, avec sa vitesse et l'heure d'arrivée prévue.
+- [ ] **P2-C6** : Un joueur ferme l'app 1 h puis la rouvre, il voit son coureur plus loin, à la position prévue par la chronologie, et la trace parcourue.
+- [ ] **P2-C7** : Le coureur atteint la ville d'arrivée, le joueur voit le coureur arrêté sur la ville.
+- [ ] **P2-C8** : Un joueur choisit une destination inaccessible à vélo, il voit un message d'erreur et aucune étape n'est créée.
+- [ ] **P2-C9** : Un joueur valide l'étape et ouvre l'écran Carte, il voit toutes les actions de la session accessibles sans changer d'onglet.
+
+### Invariants
+
+- La position du coureur est toujours sur le tracé de son étape.
+- La distance affichée avant validation est égale à la distance parcourue à l'arrivée.
+
+## Bloquée par
+
+- Phase 1
+
+---
+
+## Phase 3 : Énergie, fringale, estomac, gel et barre
+
+**User stories** : US-20, US-21, US-22, US-23, US-25, US-26, US-64
+
+### Ce qu'on livre
+
+L'énergie se vide avec la distance et le dénivelé, la vitesse baisse sous 50 % et sous 20 %, la fringale arrête le coureur à 0 % et il repart seul à 30 %. Le joueur achète des gels et des barres en pignons dans l'écran Ravito, les donne à son coureur depuis la Carte, et voit l'estomac se remplir puis se digérer. Un solde de pignons de départ permet de tester.
+
+### Critères d'acceptation
+
+- [ ] **P3-C1** : Un joueur regarde la Carte, il voit les jauges d'énergie et d'estomac de son coureur.
+- [ ] **P3-C2** : Un joueur donne un gel, il voit l'énergie monter de 25 % immédiatement et l'estomac de 25 points.
+- [ ] **P3-C3** : Un joueur donne une barre, il voit l'énergie monter progressivement jusqu'à +15 % en 2 h et l'estomac de 15 points.
+- [ ] **P3-C4** : Un joueur tente de manger avec l'estomac trop plein, il voit un refus avec le temps d'attente avant de pouvoir manger.
+- [ ] **P3-C5** : Un coureur atteint 0 % d'énergie, le joueur voit le statut « fringale » et le coureur arrêté sur la carte.
+- [ ] **P3-C6** : Un coureur en fringale atteint 30 % sans intervention, le joueur voit le coureur repartir seul.
+- [ ] **P3-C7** : Un joueur donne un gel pendant une fringale, il voit le coureur repartir immédiatement.
+- [ ] **P3-C8** : Un joueur achète un gel dans l'écran Ravito, il voit son stock augmenter de 1 et ses pignons baisser de 200.
+- [ ] **P3-C9** : Un joueur sans pignons suffisants tente un achat de ravito, il voit combien il lui en manque.
+- [ ] **P3-C10** : Un joueur passe sous 50 % d'énergie, il voit la vitesse de son coureur baisser.
+
+### Invariants
+
+- L'énergie reste entre 0 et 100 % ; l'estomac entre 0 et 50.
+- Un aliment n'est jamais consommé sans être retiré du stock.
+- Un aliment refusé (estomac plein) n'est pas retiré du stock.
+
+## Bloquée par
+
+- Phase 2
+
+---
+
+## Phase 4 : Nuit calquée, pause et réveil anticipé
+
+**User stories** : US-27, US-28, US-29, US-30
+
+### Ce qu'on livre
+
+Le joueur règle son heure de coucher (20 h à 2 h, 8 h fixes, défaut 23 h). Le coureur s'endort et se réveille automatiquement, récupère pendant la nuit et obtient le bonus de forme après au moins 7 h. Le joueur peut réveiller son coureur plus tôt et le mettre en pause en journée.
+
+### Critères d'acceptation
+
+- [ ] **P4-C1** : Un nouveau joueur ouvre l'écran Nuit, il voit le coucher réglé à 23 h et le réveil à 7 h.
+- [ ] **P4-C2** : Un joueur choisit un coucher à 21 h, il voit le réveil prévu à 5 h et la mention « appliqué à partir de la nuit suivante ».
+- [ ] **P4-C3** : Un joueur tente de régler un coucher hors de la plage 20 h – 2 h, il ne peut pas le sélectionner.
+- [ ] **P4-C4** : Un joueur tente un deuxième changement d'heure le même jour, il voit un message indiquant quand il pourra le refaire.
+- [ ] **P4-C5** : L'heure de coucher arrive, le joueur voit son coureur au statut « nuit », arrêté.
+- [ ] **P4-C6** : Le coureur se réveille après 8 h de nuit commencée à 0 %, le joueur voit l'énergie à 100 % et le bonus de forme affiché.
+- [ ] **P4-C7** : Un joueur réveille son coureur après 5 h de nuit, il voit le coureur repartir sans bonus de forme.
+- [ ] **P4-C8** : Un joueur tente de donner un gel pendant la nuit, il voit un refus.
+- [ ] **P4-C9** : Un joueur met son coureur en pause, il voit le coureur arrêté et l'énergie remonter lentement ; il appuie sur « reprendre », le coureur repart.
+- [ ] **P4-C10** : Le joueur change le fuseau horaire de son téléphone, il voit l'heure de coucher suivre l'heure locale.
+
+### Invariants
+
+- Une nuit dure toujours au plus 8 h.
+- Aucun gain de km pendant la nuit ou la pause.
+
+## Bloquée par
+
+- Phase 3
+
+---
+
+## Phase 5 : File d'étapes et changements d'itinéraire
+
+**User stories** : US-9, US-10, US-11, US-12, US-13
+
+### Ce qu'on livre
+
+Le joueur choisit entre « le plus court » et « le plus montagneux » quand les deux existent, met jusqu'à 3 étapes en file, modifie gratuitement l'étape en cours ou la file (un changement toutes les 10 minutes). À l'arrivée sans étape suivante, le coureur passe au repos.
+
+### Critères d'acceptation
+
+- [ ] **P5-C1** : Un joueur consulte une étape qui a deux variantes, il voit « le plus court » et « le plus montagneux » avec leurs distances et D+ respectifs.
+- [ ] **P5-C2** : Un joueur ajoute 3 étapes en file, il voit les 3 étapes listées dans l'ordre et enchaînées sur la carte.
+- [ ] **P5-C3** : Un joueur tente d'ajouter une 4e étape, il voit un message indiquant la limite de 3.
+- [ ] **P5-C4** : Un joueur change l'étape en cours, il voit le coureur suivre le nouvel itinéraire depuis sa position actuelle, sans perte de pignons.
+- [ ] **P5-C5** : Un joueur tente un nouveau changement moins de 10 minutes après le précédent, il voit le temps restant avant le prochain changement possible.
+- [ ] **P5-C6** : Un coureur arrive sans étape suivante, le joueur voit le statut « repos » et l'énergie remonter lentement.
+- [ ] **P5-C7** : Un joueur supprime une étape de la file, il voit la file mise à jour et la carte redessinée.
+
+### Invariants
+
+- La file contient au plus 3 étapes (hors profil Aventurier).
+- Chaque étape de la file commence là où finit la précédente.
+
+## Bloquée par
+
+- Phase 2
+
+---
+
+## Phase 6 : Cols, villes, XP, niveaux et pignons
+
+**User stories** : US-35, US-36, US-41, US-46
+
+### Ce qu'on livre
+
+En roulant, le coureur gagne des pignons (km, D+, cols, nouvelles villes) et de l'XP (km, D+, sommeil), monte de niveau jusqu'à 50 et roule plus vite. Les gains réduits sont appliqués (col déjà passé à 25 %, ville déjà visitée à 0, D+ plafonné à 3 montées d'un même col par jour). L'écran Profil montre niveau, XP, km et D+ totaux et l'historique des étapes.
+
+### Critères d'acceptation
+
+- [ ] **P6-C1** : Un coureur atteint une ville pour la première fois, le joueur voit +20 pignons ; à la deuxième visite, aucun gain de ville.
+- [ ] **P6-C2** : Un coureur franchit un col pour la première fois, le joueur voit le gain plein tarif de sa catégorie ; à un passage suivant, 25 % de ce gain.
+- [ ] **P6-C3** : Un coureur monte un même col une 4e fois dans la journée, le joueur voit qu'aucun pignon de D+ n'est ajouté pour cette montée, alors que les km et l'XP le sont.
+- [ ] **P6-C4** : Un coureur dépasse le seuil d'XP d'un niveau, le joueur voit le nouveau niveau et la vitesse sur le plat augmentée.
+- [ ] **P6-C5** : Un joueur ouvre son Profil, il voit niveau, XP, km et D+ totaux et la liste de ses étapes passées.
+- [ ] **P6-C6** : Un nouveau joueur ouvre son Profil, il voit un historique vide avec une invitation à choisir sa première étape.
+- [ ] **P6-C7** : Un coureur niveau 50 gagne de l'XP, le joueur voit le niveau rester à 50.
+
+### Invariants
+
+- Le niveau ne diminue jamais et ne dépasse jamais 50.
+- L'XP totale ne diminue jamais.
+- Chaque gain de pignons correspond à une transaction enregistrée.
+
+## Bloquée par
+
+- Phase 3
+
+---
+
+## Phase 7 : Météo de base
+
+**User stories** : US-15, US-31
+
+### Ce qu'on livre
+
+La météo générée (fronts, vent, pluie, chaleur, neige en altitude) agit sur la vitesse et la consommation. Le joueur voit une icône météo sur la Carte et la prévision exacte à 6 h sur l'écran d'étape. Un col fermé par la neige est signalé avant la validation de l'étape.
+
+### Critères d'acceptation
+
+- [ ] **P7-C1** : Un joueur regarde la Carte, il voit une icône indiquant la météo actuelle à la position du coureur (vent et direction, pluie, température).
+- [ ] **P7-C2** : Un joueur consulte une étape, il voit la prévision heure par heure sur les 6 prochaines heures le long de l'itinéraire.
+- [ ] **P7-C3** : Un coureur roule vent de face, le joueur voit une vitesse plus faible qu'au même endroit sans vent.
+- [ ] **P7-C4** : Un joueur consulte une étape qui passe par un col fermé par la neige, il voit un avertissement avant de valider.
+- [ ] **P7-C5** : Deux joueurs sont dans la même zone à la même heure, ils voient la même météo.
+- [ ] **P7-C6** : Le joueur compare la prévision à 6 h et la météo constatée 6 h plus tard, il voit les mêmes conditions.
+
+### Invariants
+
+- Même zone et même heure donnent la même météo pour tous les joueurs.
+- La météo constatée est toujours égale à la prévision exacte à 6 h.
+
+## Bloquée par
+
+- Phase 1
+- Phase 2
+
+---
+
+## Phase 8 : Notifications push
+
+**User stories** : US-24, US-59, US-60, US-61, US-62, US-63
+
+### Ce qu'on livre
+
+Le serveur programme les notifications à partir de la chronologie, avec trois niveaux de priorité (agir, fierté, information), un plafond de 6 notifications de fierté par jour, un résumé des petits événements, le silence pendant la nuit du joueur et un anti-spam d'1 h par type. Chaque type est désactivable.
+
+### Critères d'acceptation
+
+- [ ] **P8-C1** : Le coureur passe sous 30 % d'énergie, le joueur reçoit une notification « énergie basse ».
+- [ ] **P8-C2** : Le coureur tombe en fringale, le joueur reçoit une notification, même s'il en a déjà reçu 6 de fierté dans la journée.
+- [ ] **P8-C3** : Le coureur arrive sans étape suivante, le joueur reçoit une notification.
+- [ ] **P8-C4** : Le coureur franchit un col HC, le joueur reçoit une notification de fierté ; au-delà de 6 dans la journée, il n'en reçoit plus.
+- [ ] **P8-C5** : Le coureur passe 3 cols mineurs et 2 villes, le joueur reçoit un seul résumé (« 3 cols et 2 villes depuis… »).
+- [ ] **P8-C6** : Un événement survient pendant la nuit du joueur, il ne reçoit rien la nuit et voit un résumé au réveil.
+- [ ] **P8-C7** : Deux événements du même type surviennent à 20 minutes d'écart, le joueur ne reçoit qu'une notification.
+- [ ] **P8-C8** : Un joueur désactive les notifications de col, il n'en reçoit plus.
+- [ ] **P8-C9** : Le joueur mange un gel avant le passage sous 30 %, il ne reçoit pas la notification « énergie basse » prévue.
+
+### Invariants
+
+- Aucune notification n'est envoyée pendant la nuit du joueur.
+- Au plus 6 notifications de fierté par jour.
+
+## Bloquée par
+
+- Phase 3
+- Phase 4
+- Phase 7
+
+---
+
+## Phase 9 : Inscription complète et comptes « jeune »
+
+**User stories** : US-1, US-2, US-4, US-5
+
+### Ce qu'on livre
+
+Le parcours d'inscription complet : choix homme ou femme, prénom, maillot et vélo de départ, tranche d'âge, tutoriel de 3 écrans. Les moins de 15 ans ont un compte « jeune » et leurs parents reçoivent une demande de consentement par e-mail.
+
+### Critères d'acceptation
+
+- [ ] **P9-C1** : Un nouveau joueur choisit homme ou femme, prénom, maillot et vélo, il voit son coureur avec ces choix sur la carte.
+- [ ] **P9-C2** : Un nouveau joueur termine l'inscription, il voit un tutoriel de 3 écrans, puis le choix de sa première étape.
+- [ ] **P9-C3** : Un joueur passe le tutoriel, il arrive directement sur le choix de sa première étape.
+- [ ] **P9-C4** : Un joueur de 15 ans ou plus s'inscrit, il obtient un compte normal.
+- [ ] **P9-C5** : Un joueur de moins de 15 ans s'inscrit et saisit l'e-mail d'un parent, le parent reçoit un e-mail de demande de consentement.
+- [ ] **P9-C6** : Le parent valide le consentement, le joueur voit son compte « jeune » actif.
+- [ ] **P9-C7** : Un coureur homme et une coureuse femme de même niveau roulent sur le même itinéraire, les joueurs voient la même vitesse.
+
+### Invariants
+
+- Les stats ne dépendent jamais du choix homme ou femme.
+
+## Bloquée par
+
+- Phase 2
+
+---
+
+## Phase 10 : Peloton anonyme et suivi sans réseau
+
+**User stories** : US-18, US-55 (cyclistes anonymes), US-56
+
+### Ce qu'on livre
+
+La carte montre jusqu'à 30 autres cyclistes anonymes dans la zone visible, qui avancent selon leur propre chronologie. Toucher un cycliste affiche son niveau, son étape en cours et ses badges récents. Sans réseau, l'app continue d'animer le coureur du joueur à partir de la dernière chronologie reçue.
+
+### Critères d'acceptation
+
+- [ ] **P10-C1** : Un joueur regarde la carte dans une zone où roulent d'autres joueurs, il voit au plus 30 points anonymes qui avancent.
+- [ ] **P10-C2** : Un joueur touche un cycliste anonyme, il voit son niveau, son étape en cours et ses badges récents, sans pseudo.
+- [ ] **P10-C3** : Un joueur regarde une zone sans autre joueur, il ne voit aucun autre cycliste et aucun message d'erreur.
+- [ ] **P10-C4** : Un joueur coupe le réseau, il voit son coureur continuer d'avancer pendant plusieurs heures.
+- [ ] **P10-C5** : Un joueur sans réseau tente une action (manger, changer d'étape), il voit un message indiquant que le réseau est nécessaire.
+- [ ] **P10-C6** : Un joueur sans réseau dépasse la fin de la chronologie reçue, il voit un message invitant à se reconnecter.
+
+## Bloquée par
+
+- Phase 2
+
+---
+
+## Phase 11 : Badges et carte palmarès
+
+**User stories** : US-38, US-39, US-40, US-42
+
+### Ce qu'on livre
+
+Les familles de badges (cols, régions, massifs, lieux mythiques, paliers de km et de D+, spéciaux dont Everesting) se débloquent en roulant et rapportent des pignons. L'écran Palmarès montre la carte de France qui se colore au fil des visites, les collections et le prochain badge.
+
+### Critères d'acceptation
+
+- [ ] **P11-C1** : Un coureur franchit un col catégorisé pour la première fois, le joueur voit le badge de ce col débloqué et les pignons associés.
+- [ ] **P11-C2** : Un coureur atteint 100 km cumulés, le joueur voit le badge de palier 100 km.
+- [ ] **P11-C3** : Un joueur ouvre le Palmarès, il voit la carte de France avec les régions traversées colorées.
+- [ ] **P11-C4** : Un joueur ouvre le Palmarès, il voit son prochain badge et sa progression.
+- [ ] **P11-C5** : Un nouveau joueur ouvre le Palmarès, il voit une carte vierge et la liste des premiers badges à viser.
+- [ ] **P11-C6** : Un coureur cumule 8 849 m de D+ sur un même col en 48 h, le joueur voit le badge Everesting.
+- [ ] **P11-C7** : Un coureur repasse un col déjà badgé, le joueur ne reçoit pas le badge une deuxième fois.
+
+### Invariants
+
+- Un badge n'est débloqué qu'une fois par joueur.
+
+## Bloquée par
+
+- Phase 6
+
+---
+
+## Phase 12 : Première semaine et défis quotidiens
+
+**User stories** : US-43, US-44, US-45
+
+### Ce qu'on livre
+
+Les objectifs proches de Paris (Champs-Élysées, côtes de la vallée de Chevreuse), le choix d'une première grande direction (Roubaix, Normandie, Morvan) et 3 défis quotidiens par jour, adaptés au niveau 1 pendant les 7 premiers jours.
+
+### Critères d'acceptation
+
+- [ ] **P12-C1** : Un nouveau joueur ouvre le choix d'étape, il voit les Champs-Élysées et la vallée de Chevreuse mis en avant.
+- [ ] **P12-C2** : Un joueur entre le jour 2 et le jour 4, il voit la proposition de trois directions : Roubaix, Normandie et Morvan, avec leurs distances.
+- [ ] **P12-C3** : Un joueur ignore la proposition, il peut choisir librement une autre étape.
+- [ ] **P12-C4** : Un joueur ouvre l'app un nouveau jour, il voit 3 défis quotidiens.
+- [ ] **P12-C5** : Un joueur réussit un défi, il voit le défi marqué comme réussi et les pignons ajoutés.
+- [ ] **P12-C6** : Un défi n'est pas réussi à minuit, le joueur le voit remplacé par de nouveaux défis le lendemain.
+
+## Bloquée par
+
+- Phase 11
+
+---
+
+> **Jalon : test fermé v0.1** (phases 1 à 12), avec 20 à 50 amis.
+
+---
+
+## Phase 13 : Amis, fil d'activité
+
+**User stories** : US-48, US-49, US-50
+
+### Ce qu'on livre
+
+Chaque joueur a un code ami et un lien de partage. L'ajout d'un ami passe par l'un ou l'autre, sans import des contacts. Un fil d'activité montre les exploits des amis.
+
+### Critères d'acceptation
+
+- [ ] **P13-C1** : Un joueur saisit le code ami d'un autre joueur, il voit ce joueur dans sa liste d'amis.
+- [ ] **P13-C2** : Un joueur ouvre un lien de partage reçu, il voit l'invitation et peut ajouter l'ami.
+- [ ] **P13-C3** : Un joueur saisit un code ami invalide, il voit un message d'erreur.
+- [ ] **P13-C4** : Un joueur sans ami ouvre l'onglet social, il voit une invitation à partager son lien.
+- [ ] **P13-C5** : Un ami franchit le Tourmalet, le joueur voit « <pseudo> a passé le Tourmalet » dans son fil.
+- [ ] **P13-C6** : Un joueur supprime un ami, il ne voit plus son activité.
+
+### Invariants
+
+- L'amitié est symétrique : si A est ami de B, B est ami de A.
+
+## Bloquée par
+
+- Phase 9
+
+---
+
+## Phase 14 : Ligues
+
+**User stories** : US-51, US-52, US-53
+
+### Ce qu'on livre
+
+Chaque semaine, les joueurs sont répartis dans des groupes de 30 de niveau proche, par palier (Bronze à Diamant). Le score de ligue (km + D+/50 m) est affiché en direct. En fin de semaine, les 5 premiers montent, les 5 derniers descendent, et chacun reçoit des pignons selon son rang.
+
+### Critères d'acceptation
+
+- [ ] **P14-C1** : Un nouveau joueur ouvre les classements, il voit son groupe de ligue Bronze avec 30 joueurs au plus.
+- [ ] **P14-C2** : Un joueur roule, il voit son score de ligue augmenter selon ses km et son D+.
+- [ ] **P14-C3** : Un joueur ouvre son groupe, il voit son rang, la zone de montée (5 premiers) et la zone de descente (5 derniers).
+- [ ] **P14-C4** : La semaine se termine, un joueur classé dans les 5 premiers voit son passage au palier supérieur et ses pignons de récompense.
+- [ ] **P14-C5** : La semaine se termine, un joueur classé dans les 5 derniers voit son passage au palier inférieur.
+- [ ] **P14-C6** : Un joueur Bronze qui finit dernier reste en Bronze ; un joueur Diamant qui finit premier reste en Diamant.
+
+### Invariants
+
+- Un groupe compte au plus 30 joueurs.
+- Le score de ligue d'une semaine ne diminue jamais.
+
+## Bloquée par
+
+- Phase 6
+
+---
+
+## Phase 15 : Classements amis, pays et monde
+
+**User stories** : US-54, US-58
+
+### Ce qu'on livre
+
+Les classements amis, pays et monde, en km ou en D+, pour la semaine en cours et la précédente. Les comptes « jeune » n'apparaissent pas dans les classements pays et monde.
+
+### Critères d'acceptation
+
+- [ ] **P15-C1** : Un joueur ouvre le classement des amis, il voit ses amis classés par km de la semaine.
+- [ ] **P15-C2** : Un joueur passe la mesure de km à D+, il voit le classement réordonné.
+- [ ] **P15-C3** : Un joueur choisit la semaine précédente, il voit le classement final de cette semaine.
+- [ ] **P15-C4** : Un joueur ouvre le classement mondial, il voit le top et sa propre position.
+- [ ] **P15-C5** : Un joueur ouvre le classement pays, il ne voit aucun compte « jeune ».
+- [ ] **P15-C6** : Un joueur classé dans le top 100 mondial en fin de semaine voit le badge « Top 100 ».
+
+## Bloquée par
+
+- Phase 13
+- Phase 14
+
+---
+
+## Phase 16 : Amis et rivaux sur la carte
+
+**User stories** : US-55 (amis et groupe de ligue), US-57
+
+### Ce qu'on livre
+
+Les amis (toujours, quelle que soit la distance) et les membres du groupe de ligue apparaissent sur la carte avec pseudo et maillot. Un bouton centre la carte sur un ami. Les comptes « jeune » restent anonymes pour les inconnus.
+
+### Critères d'acceptation
+
+- [ ] **P16-C1** : Un joueur regarde la carte, il voit ses amis avec leur pseudo et leur maillot.
+- [ ] **P16-C2** : Un joueur regarde la carte, il voit les membres de son groupe de ligue avec leur pseudo.
+- [ ] **P16-C3** : Un joueur choisit un ami dans la liste, il voit la carte centrée sur cet ami, même à 500 km.
+- [ ] **P16-C4** : Un joueur croise un compte « jeune » qui n'est pas son ami, il le voit comme un point anonyme.
+
+## Bloquée par
+
+- Phase 10
+- Phase 13
+- Phase 14
+
+---
+
+## Phase 17 : Calque météo à 48 h et événements rares
+
+**User stories** : US-32, US-33, US-34
+
+### Ce qu'on livre
+
+Un calque météo sur la carte avec la prévision à 48 h : exacte jusqu'à 6 h, en fourchette jusqu'à 24 h, en tendance au-delà, avec l'animation des fronts. Les événements rares (tempête, canicule, col fermé) sont annoncés sur l'itinéraire.
+
+### Critères d'acceptation
+
+- [ ] **P17-C1** : Un joueur active le calque météo, il voit le vent et la pluie sur la carte et peut avancer dans le temps jusqu'à 48 h.
+- [ ] **P17-C2** : Un joueur regarde la prévision à +12 h, il voit une fourchette (par exemple « vent de 15 à 30 km/h »).
+- [ ] **P17-C3** : Un joueur regarde la prévision à +36 h, il voit une simple tendance.
+- [ ] **P17-C4** : Un joueur fait défiler le temps, il voit les fronts se déplacer.
+- [ ] **P17-C5** : Une tempête est prévue sur l'itinéraire, le joueur voit une alerte sur la carte et reçoit une notification « il faut agir ».
+- [ ] **P17-C6** : Un joueur compare une fourchette annoncée et la météo constatée, il voit la météo constatée dans la fourchette.
+
+### Invariants
+
+- La météo constatée est toujours dans la fourchette annoncée.
+
+## Bloquée par
+
+- Phase 7
+
+---
+
+## Phase 18 : Profils Grimpeur, Baroudeur et Aventurier
+
+**User stories** : US-37
+
+### Ce qu'on livre
+
+Les trois profils se débloquent en jouant, chacun en trois paliers, avec leur effet, un badge et un maillot.
+
+### Critères d'acceptation
+
+- [ ] **P18-C1** : Un coureur franchit son 10e col, le joueur voit le profil Grimpeur palier 1, son badge et son maillot.
+- [ ] **P18-C2** : Un joueur Grimpeur palier 1 monte un col, il voit une vitesse en montée plus élevée qu'avant le palier.
+- [ ] **P18-C3** : Un coureur atteint 1 000 km, le joueur voit le profil Baroudeur palier 1.
+- [ ] **P18-C4** : Un coureur découvre sa 25e nouvelle ville, le joueur voit le profil Aventurier palier 1 et peut mettre 4 étapes en file.
+- [ ] **P18-C5** : Un joueur ouvre la boutique, il ne voit aucun profil à vendre.
+- [ ] **P18-C6** : Un joueur ouvre son Profil, il voit sa progression vers le palier suivant de chaque profil.
+
+### Invariants
+
+- Un palier de profil ne se perd jamais.
+- La vitesse sur le plat ne dépasse jamais 52 km/h, profils compris.
+
+## Bloquée par
+
+- Phase 6
+
+---
+
+## Phase 19 : Corse par ferry
+
+**User stories** : US-14
+
+### Ce qu'on livre
+
+Le joueur peut choisir une étape vers la Corse depuis un port du continent : le coureur prend le ferry (temps de traversée, sans kilomètres) puis roule en Corse.
+
+### Critères d'acceptation
+
+- [ ] **P19-C1** : Un joueur dans un port relié à la Corse ouvre le choix d'étape, il voit des destinations en Corse avec la durée de traversée.
+- [ ] **P19-C2** : Un joueur valide une étape avec ferry, il voit son coureur au statut « ferry » pendant la traversée.
+- [ ] **P19-C3** : La traversée se termine, le joueur voit le coureur en Corse, sans km ajoutés pour la traversée.
+
+### Invariants
+
+- Aucun km ni pignon de km n'est gagné pendant une traversée.
+
+## Bloquée par
+
+- Phase 5
+
+---
+
+> **Jalon : v0.2** (phases 13 à 19).
+
+---
+
+## Phase 20 : Boutique de packs de pignons
+
+**User stories** : US-65, US-66, US-67, US-68, US-69
+
+### Ce qu'on livre
+
+La boutique vend les 5 packs de pignons avec le prix en euros. Le premier achat double les pignons une seule fois. Les achats ne sont crédités qu'après vérification du reçu. Les mineurs passent par l'autorisation parentale des stores.
+
+### Critères d'acceptation
+
+- [ ] **P20-C1** : Un joueur ouvre la boutique, il voit les 5 packs avec leur nombre de pignons et leur prix en euros.
+- [ ] **P20-C2** : Un joueur achète son premier pack Bidon, il voit 2 000 pignons crédités.
+- [ ] **P20-C3** : Le même joueur achète un deuxième pack Bidon, il voit 1 000 pignons crédités.
+- [ ] **P20-C4** : Un joueur annule l'achat dans la fenêtre du store, il voit un message clair et son solde inchangé.
+- [ ] **P20-C5** : Un achat échoue côté store, le joueur voit un message d'erreur et aucun pignon crédité ni débité.
+- [ ] **P20-C6** : Un joueur sans pignons suffisants pour un article voit combien il lui en manque, comment en gagner, et un lien vers les packs.
+- [ ] **P20-C7** : Un joueur mineur soumis au contrôle parental lance un achat, il voit la demande d'autorisation du store.
+- [ ] **P20-C8** : Un joueur réinstalle l'app et restaure ses achats, il voit son solde de pignons intact.
+
+### Invariants
+
+- Un reçu n'est crédité qu'une seule fois.
+- Le bonus de premier achat n'est accordé qu'une fois par compte.
+
+## Bloquée par
+
+- Phase 6
+- Phase 9
+
+---
+
+## Phase 21 : Garage et équipement
+
+**User stories** : US-72, US-73, US-75
+
+### Ce qu'on livre
+
+Le Garage montre les emplacements d'équipement (vélo, roues, casque et tenue, chaussures et pédales, éclairage, bidon) avec leur niveau de déblocage. Le joueur achète et équipe les niveaux 1 à 3 en pignons et voit le bonus restant avant le plafond.
+
+### Critères d'acceptation
+
+- [ ] **P21-C1** : Un joueur niveau 1 ouvre le Garage, il voit l'emplacement vélo disponible et les autres verrouillés avec leur niveau de déblocage.
+- [ ] **P21-C2** : Un joueur achète un vélo niveau 1 pour 1 500 pignons, il voit le vélo équipé et sa vitesse augmentée.
+- [ ] **P21-C3** : Un joueur ouvre un objet, il voit le bonus apporté et le bonus restant avant le plafond.
+- [ ] **P21-C4** : Un joueur au plafond d'équipement achète un objet supplémentaire, il voit que le bonus total ne dépasse pas +5 % de vitesse et −5 % de consommation.
+- [ ] **P21-C5** : Un joueur sans éclairage fait rouler son coureur avant le lever du jour, il voit une vitesse réduite ; après avoir équipé l'éclairage, il voit la vitesse normale dans les mêmes conditions.
+- [ ] **P21-C6** : Un joueur atteint le niveau 5, il voit l'emplacement éclairage déverrouillé ; au niveau 10, les emplacements roues et casque.
+
+### Invariants
+
+- Le bonus total d'équipement ne dépasse jamais +5 % de vitesse et −5 % de consommation.
+
+## Bloquée par
+
+- Phase 6
+
+---
+
+## Phase 22 : Cosmétiques
+
+**User stories** : US-74
+
+### Ce qu'on livre
+
+Maillots, casques, vélos et couleurs de trace achetables en pignons, avec un aperçu du cycliste avant l'achat, sans aucun effet de jeu.
+
+### Critères d'acceptation
+
+- [ ] **P22-C1** : Un joueur touche un maillot, il voit l'aperçu de son cycliste avec ce maillot avant d'acheter.
+- [ ] **P22-C2** : Un joueur achète et équipe un maillot, il voit son cycliste avec ce maillot sur la carte.
+- [ ] **P22-C3** : Un ami regarde la carte, il voit le joueur avec son nouveau maillot.
+- [ ] **P22-C4** : Un joueur équipe un cosmétique, il voit sa vitesse et sa consommation inchangées.
+
+### Invariants
+
+- Aucun cosmétique ne modifie une stat de jeu.
+
+## Bloquée par
+
+- Phase 21
+
+---
+
+## Phase 23 : Options en pignons et partage d'étape
+
+**User stories** : US-47, US-70, US-71
+
+### Ce qu'on livre
+
+Le ravito automatique (24 h ou 30 jours) fait manger le coureur au bon moment dans la limite de l'estomac. Les stats avancées et l'export de trace s'achètent une fois. Le joueur partage une étape terminée.
+
+### Critères d'acceptation
+
+- [ ] **P23-C1** : Un joueur active le ravito automatique 24 h, il voit 300 pignons débités et la date de fin.
+- [ ] **P23-C2** : Un joueur avec ravito automatique et des gels en stock voit son coureur manger seul avant la fringale.
+- [ ] **P23-C3** : Un joueur avec ravito automatique et sans aliment en stock voit son coureur tomber en fringale et reçoit une notification de stock vide.
+- [ ] **P23-C4** : Un joueur achète les stats avancées, il voit les graphiques et l'historique détaillé ; il n'est plus débité ensuite.
+- [ ] **P23-C5** : Un joueur exporte une étape, il obtient un fichier de trace téléchargeable.
+- [ ] **P23-C6** : Un joueur partage une étape, il voit la feuille de partage du téléphone avec un visuel de l'étape.
+
+### Invariants
+
+- Le ravito automatique ne dépasse jamais la capacité de l'estomac.
+
+## Bloquée par
+
+- Phase 3
+- Phase 6
+
+---
+
+## Phase 24 : Réglages et compte
+
+**User stories** : US-76, US-77, US-78
+
+### Ce qu'on livre
+
+L'écran Réglages (notifications, unités, compte, confidentialité), la connexion au même compte depuis un nouveau téléphone, et la suppression du compte et des données.
+
+### Critères d'acceptation
+
+- [ ] **P24-C1** : Un joueur change les unités en miles, il voit distances et vitesses affichées en miles.
+- [ ] **P24-C2** : Un joueur se connecte sur un nouveau téléphone, il retrouve son coureur, sa position et son solde.
+- [ ] **P24-C3** : Un joueur demande la suppression de son compte, il voit une confirmation ; après validation, il ne peut plus se connecter et disparaît des classements et de la carte.
+- [ ] **P24-C4** : Un joueur annule la demande de suppression, il voit son compte intact.
+
+## Bloquée par
+
+- Phase 9
+
+---
+
+> **Jalon : v0.3, puis lancement v1.0 France** (phases 20 à 24 et publication sur les stores).
