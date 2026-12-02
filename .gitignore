@@ -1,3 +1,4 @@
 .claude/verifie.json
 test-results/
 playwright-report/
+node_modules/

@@ -1,0 +1,19 @@
+{
+  "name": "kilomania",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=23.6"
+  },
+  "scripts": {
+    "simule": "node simulateur/cli.ts",
+    "test": "node --test tests/",
+    "typecheck": "tsc --noEmit",
+    "controles": "node scripts/verifie-contenu.mjs && tsc --noEmit && node --test tests/"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.4",
+    "typescript": "5.9"
+  }
+}

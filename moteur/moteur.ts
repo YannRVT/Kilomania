@@ -1,0 +1,619 @@
+// Cœur du moteur : simulation paresseuse minute par minute.
+// - avancer(état, t) rejoue chaque minute de état.t à t ; aucune boucle par joueur ailleurs.
+// - Chaque minute est une fonction pure de l'état : avancer de t0 à t2 donne exactement
+//   le même état qu'avancer de t0 à t1 puis de t1 à t2.
+// - appliquer(état, action) vérifie et applique une intention du joueur à l'instant état.t.
+import { facteurMeteo, type SourceMeteo } from "./meteo.ts";
+import { EMPLACEMENTS, type Emplacement, type Parametres } from "./parametres.ts";
+import {
+  consoParMetre,
+  fileMax,
+  multiplicateurConso,
+  niveauPourXp,
+  palierGrimpeur,
+  vitesse,
+} from "./regles.ts";
+import type {
+  EtatCoureur,
+  Evenement,
+  Instantane,
+  Itineraire,
+  Minute,
+  Motif,
+  Resultat,
+  Statut,
+  Transaction,
+} from "./types.ts";
+
+export interface Contexte {
+  p: Parametres;
+  meteo: SourceMeteo;
+  /** Appelé à la fin de chaque minute simulée (tests, invariants, chronologie). */
+  observateur?: (i: Instantane) => void;
+}
+
+const MIN_PAR_JOUR = 1440;
+
+export function creerCoureur(t: Minute, p: Parametres, decalageHoraireMin = 0): EtatCoureur {
+  const equipement = Object.fromEntries(EMPLACEMENTS.map((e) => [e, 0])) as EtatCoureur["equipement"];
+  return {
+    t,
+    statut: "repos",
+    energie: 100,
+    estomac: 0,
+    barres: [],
+    fringale: false,
+    pause: false,
+    itineraire: null,
+    segIndex: 0,
+    segOffsetM: 0,
+    file: [],
+    dernierChangementItineraire: null,
+    monteeEnCours: null,
+    xp: 0,
+    niveau: 1,
+    distanceM: 0,
+    dplusM: 0,
+    pignons: p.pignons.depart,
+    reliquats: { km: 0, dplus: 0 },
+    villesVisitees: [],
+    colsFranchis: {},
+    monteesDuJour: { jour: jourLocal(t, decalageHoraireMin), parCol: {} },
+    decalageHoraireMin,
+    coucherMin: p.nuit.coucherDefautH * 60,
+    coucherEnAttente: null,
+    debutNuit: null,
+    finNuitPrevue: null,
+    dernierReveil: null,
+    formeJusqua: t,
+    musette: { gel: 0, barre: 0 },
+    equipement,
+    ravitoAutoJusqua: t,
+    packsAchetes: 0,
+  };
+}
+
+/** Crée un coureur ; s'il est créé pendant la fenêtre de nuit, il dort déjà. */
+export function nouveauCoureur(t: Minute, p: Parametres, decalageHoraireMin = 0): EtatCoureur {
+  const e = creerCoureur(t, p, decalageHoraireMin);
+  transitionsNuit(e, p, new Sortie());
+  return e;
+}
+
+/** Transactions de départ (pignons offerts à la création), pour que le journal égale le solde. */
+export function transactionsDeDepart(etat: EtatCoureur): Transaction[] {
+  return etat.pignons ? [{ t: etat.t, motif: "depart", montant: etat.pignons }] : [];
+}
+
+export function jourLocal(t: Minute, decalage: number): number {
+  return Math.floor((t + decalage) / MIN_PAR_JOUR);
+}
+
+export function minuteLocale(t: Minute, decalage: number): number {
+  return (((t + decalage) % MIN_PAR_JOUR) + MIN_PAR_JOUR) % MIN_PAR_JOUR;
+}
+
+/** Début de la fenêtre de nuit contenant t, ou null si t est hors de la nuit. */
+export function fenetreNuit(e: EtatCoureur, t: Minute, p: Parametres): Minute | null {
+  const ecart = (minuteLocale(t, e.decalageHoraireMin) - e.coucherMin + MIN_PAR_JOUR) % MIN_PAR_JOUR;
+  return ecart < p.nuit.dureeH * 60 ? t - ecart : null;
+}
+
+// ---------------------------------------------------------------------------
+// Journal d'une exécution
+
+class Sortie {
+  evenements: Evenement[] = [];
+  transactions: Transaction[] = [];
+  credit(e: EtatCoureur, motif: Motif, montant: number, detail?: string) {
+    if (montant === 0) return;
+    e.pignons += montant;
+    this.transactions.push(detail ? { t: e.t, motif, montant, detail } : { t: e.t, motif, montant });
+  }
+}
+
+function deriverStatut(e: EtatCoureur): Statut {
+  if (e.debutNuit !== null && e.finNuitPrevue !== null && e.statut === "nuit") return "nuit";
+  if (e.fringale) return "fringale";
+  if (e.pause) return "pause";
+  return e.itineraire ? "roule" : "repos";
+}
+
+function majStatut(e: EtatCoureur, s: Sortie) {
+  const nouveau = deriverStatut(e);
+  if (nouveau !== e.statut) {
+    s.evenements.push({ t: e.t, type: "statut", de: e.statut, vers: nouveau, energie: e.energie });
+    e.statut = nouveau;
+  }
+}
+
+function passerEnStatut(e: EtatCoureur, vers: Statut, s: Sortie) {
+  if (vers !== e.statut) {
+    s.evenements.push({ t: e.t, type: "statut", de: e.statut, vers, energie: e.energie });
+    e.statut = vers;
+  }
+}
+
+function borner(e: EtatCoureur, p: Parametres) {
+  e.energie = Math.min(100, Math.max(0, e.energie));
+  e.estomac = Math.min(p.estomac.capacite, Math.max(0, e.estomac));
+}
+
+function majNiveau(e: EtatCoureur, p: Parametres, s: Sortie) {
+  const n = niveauPourXp(e.xp, p);
+  if (n !== e.niveau) {
+    e.niveau = n;
+    s.evenements.push({ t: e.t, type: "niveau", niveau: n });
+  }
+}
+
+function crediterReliquats(e: EtatCoureur, s: Sortie) {
+  for (const motif of ["km", "dplus"] as const) {
+    const n = Math.floor(e.reliquats[motif]);
+    if (n > 0) {
+      e.reliquats[motif] -= n;
+      s.credit(e, motif, n);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Nuit
+
+function endormir(e: EtatCoureur, debutFenetre: Minute, p: Parametres, s: Sortie) {
+  e.debutNuit = e.t;
+  e.finNuitPrevue = debutFenetre + p.nuit.dureeH * 60;
+  passerEnStatut(e, "nuit", s);
+}
+
+function reveiller(e: EtatCoureur, p: Parametres, s: Sortie) {
+  const duree = e.t - (e.debutNuit ?? e.t);
+  if (duree >= p.nuit.formeMinH * 60) {
+    e.formeJusqua = e.t + p.nuit.formeDureeH * 60;
+    s.evenements.push({ t: e.t, type: "forme", jusqua: e.formeJusqua });
+  }
+  e.dernierReveil = e.t;
+  e.finNuitPrevue = null;
+  if (e.coucherEnAttente !== null) {
+    e.coucherMin = e.coucherEnAttente;
+    e.coucherEnAttente = null;
+  }
+  e.statut = "repos"; // provisoire, recalculé juste après
+  s.evenements.push({ t: e.t, type: "statut", de: "nuit", vers: deriverStatut(e), energie: e.energie });
+  e.statut = deriverStatut(e);
+}
+
+/** Nuit calquée : s'endormir au début de la fenêtre, se réveiller 8 h après. Idempotent. */
+function transitionsNuit(e: EtatCoureur, p: Parametres, s: Sortie) {
+  if (e.statut === "nuit") {
+    if (e.finNuitPrevue !== null && e.t >= e.finNuitPrevue) reveiller(e, p, s);
+  } else {
+    const debut = fenetreNuit(e, e.t, p);
+    if (debut !== null && (e.dernierReveil === null || debut >= e.dernierReveil)) endormir(e, debut, p, s);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Itinéraire
+
+/** À appeler à chaque entrée dans un segment (début d'itinéraire ou segment suivant). */
+function entrerSegment(e: EtatCoureur, p: Parametres) {
+  const it = e.itineraire;
+  if (!it) return;
+  const seg = it.segments[e.segIndex];
+  const prec = e.segIndex > 0 ? it.segments[e.segIndex - 1] : undefined;
+  if (seg?.col && prec?.col?.id !== seg.col.id) {
+    const id = seg.col.id;
+    const n = (e.monteesDuJour.parCol[id] ?? 0) + 1;
+    e.monteesDuJour.parCol[id] = n;
+    e.monteeEnCours = { colId: id, payante: n <= p.pignons.monteesRentablesParJour };
+  }
+}
+
+function demarrerItineraire(e: EtatCoureur, it: Itineraire | null, p: Parametres) {
+  e.itineraire = it;
+  e.segIndex = 0;
+  e.segOffsetM = 0;
+  e.monteeEnCours = null;
+  entrerSegment(e, p);
+}
+
+function finirSegment(e: EtatCoureur, p: Parametres, s: Sortie) {
+  const it = e.itineraire!;
+  const seg = it.segments[e.segIndex];
+  if (seg.col && seg.sommet) {
+    const id = seg.col.id;
+    const premier = !(id in e.colsFranchis);
+    e.colsFranchis[id] = (e.colsFranchis[id] ?? 0) + 1;
+    const base = p.pignons.cols[seg.col.categorie];
+    s.credit(e, "col", premier ? base : Math.round(base * p.pignons.colRepassage), id);
+    s.evenements.push({ t: e.t, type: "col", id, categorie: seg.col.categorie, premier });
+    e.monteeEnCours = null;
+  }
+  if (seg.ville) {
+    const nouvelle = !e.villesVisitees.includes(seg.ville);
+    if (nouvelle) {
+      e.villesVisitees.push(seg.ville);
+      s.credit(e, "ville", p.pignons.nouvelleVille, seg.ville);
+    }
+    s.evenements.push({ t: e.t, type: "ville", id: seg.ville, nouvelle });
+  }
+  e.segIndex++;
+  e.segOffsetM = 0;
+  if (e.segIndex >= it.segments.length) {
+    s.evenements.push({ t: e.t, type: "arrivee", itineraire: it.id });
+    demarrerItineraire(e, e.file.shift() ?? null, p);
+  } else {
+    entrerSegment(e, p);
+  }
+}
+
+function enObscurite(e: EtatCoureur, p: Parametres): boolean {
+  const h = minuteLocale(e.t, e.decalageHoraireMin) / 60;
+  return h < p.vitesse.jourDebutH || h >= p.vitesse.jourFinH;
+}
+
+/** Fait rouler le coureur pendant `secondes`. Retourne la vitesse maximale atteinte et sa pente. */
+function rouler(e: EtatCoureur, secondes: number, ctx: Contexte, s: Sortie): { v: number; pente: number } {
+  const { p } = ctx;
+  let reste = secondes;
+  let vMax = 0;
+  let penteMax = 0;
+  const obscurite = enObscurite(e, p);
+  const enForme = e.t < e.formeJusqua;
+  const grimpeur = palierGrimpeur(Object.keys(e.colsFranchis).length, p);
+  while (reste > 1e-9 && e.itineraire && !e.fringale) {
+    const seg = e.itineraire.segments[e.segIndex];
+    if (e.segOffsetM >= seg.longueurM - 1e-9) {
+      finirSegment(e, p, s);
+      continue;
+    }
+    const meteo = ctx.meteo(seg.x, seg.y, e.t);
+    const fMeteo = facteurMeteo(meteo, seg.cap, p);
+    const v = vitesse(
+      {
+        niveau: e.niveau,
+        equipement: e.equipement,
+        enForme,
+        energie: e.energie,
+        pente: seg.pente,
+        facteurMeteo: fMeteo,
+        obscurite,
+        palierGrimpeur: grimpeur,
+      },
+      p,
+    );
+    if (v > vMax) {
+      vMax = v;
+      penteMax = seg.pente;
+    }
+    const chaleur = meteo.temperatureC > p.energie.chaleurSeuilC ? p.energie.chaleurFacteur : 1;
+    const effort = Math.pow(1 / fMeteo, p.energie.ventSurConsommation);
+    const c =
+      consoParMetre(seg.pente, p) *
+      multiplicateurConso(e.niveau, e.equipement, e.distanceM / 1000, p) *
+      chaleur *
+      effort;
+    const vms = v / 3.6;
+    const d = Math.min(seg.longueurM - e.segOffsetM, vms * reste, e.energie / c);
+    e.segOffsetM += d;
+    reste -= d / vms;
+    e.energie -= c * d;
+    e.distanceM += d;
+    const dplus = seg.pente > 0 ? (d * seg.pente) / 100 : 0;
+    e.dplusM += dplus;
+    e.xp += (d / 1000) * p.xp.parKm + dplus / p.xp.metresDplusParXp;
+    e.reliquats.km += (d / 1000) * p.pignons.parKm;
+    const dplusPayant = !(seg.col && e.monteeEnCours?.colId === seg.col.id && !e.monteeEnCours.payante);
+    if (dplusPayant) e.reliquats.dplus += (dplus / 100) * p.pignons.par100mDplus;
+    if (e.energie <= 1e-9) {
+      e.energie = 0;
+      e.fringale = true;
+    }
+  }
+  return { v: vMax, pente: penteMax };
+}
+
+// ---------------------------------------------------------------------------
+// Ravito
+
+export type Aliment = "gel" | "barre";
+
+export interface Refus {
+  code: string;
+  message: string;
+  /** Minutes à attendre avant de pouvoir réessayer. */
+  attenteMin?: number;
+  /** Pignons manquants. */
+  manque?: number;
+}
+
+function refusManger(e: EtatCoureur, aliment: Aliment, p: Parametres): Refus | null {
+  if (e.statut === "nuit") return { code: "nuit", message: "Le coureur dort : impossible de manger pendant la nuit." };
+  if (e.musette[aliment] <= 0) return { code: "stock", message: `Plus de ${aliment} dans la musette.` };
+  const place = p.estomac.capacite - e.estomac;
+  const besoin = p.ravito[aliment].estomac;
+  if (besoin > place + 1e-9) {
+    const attenteMin = Math.ceil(((besoin - place) / p.estomac.digestionParH) * 60);
+    return { code: "estomac", message: `Estomac trop plein : encore ${attenteMin} min de digestion.`, attenteMin };
+  }
+  return null;
+}
+
+function manger(e: EtatCoureur, aliment: Aliment, auto: boolean, p: Parametres, s: Sortie) {
+  const r = p.ravito[aliment];
+  e.musette[aliment]--;
+  e.estomac += r.estomac;
+  if (aliment === "gel") {
+    e.energie = Math.min(100, e.energie + r.energie);
+    if (e.fringale && e.energie > 0) e.fringale = false; // le gel relance tout de suite
+  } else {
+    e.barres.push({ restant: r.energie });
+  }
+  s.evenements.push({ t: e.t, type: "manger", aliment, energie: r.energie, auto });
+}
+
+function energieAVenir(e: EtatCoureur): number {
+  return e.energie + e.barres.reduce((a, b) => a + b.restant, 0);
+}
+
+/** Ravito automatique : mange dès que c'est utile, dans la limite de l'estomac et de la musette. */
+function ravitoAuto(e: EtatCoureur, p: Parametres, s: Sortie) {
+  if (e.t >= e.ravitoAutoJusqua || e.statut === "nuit") return;
+  if (e.fringale && !refusManger(e, "gel", p)) manger(e, "gel", true, p, s);
+  while (!refusManger(e, "barre", p) && energieAVenir(e) + p.ravito.barre.energie <= 100) manger(e, "barre", true, p, s);
+  if (e.energie < 20 && !refusManger(e, "gel", p) && energieAVenir(e) + p.ravito.gel.energie <= 100)
+    manger(e, "gel", true, p, s);
+}
+
+// ---------------------------------------------------------------------------
+// Une minute
+
+function minute(e: EtatCoureur, ctx: Contexte, s: Sortie) {
+  const { p } = ctx;
+  const jour = jourLocal(e.t, e.decalageHoraireMin);
+  if (e.monteesDuJour.jour !== jour) e.monteesDuJour = { jour, parCol: {} };
+
+  transitionsNuit(e, p, s);
+
+  // Digestion et barres en diffusion (aussi pendant la nuit : c'est de la digestion).
+  e.estomac = Math.max(0, e.estomac - p.estomac.digestionParH / 60);
+  const diffusion = p.ravito.barre.energie / p.ravito.barre.dureeH / 60;
+  for (const b of e.barres) {
+    const g = Math.min(b.restant, diffusion);
+    b.restant -= g;
+    e.energie = Math.min(100, e.energie + g);
+  }
+  e.barres = e.barres.filter((b) => b.restant > 1e-9);
+
+  ravitoAuto(e, p, s);
+  majStatut(e, s);
+
+  let vitesseKmh = 0;
+  let pente = 0;
+  switch (e.statut) {
+    case "nuit":
+      e.energie += p.energie.recupNuitParH / 60;
+      e.xp += p.nuit.xpParH / 60;
+      break;
+    case "fringale":
+    case "pause":
+    case "repos":
+      e.energie += p.energie.recupJourParH / 60;
+      break;
+    case "roule": {
+      const r = rouler(e, 60, ctx, s);
+      vitesseKmh = r.v;
+      pente = r.pente;
+      break;
+    }
+    case "ferry":
+      break;
+  }
+  if (e.fringale && e.energie >= p.energie.repriseFringale - 1e-9) e.fringale = false;
+  borner(e, p);
+  crediterReliquats(e, s);
+  majNiveau(e, p, s);
+  majStatut(e, s);
+  ctx.observateur?.({
+    t: e.t,
+    statut: e.statut,
+    energie: e.energie,
+    estomac: e.estomac,
+    vitesseKmh,
+    pente,
+    distanceM: e.distanceM,
+  });
+  e.t++;
+  // L'état est daté de e.t : son statut doit déjà refléter la nuit à cette minute.
+  transitionsNuit(e, p, s);
+}
+
+/** Avance l'état minute par minute jusqu'à tFin (exclu : l'état final est daté de tFin). */
+export function avancer(etat: EtatCoureur, tFin: Minute, ctx: Contexte): Resultat {
+  const e = structuredClone(etat);
+  const s = new Sortie();
+  while (e.t < tFin) minute(e, ctx, s);
+  return { etat: e, evenements: s.evenements, transactions: s.transactions };
+}
+
+// ---------------------------------------------------------------------------
+// Actions du joueur (intentions vérifiées par le serveur)
+
+export type Action =
+  /** Remplace l'étape en cours ; `file`, si fourni, remplace aussi la file dans le même changement. */
+  | { type: "choisirEtape"; itineraire: Itineraire; file?: Itineraire[] }
+  | { type: "mettreEnFile"; itineraire: Itineraire }
+  | { type: "remplacerFile"; file: Itineraire[] }
+  | { type: "acheterRavito"; aliment: Aliment; quantite: number }
+  | { type: "acheterEquipement"; emplacement: Emplacement }
+  | { type: "acheterRavitoAuto"; duree: "24h" | "30j" }
+  | { type: "crediterPack"; pack: string }
+  | { type: "manger"; aliment: Aliment }
+  | { type: "pause" }
+  | { type: "reprendre" }
+  | { type: "reglerCoucher"; minutes: number }
+  | { type: "reveiller" };
+
+export interface ResultatAction extends Resultat {
+  refus?: Refus;
+}
+
+function refusChangement(e: EtatCoureur, p: Parametres): Refus | null {
+  const d = e.dernierChangementItineraire;
+  const delai = p.itineraire.delaiChangementMin;
+  if (d !== null && e.t - d < delai) {
+    const attenteMin = delai - (e.t - d);
+    return { code: "changement", message: `Prochain changement d'itinéraire dans ${attenteMin} min.`, attenteMin };
+  }
+  return null;
+}
+
+function payer(e: EtatCoureur, prix: number, motif: Motif, s: Sortie, detail?: string): Refus | null {
+  if (e.pignons < prix) {
+    const manque = prix - e.pignons;
+    return { code: "pignons", message: `Il manque ${manque} pignons.`, manque };
+  }
+  s.credit(e, motif, -prix, detail);
+  return null;
+}
+
+/** Applique une action à l'instant etat.t (avancer d'abord jusqu'à « maintenant »). */
+export function appliquer(etat: EtatCoureur, action: Action, ctx: Contexte): ResultatAction {
+  const { p } = ctx;
+  const e = structuredClone(etat);
+  const s = new Sortie();
+  const refus = executer(e, action, p, s);
+  borner(e, p);
+  majStatut(e, s);
+  return { etat: refus ? etat : e, evenements: refus ? [] : s.evenements, transactions: refus ? [] : s.transactions, refus: refus ?? undefined };
+}
+
+function executer(e: EtatCoureur, a: Action, p: Parametres, s: Sortie): Refus | null {
+  switch (a.type) {
+    case "choisirEtape": {
+      if (a.file && a.file.length > fileMax(e.villesVisitees.length, p))
+        return { code: "file", message: `File pleine (${fileMax(e.villesVisitees.length, p)} étapes au maximum).` };
+      if (e.itineraire) {
+        const r = refusChangement(e, p);
+        if (r) return r;
+        e.dernierChangementItineraire = e.t;
+      }
+      demarrerItineraire(e, a.itineraire, p);
+      if (a.file) e.file = [...a.file];
+      return null;
+    }
+    case "mettreEnFile": {
+      if (!e.itineraire) {
+        demarrerItineraire(e, a.itineraire, p);
+        return null;
+      }
+      const max = fileMax(e.villesVisitees.length, p);
+      if (e.file.length >= max) return { code: "file", message: `File pleine (${max} étapes au maximum).` };
+      e.file.push(a.itineraire);
+      return null;
+    }
+    case "remplacerFile": {
+      const max = fileMax(e.villesVisitees.length, p);
+      if (a.file.length > max) return { code: "file", message: `File pleine (${max} étapes au maximum).` };
+      if (e.file.length > 0) {
+        const r = refusChangement(e, p);
+        if (r) return r;
+        e.dernierChangementItineraire = e.t;
+      }
+      e.file = [...a.file];
+      return null;
+    }
+    case "acheterRavito": {
+      const prix = p.ravito[a.aliment].prix * a.quantite;
+      const r = payer(e, prix, a.aliment, s, `${a.quantite}`);
+      if (r) return r;
+      e.musette[a.aliment] += a.quantite;
+      return null;
+    }
+    case "acheterEquipement": {
+      const def = p.equipement.emplacements[a.emplacement];
+      const niveauActuel = e.equipement[a.emplacement];
+      if (e.niveau < def.niveauRequis)
+        return { code: "verrou", message: `Emplacement débloqué au niveau ${def.niveauRequis}.` };
+      if (niveauActuel >= def.prix.length) return { code: "max", message: "Équipement déjà au niveau maximum." };
+      const r = payer(e, def.prix[niveauActuel], "equipement", s, `${a.emplacement}:${niveauActuel + 1}`);
+      if (r) return r;
+      e.equipement[a.emplacement] = niveauActuel + 1;
+      return null;
+    }
+    case "acheterRavitoAuto": {
+      const prix = a.duree === "24h" ? p.options.ravitoAuto24hPrix : p.options.ravitoAuto30jPrix;
+      const r = payer(e, prix, "ravito-auto", s, a.duree);
+      if (r) return r;
+      const duree = a.duree === "24h" ? MIN_PAR_JOUR : 30 * MIN_PAR_JOUR;
+      e.ravitoAutoJusqua = Math.max(e.ravitoAutoJusqua, e.t) + duree;
+      return null;
+    }
+    case "crediterPack": {
+      const pack = p.packs.find((x) => x.nom === a.pack);
+      if (!pack) return { code: "pack", message: `Pack inconnu : ${a.pack}.` };
+      const montant = e.packsAchetes === 0 ? pack.pignons * 2 : pack.pignons;
+      e.packsAchetes++;
+      s.credit(e, "achat-pack", montant, pack.nom);
+      return null;
+    }
+    case "manger": {
+      const r = refusManger(e, a.aliment, p);
+      if (r) return r;
+      manger(e, a.aliment, false, p, s);
+      return null;
+    }
+    case "pause":
+      e.pause = true;
+      return null;
+    case "reprendre":
+      e.pause = false;
+      return null;
+    case "reglerCoucher": {
+      const h = a.minutes / 60;
+      if (!(h >= 20 || h <= 2) || a.minutes < 0 || a.minutes >= MIN_PAR_JOUR)
+        return { code: "coucher", message: "Le coucher doit être entre 20 h et 2 h." };
+      e.coucherEnAttente = a.minutes;
+      return null;
+    }
+    case "reveiller": {
+      if (e.statut !== "nuit") return { code: "eveille", message: "Le coureur ne dort pas." };
+      reveiller(e, p, s);
+      return null;
+    }
+  }
+}
+
+/** Avance jusqu'à t puis applique l'action ; concatène les journaux. */
+export function jouer(etat: EtatCoureur, t: Minute, action: Action, ctx: Contexte): ResultatAction {
+  const a = avancer(etat, t, ctx);
+  const b = appliquer(a.etat, action, ctx);
+  return {
+    etat: b.etat,
+    evenements: [...a.evenements, ...b.evenements],
+    transactions: [...a.transactions, ...b.transactions],
+    refus: b.refus,
+  };
+}
+
+export interface PointChronologie {
+  t: Minute;
+  distanceM: number;
+  energie: number;
+  vitesseKmh: number;
+  statut: Statut;
+}
+
+/** Chronologie d'environ `dureeMin` minutes que l'app anime sans formule de jeu. */
+export function chronologie(etat: EtatCoureur, dureeMin: number, ctx: Contexte, pasMin = 5): PointChronologie[] {
+  const points: PointChronologie[] = [];
+  avancer(etat, etat.t + dureeMin, {
+    ...ctx,
+    observateur: (i) => {
+      if ((i.t - etat.t) % pasMin === 0)
+        points.push({ t: i.t, distanceM: i.distanceM, energie: i.energie, vitesseKmh: i.vitesseKmh, statut: i.statut });
+    },
+  });
+  return points;
+}
