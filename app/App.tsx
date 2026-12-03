@@ -17,6 +17,7 @@ import {
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { api, ErreurServeur, type Aliment, type Apercu, type Ville, type VueEtat } from "./src/api";
+import { EcranNuit } from "./src/Nuit";
 import { EcranRavito, Jauges } from "./src/Ravito";
 import { Profil } from "./src/Profil";
 import { finChronologie, formatDuree, formatHeure, formatKm, instant, positionSurTrace, traceParcourue } from "./src/trace";
@@ -32,7 +33,7 @@ const STATUTS: Record<string, string> = {
 };
 
 type Panneau = "etat" | "villes" | "apercu";
-type Onglet = "carte" | "ravito";
+type Onglet = "carte" | "ravito" | "nuit";
 
 export default function App() {
   return (
@@ -62,7 +63,10 @@ function Jeu() {
 
   const rafraichir = useCallback(async () => {
     try {
-      setVue(await api.etat());
+      let v = await api.etat();
+      // Le téléphone a changé de fuseau : le coucher suit l'heure locale (au plus une fois par jour).
+      if (v.nuit.decalageHoraireMin !== -new Date().getTimezoneOffset()) v = await api.reglerFuseau().catch(() => v);
+      setVue(v);
       setSansJoueur(false);
       setErreur(null);
     } catch (e) {
@@ -178,6 +182,15 @@ function Jeu() {
         <Text style={styles.erreur}>{erreur ?? "Chargement impossible."}</Text>
         <Bouton titre="Réessayer" onPress={() => void rafraichir()} />
       </SafeAreaView>
+    );
+
+  if (onglet === "nuit")
+    return (
+      <View style={styles.plein}>
+        <StatusBar style="dark" />
+        <EcranNuit vue={vue} onVue={setVue} />
+        <Onglets actif={onglet} onChange={setOnglet} />
+      </View>
     );
 
   if (onglet === "ravito")
@@ -406,10 +419,10 @@ function Bouton({ titre, onPress, desactive }: { titre: string; onPress: () => v
 
 function Onglets({ actif, onChange }: { actif: Onglet; onChange: (o: Onglet) => void }) {
   return (
-    <SafeAreaView edges={actif === "ravito" ? ["bottom"] : []} style={styles.onglets}>
-      {(["carte", "ravito"] as const).map((o) => (
+    <SafeAreaView edges={actif === "carte" ? [] : ["bottom"]} style={styles.onglets}>
+      {(["carte", "ravito", "nuit"] as const).map((o) => (
         <Pressable key={o} accessibilityRole="tab" accessibilityState={{ selected: actif === o }} onPress={() => onChange(o)} style={styles.onglet}>
-          <Text style={[styles.ongletTexte, actif === o && styles.ongletActif]}>{o === "carte" ? "Carte" : "Ravito"}</Text>
+          <Text style={[styles.ongletTexte, actif === o && styles.ongletActif]}>{{ carte: "Carte", ravito: "Ravito", nuit: "Nuit" }[o]}</Text>
         </Pressable>
       ))}
     </SafeAreaView>

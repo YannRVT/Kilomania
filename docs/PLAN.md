@@ -135,16 +135,16 @@ Le joueur règle son heure de coucher (20 h à 2 h, 8 h fixes, défaut 23 h). Le
 
 ### Critères d'acceptation
 
-- [ ] **P4-C1** : Un nouveau joueur ouvre l'écran Nuit, il voit le coucher réglé à 23 h et le réveil à 7 h.
-- [ ] **P4-C2** : Un joueur choisit un coucher à 21 h, il voit le réveil prévu à 5 h et la mention « appliqué à partir de la nuit suivante ».
-- [ ] **P4-C3** : Un joueur tente de régler un coucher hors de la plage 20 h – 2 h, il ne peut pas le sélectionner.
-- [ ] **P4-C4** : Un joueur tente un deuxième changement d'heure le même jour, il voit un message indiquant quand il pourra le refaire.
-- [ ] **P4-C5** : L'heure de coucher arrive, le joueur voit son coureur au statut « nuit », arrêté.
-- [ ] **P4-C6** : Le coureur se réveille après 8 h de nuit commencée à 0 %, le joueur voit l'énergie à 100 % et le bonus de forme affiché.
-- [ ] **P4-C7** : Un joueur réveille son coureur après 5 h de nuit, il voit le coureur repartir sans bonus de forme.
-- [ ] **P4-C8** : Un joueur tente de donner un gel pendant la nuit, il voit un refus.
-- [ ] **P4-C9** : Un joueur met son coureur en pause, il voit le coureur arrêté et l'énergie remonter lentement ; il appuie sur « reprendre », le coureur repart.
-- [ ] **P4-C10** : Le joueur change le fuseau horaire de son téléphone, il voit l'heure de coucher suivre l'heure locale.
+- [x] **P4-C1** : Un nouveau joueur ouvre l'écran Nuit, il voit le coucher réglé à 23 h et le réveil à 7 h.
+- [x] **P4-C2** : Un joueur choisit un coucher à 21 h, il voit le réveil prévu à 5 h et la mention « appliqué à partir de la nuit suivante ».
+- [x] **P4-C3** : Un joueur tente de régler un coucher hors de la plage 20 h – 2 h, il ne peut pas le sélectionner.
+- [x] **P4-C4** : Un joueur tente un deuxième changement d'heure le même jour, il voit un message indiquant quand il pourra le refaire.
+- [x] **P4-C5** : L'heure de coucher arrive, le joueur voit son coureur au statut « nuit », arrêté.
+- [x] **P4-C6** : Le coureur se réveille après 8 h de nuit commencée à 0 %, le joueur voit l'énergie à 100 % et le bonus de forme affiché.
+- [x] **P4-C7** : Un joueur réveille son coureur après 5 h de nuit, il voit le coureur repartir sans bonus de forme.
+- [x] **P4-C8** : Un joueur tente de donner un gel pendant la nuit, il voit un refus.
+- [x] **P4-C9** : Un joueur met son coureur en pause, il voit le coureur arrêté et l'énergie remonter lentement ; il appuie sur « reprendre », le coureur repart.
+- [x] **P4-C10** : Le joueur change le fuseau horaire de son téléphone, il voit l'heure de coucher suivre l'heure locale.
 
 ### Invariants
 

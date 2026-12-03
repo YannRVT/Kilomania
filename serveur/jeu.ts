@@ -263,6 +263,23 @@ export interface VueEtat {
   };
   /** Points tous les 5 min : l'app interpole la distance sur le tracé, sans formule de jeu. */
   chronologie: { t: string; parcouruM: number; energie: number; estomac: number; vitesseKmh: number; statut: Statut }[];
+  /** Nuit et pause : heures locales en minutes depuis minuit (heure du téléphone). */
+  nuit: {
+    coucherMin: number;
+    reveilMin: number;
+    /** Nouveau coucher, appliqué à partir de la nuit suivante. */
+    coucherEnAttenteMin: number | null;
+    reveilEnAttenteMin: number | null;
+    decalageHoraireMin: number;
+    /** Minutes avant de pouvoir de nouveau changer l'heure de coucher (0 : possible). */
+    prochainReglageDansMin: number;
+    finNuitPrevue: string | null;
+    formeJusqua: string | null;
+    pause: boolean;
+    /** Énergie récupérée par heure de pause (%). */
+    recupPauseParH: number;
+    plage: { debutMin: number; finMin: number; pasMin: number };
+  };
   /** Règles du ravito affichées par l'app (prix et effets) : l'app n'en a aucune copie. */
   ravito: {
     estomacCapacite: number;
@@ -317,6 +334,7 @@ function construireVue(j: Jeu, c: Charge): VueEtat {
       arriveePrevue: prevue === null ? null : iso(prevue),
     },
     chronologie: chrono,
+    nuit: infosNuit(j, etat),
     ravito: { estomacCapacite: j.p.estomac.capacite, digestionParH: j.p.estomac.digestionParH, gel: { ...j.p.ravito.gel }, barre: { ...j.p.ravito.barre } },
   };
 }
@@ -527,17 +545,30 @@ const ALIMENTS = ["gel", "barre"] as const;
 const QUANTITE_MAX = 20;
 
 function lireAction(corps: unknown): Action {
-  const b = (corps ?? {}) as { type?: unknown; aliment?: unknown; quantite?: unknown };
-  const aliment = ALIMENTS.find((a) => a === b.aliment);
-  if (!aliment) throw new ErreurJeu(400, "aliment", "Aliment inconnu : « gel » ou « barre ».");
-  if (b.type === "manger") return { type: "manger", aliment };
-  if (b.type === "acheterRavito") {
-    const q = b.quantite ?? 1;
-    if (typeof q !== "number" || !Number.isInteger(q) || q < 1 || q > QUANTITE_MAX)
-      throw new ErreurJeu(400, "quantite", `La quantité va de 1 à ${QUANTITE_MAX}.`);
-    return { type: "acheterRavito", aliment, quantite: q };
+  const b = (corps ?? {}) as { type?: unknown; aliment?: unknown; quantite?: unknown; minutes?: unknown; decalageMin?: unknown };
+  switch (b.type) {
+    case "manger":
+    case "acheterRavito": {
+      const aliment = ALIMENTS.find((a) => a === b.aliment);
+      if (!aliment) throw new ErreurJeu(400, "aliment", "Aliment inconnu : « gel » ou « barre ».");
+      if (b.type === "manger") return { type: "manger", aliment };
+      const q = b.quantite ?? 1;
+      if (typeof q !== "number" || !Number.isInteger(q) || q < 1 || q > QUANTITE_MAX)
+        throw new ErreurJeu(400, "quantite", `La quantité va de 1 à ${QUANTITE_MAX}.`);
+      return { type: "acheterRavito", aliment, quantite: q };
+    }
+    case "reglerCoucher":
+      if (typeof b.minutes !== "number") throw new ErreurJeu(400, "coucher", "Heure de coucher manquante.");
+      return { type: "reglerCoucher", minutes: b.minutes };
+    case "reglerFuseau":
+      if (typeof b.decalageMin !== "number") throw new ErreurJeu(400, "fuseau", "Fuseau horaire manquant.");
+      return { type: "reglerFuseau", decalageMin: b.decalageMin };
+    case "reveiller":
+    case "pause":
+    case "reprendre":
+      return { type: b.type };
   }
-  throw new ErreurJeu(400, "action", "Action inconnue : « manger » ou « acheterRavito ».");
+  throw new ErreurJeu(400, "action", "Action inconnue.");
 }
 
 /** Manger ou acheter du ravito : le moteur décide, le serveur enregistre. */
@@ -549,4 +580,27 @@ export async function agir(j: Jeu, joueurId: string, corps: unknown, t: Minute):
   const ici = position(c);
   await ecrireCoureur(j, c, r.etat, ici, r.transactions);
   return construireVue(j, { ...c, coureur: { ...c.coureur, etat: r.etat, version: c.coureur.version + 1 } });
+}
+
+// ---------------------------------------------------------------------------
+// Nuit
+
+function infosNuit(j: Jeu, e: EtatCoureur): VueEtat["nuit"] {
+  const duree = j.p.nuit.dureeH * 60;
+  const reveil = (m: number) => (m + duree) % 1440;
+  // Le moteur refuse un deuxième réglage le même jour ; on donne l'attente sans l'appliquer.
+  const essai = appliquer(e, { type: "reglerCoucher", minutes: e.coucherMin }, ctx(j));
+  return {
+    coucherMin: e.coucherMin,
+    reveilMin: reveil(e.coucherMin),
+    coucherEnAttenteMin: e.coucherEnAttente,
+    reveilEnAttenteMin: e.coucherEnAttente === null ? null : reveil(e.coucherEnAttente),
+    decalageHoraireMin: e.decalageHoraireMin,
+    prochainReglageDansMin: essai.refus?.code === "coucher_du_jour" ? (essai.refus.attenteMin ?? 0) : 0,
+    finNuitPrevue: e.statut === "nuit" && e.finNuitPrevue !== null ? iso(e.finNuitPrevue) : null,
+    formeJusqua: e.formeJusqua > e.t ? iso(e.formeJusqua) : null,
+    pause: e.pause,
+    recupPauseParH: j.p.energie.recupJourParH,
+    plage: { debutMin: 20 * 60, finMin: 2 * 60, pasMin: 30 },
+  };
 }
