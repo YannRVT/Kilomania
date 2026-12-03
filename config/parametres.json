@@ -1,0 +1,142 @@
+{
+  "vitesse": {
+    "platNiveau1Kmh": 18,
+    "gainParNiveauKmh": 0.5,
+    "plafondPlatKmh": 52,
+    "plafondDescenteKmh": 55,
+    "coefMontee": 0.12,
+    "coefDescente": 0.04,
+    "seuilMonteePct": 2,
+    "paliersEnergie": [
+      { "energieMin": 50, "facteur": 1 },
+      { "energieMin": 20, "facteur": 0.92 },
+      { "energieMin": 0, "facteur": 0.8 }
+    ],
+    "formeBonus": 0.03,
+    "obscuriteFacteur": 0.9,
+    "jourDebutH": 7,
+    "jourFinH": 21
+  },
+  "energie": {
+    "consoParKm": 1,
+    "consoPar100mDplus": 1,
+    "baisseConsoParNiveau": 0.005,
+    "chaleurSeuilC": 30,
+    "chaleurFacteur": 1.2,
+    "recupJourParH": 5,
+    "recupNuitParH": 12.5,
+    "repriseFringale": 30,
+    "ventSurConsommation": 1.5
+  },
+  "estomac": { "capacite": 50, "digestionParH": 5 },
+  "ravito": {
+    "gel": { "prix": 200, "energie": 25, "estomac": 25 },
+    "barre": { "prix": 120, "energie": 15, "estomac": 15, "dureeH": 2 }
+  },
+  "nuit": {
+    "dureeH": 8,
+    "coucherDefautH": 23,
+    "formeMinH": 7,
+    "formeDureeH": 3,
+    "xpParH": 2
+  },
+  "xp": { "parKm": 1, "metresDplusParXp": 50, "base": 100, "exposant": 1.6, "niveauMax": 50 },
+  "pignons": {
+    "parKm": 5,
+    "par100mDplus": 10,
+    "monteesRentablesParJour": 3,
+    "cols": { "4": 20, "3": 30, "2": 40, "1": 50, "HC": 100 },
+    "colRepassage": 0.25,
+    "nouvelleVille": 20,
+    "depart": 0
+  },
+  "equipement": {
+    "plafondVitessePct": 5,
+    "plafondConsoPct": 5,
+    "emplacements": {
+      "velo": { "prix": [1500, 5000, 13000], "niveauRequis": 1, "vitessePct": [1, 2, 3] },
+      "roues": { "prix": [1500, 5000, 13000], "niveauRequis": 10, "vitessePlatPct": [0.5, 1, 2] },
+      "casque": { "prix": [1500, 5000, 13000], "niveauRequis": 10, "consoPct": [1, 2, 3] },
+      "chaussures": { "prix": [1500, 5000, 13000], "niveauRequis": 20, "vitesseMonteePct": [2, 4, 6] },
+      "eclairage": { "prix": [1500], "niveauRequis": 5, "supprimeObscurite": true },
+      "bidon": { "prix": [1500, 5000, 13000], "niveauRequis": 20, "consoPct": [0.5, 1, 2] }
+    }
+  },
+  "profilsCoureur": {
+    "grimpeur": { "seuilsCols": [10, 50, 150], "vitesseMonteePct": [3, 6, 10] },
+    "baroudeur": { "seuilsKm": [1000, 5000, 20000], "consoPct": [3, 6, 10] },
+    "aventurier": { "seuilsVilles": [25, 100, 300], "fileMax": [4, 5, 6] }
+  },
+  "itineraire": { "fileMax": 3, "delaiChangementMin": 10 },
+  "options": { "ravitoAuto24hPrix": 300, "ravitoAuto30jPrix": 6000, "ravitoAutoIntervalleMin": 120 },
+  "packs": [
+    { "nom": "Bidon", "euros": 0.99, "pignons": 1000 },
+    { "nom": "Musette", "euros": 4.99, "pignons": 5500 },
+    { "nom": "Sacoche", "euros": 9.99, "pignons": 12000 },
+    { "nom": "Coffre de voiture suiveuse", "euros": 19.99, "pignons": 26000 },
+    { "nom": "Camion d'équipe", "euros": 49.99, "pignons": 70000 }
+  ],
+  "meteo": {
+    "zoneKm": 50,
+    "ventDominantVersDeg": 70,
+    "ventDominantEcartDeg": 50,
+    "ventDominantKmh": [5, 20],
+    "cellFrontsKm": 400,
+    "frontsParCelluleParJour": [0, 2],
+    "frontRayonKm": [100, 250],
+    "frontVitesseKmh": [20, 45],
+    "frontVentKmh": [10, 35],
+    "frontDureeH": [18, 48],
+    "frontPluie": 0.6,
+    "kVent": 0.004,
+    "ventFacteurMin": 0.85,
+    "ventFacteurMax": 1.1,
+    "pluieFacteur": 0.95,
+    "temperatureMoyenneC": 12,
+    "temperatureAmplitudeSaisonC": 9,
+    "temperatureAmplitudeJourC": 6,
+    "temperatureBruitC": 4
+  },
+  "simulation": {
+    "graine": 1,
+    "jours": 30,
+    "joursMaxPlafond": 224,
+    "grainesEcarts": 8,
+    "dateDepart": "2027-04-05T00:00:00Z",
+    "decalageHoraireMin": 120
+  },
+  "monde": {
+    "segmentM": 100,
+    "altitudeBaseM": 250,
+    "reliefAmplitudesM": [150, 40],
+    "reliefLongueursKm": [12, 2.5],
+    "colCelluleKm": 50,
+    "colProbabilite": 0.25,
+    "colCategories": {
+      "4": { "part": 0.4, "longueurKm": 3, "pentePct": 4.5 },
+      "3": { "part": 0.3, "longueurKm": 5, "pentePct": 5.5 },
+      "2": { "part": 0.15, "longueurKm": 8, "pentePct": 6 },
+      "1": { "part": 0.1, "longueurKm": 11, "pentePct": 7 },
+      "HC": { "part": 0.05, "longueurKm": 15, "pentePct": 7.5 }
+    },
+    "villeCelluleKm": 30,
+    "meandreDeg": 20
+  },
+  "profils": {
+    "passif": { "sessions": ["08:00"], "etapeKm": [70, 110] },
+    "actif": {
+      "sessions": ["07:15", "10:30", "13:00", "16:00", "19:30", "22:30"],
+      "etapeKm": [40, 90],
+      "reserveRavito": 800,
+      "emplacementsVises": ["velo", "roues", "casque", "bidon"]
+    },
+    "acheteur": { "pack": "Camion d'équipe", "stockMusette": 6 },
+    "meteo": { "capsTestes": 16, "horizonH": 6, "margeChangement": 0.03 }
+  },
+  "cibles": {
+    "premierEquipementJoursMax": 7,
+    "plafondSemaines": [12, 16],
+    "ecartAcheteurMaxPct": 5,
+    "ecartMeteoPct": [10, 15]
+  }
+}

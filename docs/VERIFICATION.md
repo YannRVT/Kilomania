@@ -1,22 +1,33 @@
 # Vérification : Kilomania
 
-> Type : contenu seul (passera à CLI avec le simulateur de la phase 1, puis app mobile) · Source des parcours : docs/PLAN.md
+> Type : CLI (simulateur de la phase 1 ; passera à app mobile à partir de la phase 2) · Source des parcours : docs/PLAN.md
 
 ## Lancer l'app
 
-- Commande : aucune pour l'instant (pas encore de code)
+- Prérequis : Node 23.6 ou plus, puis `npm install`
+- Commande : `npm run simule` (options : `--graine N`, `--jours N`, `--param chemin=valeur`, `--params fichier.json`, `--journal profil --jour N`, sous-commande `vitesse`)
 - URL / port : sans objet
-- Données ou compte de test : sans objet
+- Données : `config/parametres.json` (aucun compte, aucun service externe)
 
 ## Contrôles rapides
 
-- Commande : `node scripts/verifie-contenu.mjs` (Markdown non vides, liens relatifs valides, identifiants P<n>-C<n> du PLAN uniques et numérotés sans trou)
+- `node scripts/verifie-contenu.mjs` : Markdown non vides, liens relatifs valides, identifiants P<n>-C<n> du PLAN uniques et numérotés sans trou
+- `npx tsc --noEmit` : types du moteur, du simulateur et des tests
+- `npm test` : tests du moteur, invariants sur 30 jours et parcours de la commande (environ 10 s)
+- Les trois d'un coup : `npm run controles`
 
 ## Couverture des parcours
 
 | Critère | Scénario (résumé) | Test |
 |---|---|---|
-| P1-C1 … P1-C7 | Phase 1 : Moteur de simulation et rapport d'équilibrage (7 critères) | pas encore de test |
+| P1-C1 | Tableau de 30 jours par profil (km, D+, pignons gagnés et dépensés, niveau) | tests/cli.test.ts |
+| P1-C2 | Synthèse des 4 critères d'équilibre avec valeur et OK / HORS CIBLE | tests/cli.test.ts |
+| P1-C3 | Même graine, sorties identiques | tests/cli.test.ts, tests/moteur.test.ts (déterminisme) |
+| P1-C4 | Autre graine, autre météo et autres km du joueur météo | tests/cli.test.ts |
+| P1-C5 | `--param pignons.parKm=10` change les résultats sans toucher au moteur | tests/cli.test.ts |
+| P1-C6 | Niveau 50, équipement max, forme, vent de dos, plat : ≤ 52 km/h | tests/regles.test.ts, tests/cli.test.ts |
+| P1-C7 | Passif : fringale à 0 %, reprise seule à 30 % | tests/simulation.test.ts, tests/moteur.test.ts, tests/cli.test.ts |
+| Invariants P1 | Énergie 0–100, estomac 0–50, ravito par 24 h, plafonds 52/55 km/h, déterminisme, découpage t0→t1→t2, solde = somme des transactions, ni km ni repas la nuit | tests/simulation.test.ts, tests/moteur.test.ts, tests/regles.test.ts |
 | P2-C1 … P2-C9 | Phase 2 : Premier trajet de bout en bout (9 critères) | pas encore de test |
 | P3-C1 … P3-C10 | Phase 3 : Énergie, fringale, estomac, gel et barre (10 critères) | pas encore de test |
 | P4-C1 … P4-C10 | Phase 4 : Nuit calquée, pause et réveil anticipé (10 critères) | pas encore de test |
@@ -41,7 +52,7 @@
 | P23-C1 … P23-C6 | Phase 23 : Options en pignons et partage d'étape (6 critères) | pas encore de test |
 | P24-C1 … P24-C4 | Phase 24 : Réglages et compte (4 critères) | pas encore de test |
 
-Couverture : 0/156 parcours (aucun code livré).
+Couverture : 7/156 parcours (phase 1).
 
 ## Parcours
 
@@ -49,7 +60,7 @@ Voir docs/PLAN.md.
 
 ## Checklist déclenchée par le diff
 
-Aucun item pour l'instant.
+- Diff dans `moteur/` ou `config/parametres.json` : relancer `npm run simule` et comparer la synthèse avec la précédente ; tout changement de verdict doit être voulu.
 
 ## Tests retirés
 

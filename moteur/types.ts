@@ -1,0 +1,135 @@
+import type { CategorieCol, Emplacement } from "./parametres.ts";
+
+/** Temps en minutes entières depuis l'époque Unix (UTC). Le moteur avance par pas d'une minute. */
+export type Minute = number;
+
+export type Statut = "roule" | "fringale" | "pause" | "repos" | "nuit" | "ferry";
+
+/** Segment d'environ 100 m. Coordonnées projetées en km (type Lambert-93 / 1000). */
+export interface Segment {
+  longueurM: number;
+  /** Pente en %, positive en montée. */
+  pente: number;
+  /** Altitude au début du segment, en m. */
+  altitude: number;
+  x: number;
+  y: number;
+  /** Cap de la route, en degrés (0 = nord, 90 = est). */
+  cap: number;
+  /** Segment appartenant à la montée d'un col. */
+  col?: { id: string; categorie: CategorieCol };
+  /** Le sommet du col est à la fin de ce segment. */
+  sommet?: boolean;
+  /** Ville atteinte à la fin de ce segment. */
+  ville?: string;
+}
+
+export interface Itineraire {
+  id: string;
+  segments: Segment[];
+}
+
+export interface BarreEnCours {
+  /** Énergie qui reste à diffuser, en %. */
+  restant: number;
+}
+
+export type NiveauxEquipement = Record<Emplacement, number>;
+
+export interface EtatCoureur {
+  t: Minute;
+  statut: Statut;
+  energie: number;
+  estomac: number;
+  barres: BarreEnCours[];
+  fringale: boolean;
+  pause: boolean;
+
+  itineraire: Itineraire | null;
+  segIndex: number;
+  segOffsetM: number;
+  file: Itineraire[];
+  dernierChangementItineraire: Minute | null;
+  /** Montée de col en cours : ses mètres de D+ rapportent-ils des pignons ? */
+  monteeEnCours: { colId: string; payante: boolean } | null;
+
+  xp: number;
+  niveau: number;
+  distanceM: number;
+  dplusM: number;
+
+  pignons: number;
+  /** Fractions de pignons pas encore créditées (km, D+). */
+  reliquats: { km: number; dplus: number };
+  villesVisitees: string[];
+  /** Nombre de passages au sommet par col. */
+  colsFranchis: Record<string, number>;
+  /** Montées commencées aujourd'hui, par col (anti-farm). */
+  monteesDuJour: { jour: number; parCol: Record<string, number> };
+
+  /** Décalage de l'heure locale du téléphone par rapport à UTC, en minutes. */
+  decalageHoraireMin: number;
+  /** Heure de coucher locale, en minutes depuis minuit. */
+  coucherMin: number;
+  coucherEnAttente: number | null;
+  /** Début réel de la nuit en cours (ou de la dernière nuit). */
+  debutNuit: Minute | null;
+  /** Fin prévue de la nuit en cours : début de la fenêtre de nuit + 8 h. */
+  finNuitPrevue: Minute | null;
+  /** Dernier réveil : une fenêtre de nuit commencée avant ne compte plus. */
+  dernierReveil: Minute | null;
+  formeJusqua: Minute;
+
+  musette: { gel: number; barre: number };
+  equipement: NiveauxEquipement;
+  ravitoAutoJusqua: Minute;
+  /** Dernier passage du ravito automatique. */
+  dernierRavitoAuto: Minute | null;
+  /** Nombre de packs de pignons achetés (le premier est doublé). */
+  packsAchetes: number;
+}
+
+export type Motif =
+  | "km"
+  | "dplus"
+  | "col"
+  | "ville"
+  | "achat-pack"
+  | "gel"
+  | "barre"
+  | "equipement"
+  | "ravito-auto"
+  | "depart";
+
+export interface Transaction {
+  t: Minute;
+  motif: Motif;
+  montant: number;
+  detail?: string;
+}
+
+export type Evenement =
+  | { t: Minute; type: "statut"; de: Statut; vers: Statut; energie: number }
+  | { t: Minute; type: "ville"; id: string; nouvelle: boolean }
+  | { t: Minute; type: "col"; id: string; categorie: CategorieCol; premier: boolean }
+  | { t: Minute; type: "arrivee"; itineraire: string }
+  | { t: Minute; type: "niveau"; niveau: number }
+  | { t: Minute; type: "manger"; aliment: "gel" | "barre"; energie: number; auto: boolean }
+  | { t: Minute; type: "forme"; jusqua: Minute };
+
+export interface Resultat {
+  etat: EtatCoureur;
+  evenements: Evenement[];
+  transactions: Transaction[];
+}
+
+/** Ce que l'observateur reçoit à chaque minute simulée (tests et invariants). */
+export interface Instantane {
+  t: Minute;
+  statut: Statut;
+  energie: number;
+  estomac: number;
+  vitesseKmh: number;
+  pente: number;
+  distanceM: number;
+}
