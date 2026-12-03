@@ -218,3 +218,35 @@ test("chronologie : chaque point donne la distance de l'état daté de son insta
     assert.equal(pt.distanceM, avancer(e, pt.t, ctx).etat.distanceM, `t = ${pt.t - e.t} min`);
   }
 });
+
+test("coucher : un changement par jour local, appliqué à partir de la nuit suivante", () => {
+  const e = coureurEnRoute(); // 7 h locale
+  const r = appliquer(e, { type: "reglerCoucher", minutes: 21 * 60 }, ctx);
+  assert.equal(r.refus, undefined);
+  assert.equal(r.etat.coucherMin, 23 * 60, "la nuit qui vient garde l'ancien réglage");
+  assert.equal(r.etat.coucherEnAttente, 21 * 60);
+  const second = appliquer(r.etat, { type: "reglerCoucher", minutes: 22 * 60 }, ctx);
+  assert.equal(second.refus?.code, "coucher_du_jour");
+  assert.equal(second.refus?.attenteMin, 17 * 60, "jusqu'à minuit locale");
+  assert.equal(second.etat.coucherEnAttente, 21 * 60);
+  // Le lendemain (après minuit), un nouveau réglage passe.
+  const lendemain = avancer(r.etat, e.t + 18 * 60, ctx).etat;
+  assert.equal(appliquer(lendemain, { type: "reglerCoucher", minutes: 22 * 60 }, ctx).refus, undefined);
+  for (const minutes of [19 * 60, 3 * 60, 20.5 * 60 + 0.5, -1, 1440])
+    assert.equal(appliquer(e, { type: "reglerCoucher", minutes }, ctx).refus?.code, "coucher", `${minutes}`);
+});
+
+test("fuseau : un changement par jour ; la nuit en cours ne s'allonge pas au-delà de 8 h", () => {
+  const e = coureurEnRoute();
+  const nuit = avancer(e, T0 + 26 * 60, ctx).etat; // en pleine nuit
+  assert.equal(nuit.statut, "nuit");
+  const fin = nuit.finNuitPrevue!;
+  const r = appliquer(nuit, { type: "reglerFuseau", decalageMin: nuit.decalageHoraireMin - 6 * 60 }, ctx);
+  assert.equal(r.refus, undefined);
+  assert.equal(r.etat.finNuitPrevue, fin);
+  const apres = avancer(r.etat, fin + 1, ctx);
+  const debut = apres.evenements.find((x) => x.type === "statut" && x.de === "nuit");
+  assert.ok(debut && debut.t <= fin, "réveil à l'heure prévue");
+  assert.equal(appliquer(r.etat, { type: "reglerFuseau", decalageMin: 0 }, ctx).refus?.code, "fuseau_du_jour");
+  assert.equal(appliquer(r.etat, { type: "reglerFuseau", decalageMin: r.etat.decalageHoraireMin }, ctx).refus, undefined, "même fuseau : rien à faire");
+});

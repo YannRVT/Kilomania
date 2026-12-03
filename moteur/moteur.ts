@@ -62,6 +62,8 @@ export function creerCoureur(t: Minute, p: Parametres, decalageHoraireMin = 0): 
     decalageHoraireMin,
     coucherMin: p.nuit.coucherDefautH * 60,
     coucherEnAttente: null,
+    dernierReglageCoucher: null,
+    dernierReglageFuseau: null,
     debutNuit: null,
     finNuitPrevue: null,
     dernierReveil: null,
@@ -460,6 +462,8 @@ export type Action =
   | { type: "pause" }
   | { type: "reprendre" }
   | { type: "reglerCoucher"; minutes: number }
+  /** Le téléphone a changé de fuseau : le coucher suit l'heure locale. */
+  | { type: "reglerFuseau"; decalageMin: number }
   | { type: "reveiller" };
 
 export interface ResultatAction extends Resultat {
@@ -474,6 +478,20 @@ function refusChangement(e: EtatCoureur, p: Parametres): Refus | null {
     return { code: "changement", message: `Prochain changement d'itinéraire dans ${attenteMin} min.`, attenteMin };
   }
   return null;
+}
+
+/** Refus si un réglage a déjà été fait aujourd'hui (jour local), avec l'attente jusqu'à minuit. */
+function refusUnParJour(e: EtatCoureur, dernier: Minute | null | undefined, code: string, quoi: string): Refus | null {
+  if (dernier === null || dernier === undefined) return null;
+  if (jourLocal(dernier, e.decalageHoraireMin) !== jourLocal(e.t, e.decalageHoraireMin)) return null;
+  const attenteMin = MIN_PAR_JOUR - minuteLocale(e.t, e.decalageHoraireMin);
+  const h = Math.floor(attenteMin / 60);
+  const m = attenteMin % 60;
+  return {
+    code,
+    message: `Tu as déjà changé ${quoi} aujourd'hui. Tu pourras le refaire dans ${h} h ${String(m).padStart(2, "0")}, à minuit.`,
+    attenteMin,
+  };
 }
 
 function payer(e: EtatCoureur, prix: number, motif: Motif, s: Sortie, detail?: string): Refus | null {
@@ -579,9 +597,24 @@ function executer(e: EtatCoureur, a: Action, p: Parametres, s: Sortie): Refus | 
       return null;
     case "reglerCoucher": {
       const h = a.minutes / 60;
-      if (!(h >= 20 || h <= 2) || a.minutes < 0 || a.minutes >= MIN_PAR_JOUR)
+      if (!Number.isInteger(a.minutes) || !(h >= 20 || h <= 2) || a.minutes < 0 || a.minutes >= MIN_PAR_JOUR)
         return { code: "coucher", message: "Le coucher doit être entre 20 h et 2 h." };
+      const r = refusUnParJour(e, e.dernierReglageCoucher, "coucher_du_jour", "l'heure de coucher");
+      if (r) return r;
       e.coucherEnAttente = a.minutes;
+      e.dernierReglageCoucher = e.t;
+      return null;
+    }
+    case "reglerFuseau": {
+      if (!Number.isInteger(a.decalageMin) || a.decalageMin < -12 * 60 || a.decalageMin > 14 * 60)
+        return { code: "fuseau", message: "Fuseau horaire invalide." };
+      if (a.decalageMin === e.decalageHoraireMin) return null;
+      // Un changement par jour : on ne peut pas faire glisser sa nuit sans fin en changeant de fuseau.
+      const r = refusUnParJour(e, e.dernierReglageFuseau, "fuseau_du_jour", "le fuseau horaire");
+      if (r) return r;
+      // La nuit en cours garde sa fin prévue (jamais plus de 8 h) ; les suivantes suivent l'heure locale.
+      e.decalageHoraireMin = a.decalageMin;
+      e.dernierReglageFuseau = e.t;
       return null;
     }
     case "reveiller": {
@@ -608,6 +641,7 @@ export interface PointChronologie {
   t: Minute;
   distanceM: number;
   energie: number;
+  estomac: number;
   vitesseKmh: number;
   statut: Statut;
 }
@@ -624,7 +658,7 @@ export function chronologie(etat: EtatCoureur, dureeMin: number, ctx: Contexte, 
     observateur: (i) => {
       const t = i.t + 1;
       if ((t - etat.t) % pasMin === 0)
-        points.push({ t, distanceM: i.distanceM, energie: i.energie, vitesseKmh: i.vitesseKmh, statut: i.statut });
+        points.push({ t, distanceM: i.distanceM, energie: i.energie, estomac: i.estomac, vitesseKmh: i.vitesseKmh, statut: i.statut });
     },
   });
   return points;
