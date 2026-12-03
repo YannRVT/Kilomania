@@ -102,16 +102,16 @@ L'énergie se vide avec la distance et le dénivelé, la vitesse baisse sous 50 
 
 ### Critères d'acceptation
 
-- [ ] **P3-C1** : Un joueur regarde la Carte, il voit les jauges d'énergie et d'estomac de son coureur.
-- [ ] **P3-C2** : Un joueur donne un gel, il voit l'énergie monter de 25 % immédiatement et l'estomac de 25 points.
-- [ ] **P3-C3** : Un joueur donne une barre, il voit l'énergie monter progressivement jusqu'à +15 % en 2 h et l'estomac de 15 points.
-- [ ] **P3-C4** : Un joueur tente de manger avec l'estomac trop plein, il voit un refus avec le temps d'attente avant de pouvoir manger.
-- [ ] **P3-C5** : Un coureur atteint 0 % d'énergie, le joueur voit le statut « fringale » et le coureur arrêté sur la carte.
-- [ ] **P3-C6** : Un coureur en fringale atteint 30 % sans intervention, le joueur voit le coureur repartir seul.
-- [ ] **P3-C7** : Un joueur donne un gel pendant une fringale, il voit le coureur repartir immédiatement.
-- [ ] **P3-C8** : Un joueur achète un gel dans l'écran Ravito, il voit son stock augmenter de 1 et ses pignons baisser de 200.
-- [ ] **P3-C9** : Un joueur sans pignons suffisants tente un achat de ravito, il voit combien il lui en manque.
-- [ ] **P3-C10** : Un joueur passe sous 50 % d'énergie, il voit la vitesse de son coureur baisser.
+- [x] **P3-C1** : Un joueur regarde la Carte, il voit les jauges d'énergie et d'estomac de son coureur.
+- [x] **P3-C2** : Un joueur donne un gel, il voit l'énergie monter de 25 % immédiatement et l'estomac de 25 points.
+- [x] **P3-C3** : Un joueur donne une barre, il voit l'énergie monter progressivement jusqu'à +15 % en 2 h et l'estomac de 15 points.
+- [x] **P3-C4** : Un joueur tente de manger avec l'estomac trop plein, il voit un refus avec le temps d'attente avant de pouvoir manger.
+- [x] **P3-C5** : Un coureur atteint 0 % d'énergie, le joueur voit le statut « fringale » et le coureur arrêté sur la carte.
+- [x] **P3-C6** : Un coureur en fringale atteint 30 % sans intervention, le joueur voit le coureur repartir seul.
+- [x] **P3-C7** : Un joueur donne un gel pendant une fringale, il voit le coureur repartir immédiatement.
+- [x] **P3-C8** : Un joueur achète un gel dans l'écran Ravito, il voit son stock augmenter de 1 et ses pignons baisser de 200.
+- [x] **P3-C9** : Un joueur sans pignons suffisants tente un achat de ravito, il voit combien il lui en manque.
+- [x] **P3-C10** : Un joueur passe sous 50 % d'énergie, il voit la vitesse de son coureur baisser.
 
 ### Invariants
 

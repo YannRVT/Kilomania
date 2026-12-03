@@ -151,3 +151,27 @@ export async function joueurAvecApercu(codeVille: string) {
   const apercu = await j.appel("POST", "/etapes/apercu", { ville: codeVille }, iso(T0));
   return { j, apercu };
 }
+
+/** Reims (INSEE 51454) : étape d'environ 156 km, assez longue pour vider l'énergie (100 % ≈ 100 km). */
+export const REIMS = "51454";
+
+/** Joueur dont le coureur roule vers Reims depuis T0. */
+export async function coureurEnRoute() {
+  const { j, apercu } = await joueurAvecApercu(REIMS);
+  if (apercu.statut !== 200) throw new Error(JSON.stringify(apercu.corps));
+  const v = await j.appel("POST", `/etapes/${apercu.corps.id}/valider`, undefined, iso(T0));
+  if (v.statut !== 200) throw new Error(JSON.stringify(v.corps));
+  return j;
+}
+
+/** Avance le temps par pas de `pasMin` jusqu'à ce que `cond` soit vraie (au plus `maxH` heures). */
+export async function jusqua(j: Joueur, depuis: number, cond: (etat: any) => boolean, pasMin = 15, maxH = 16) {
+  for (let t = depuis; t <= depuis + maxH * 3_600_000; t += pasMin * 60_000) {
+    const r = await j.appel("GET", "/etat", undefined, iso(t));
+    if (r.statut !== 200) throw new Error(JSON.stringify(r.corps));
+    if (cond(r.corps)) return { t, etat: r.corps };
+  }
+  throw new Error(`condition jamais atteinte en ${maxH} h`);
+}
+
+export const action = (j: Joueur, corps: unknown, t: number) => j.appel("POST", "/actions", corps, iso(t));

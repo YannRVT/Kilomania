@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 import { chargerParametres } from "../simulateur/parametres.ts";
-import { apercu, creerJoueur, ErreurJeu, valider, villesProches, vue, type Jeu } from "./jeu.ts";
+import { agir, apercu, creerJoueur, ErreurJeu, valider, villesProches, vue, type Jeu } from "./jeu.ts";
 
 const RACINE = fileURLToPath(new URL("..", import.meta.url));
 
@@ -19,7 +19,7 @@ export interface Options {
 
 export function creerServeur(o: Options) {
   const db = createClient(o.supabaseUrl, o.cleSecrete, { auth: { persistSession: false, autoRefreshToken: false } });
-  const p = chargerParametres({ fichier: `${RACINE}config/serveur.json` });
+  const p = chargerParametres();
   const jeu: Jeu = { db, p, urlRouteur: o.urlRouteur };
   const jetons = new Map<string, { id: string; expire: number }>();
 
@@ -73,6 +73,7 @@ export function creerServeur(o: Options) {
     if (route === "GET /etat") return vue(jeu, id, t);
     if (route === "GET /villes") return villesProches(jeu, id, t);
     if (route === "POST /etapes/apercu") return apercu(jeu, id, await corps(req), t);
+    if (route === "POST /actions") return agir(jeu, id, await corps(req), t);
     const v = /^POST \/etapes\/([0-9a-f-]{36})\/valider$/.exec(route);
     if (v) return valider(jeu, id, v[1], t);
     throw new ErreurJeu(404, "route", `Route inconnue : ${route}`);
@@ -92,7 +93,7 @@ export function creerServeur(o: Options) {
       if (!(e instanceof ErreurJeu)) console.error(e);
       res
         .writeHead(erreur.statut, { "content-type": "application/json; charset=utf-8" })
-        .end(JSON.stringify({ code: erreur.code, message: erreur.message }));
+        .end(JSON.stringify({ code: erreur.code, message: erreur.message, ...erreur.details }));
     } finally {
       if (process.env.KILOMANIA_JOURNAL) console.log(`${req.method} ${req.url} ${res.statusCode} ${Date.now() - debut} ms`);
     }

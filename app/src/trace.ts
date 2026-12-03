@@ -34,6 +34,8 @@ export function traceParcourue(points: PointTrace[], d: number): LonLat[] {
 
 export interface Instant {
   parcouruM: number;
+  energie: number;
+  estomac: number;
   vitesseKmh: number;
   statut: string;
 }
@@ -43,25 +45,30 @@ export function instant(v: VueEtat, ms: number): Instant {
   const ch = v.chronologie;
   const base: Instant = {
     parcouruM: v.etape?.parcouruM ?? 0,
+    energie: v.coureur.energie,
+    estomac: v.coureur.estomac,
     vitesseKmh: v.coureur.vitesseKmh,
     statut: v.coureur.statut,
   };
   if (ch.length === 0) return base;
   const t = (i: number) => Date.parse(ch[i].t);
-  if (ms <= t(0)) return { parcouruM: ch[0].parcouruM, vitesseKmh: ch[0].vitesseKmh, statut: ch[0].statut };
+  const point = (p: (typeof ch)[number]): Instant => ({ parcouruM: p.parcouruM, energie: p.energie, estomac: p.estomac, vitesseKmh: p.vitesseKmh, statut: p.statut });
+  if (ms <= t(0)) return point(ch[0]);
   for (let i = 1; i < ch.length; i++) {
     if (ms <= t(i)) {
       const f = (ms - t(i - 1)) / (t(i) - t(i - 1));
       const a = ch[i - 1];
+      const mix = (x: number, y: number) => x + (y - x) * f;
       return {
-        parcouruM: a.parcouruM + (ch[i].parcouruM - a.parcouruM) * f,
+        parcouruM: mix(a.parcouruM, ch[i].parcouruM),
+        energie: mix(a.energie, ch[i].energie),
+        estomac: mix(a.estomac, ch[i].estomac),
         vitesseKmh: a.vitesseKmh,
         statut: a.statut,
       };
     }
   }
-  const z = ch[ch.length - 1];
-  return { parcouruM: z.parcouruM, vitesseKmh: z.vitesseKmh, statut: z.statut };
+  return point(ch[ch.length - 1]);
 }
 
 /** Fin de la chronologie : il faut redemander l'état au serveur au-delà. */
