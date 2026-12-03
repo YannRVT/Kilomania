@@ -1,0 +1,153 @@
+// Outils des tests de bout en bout : la vraie pile (serveur de jeu, Supabase en ligne, GraphHopper, IGN).
+// Chaque test crée ses propres comptes et les supprime à la fin.
+import { randomUUID } from "node:crypto";
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { after } from "node:test";
+import { fileURLToPath } from "node:url";
+import { createClient } from "@supabase/supabase-js";
+import { creerServeur } from "../serveur/serveur.ts";
+
+const RACINE = fileURLToPath(new URL("..", import.meta.url));
+try {
+  process.loadEnvFile(`${RACINE}.env.local`);
+} catch {
+  // variables déjà présentes
+}
+
+function env(nom: string): string {
+  const v = process.env[nom];
+  if (!v) throw new Error(`${nom} manquant (.env.local) : les tests de bout en bout ont besoin de la vraie pile.`);
+  return v;
+}
+
+const admin = createClient(env("SUPABASE_URL"), env("SUPABASE_SECRET_KEY"), {
+  auth: { persistSession: false, autoRefreshToken: false },
+});
+
+const serveurs: Server[] = [];
+
+/** Serveur de jeu en mémoire, avec l'horloge de test ; routeur réel par défaut. */
+export async function demarrerServeur(urlRouteur = process.env.GRAPHHOPPER_URL ?? "http://localhost:8989"): Promise<string> {
+  const s = creerServeur({
+    supabaseUrl: env("SUPABASE_URL"),
+    cleSecrete: env("SUPABASE_SECRET_KEY"),
+    clePublique: env("SUPABASE_PUBLISHABLE_KEY"),
+    urlRouteur,
+    horlogeDeTest: true,
+  });
+  await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok));
+  serveurs.push(s);
+  return `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
+}
+
+/** Faux routeur : répond comme GraphHopper quand aucun chemin cyclable ne relie les deux points. */
+export async function routeurSansChemin(): Promise<string> {
+  const s = createServer((_req, res) =>
+    res
+      .writeHead(400, { "content-type": "application/json" })
+      .end(JSON.stringify({ message: "Connection between locations not found" })),
+  );
+  await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok));
+  serveurs.push(s);
+  return `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
+}
+
+const BASE = await demarrerServeur();
+
+const comptes: string[] = [];
+after(async () => {
+  for (const id of comptes) await admin.auth.admin.deleteUser(id);
+  for (const s of serveurs) s.close();
+});
+
+export interface Reponse<T = any> {
+  statut: number;
+  corps: T;
+}
+
+export interface Joueur {
+  id: string;
+  /** Appel au serveur ; `maintenant` simule l'heure (ISO) pour avancer le temps sans attendre. */
+  appel<T = any>(methode: "GET" | "POST", chemin: string, corps?: unknown, maintenant?: string): Promise<Reponse<T>>;
+}
+
+/** Nouveau compte Supabase (comme la session anonyme de l'app), supprimé après les tests. */
+export async function nouveauCompte(base = BASE): Promise<Joueur> {
+  const email = `e2e-${randomUUID()}@kilomania.test`;
+  const motDePasse = randomUUID();
+  const cree = await admin.auth.admin.createUser({ email, password: motDePasse, email_confirm: true });
+  if (cree.error) throw cree.error;
+  comptes.push(cree.data.user.id);
+  const publique = createClient(env("SUPABASE_URL"), env("SUPABASE_PUBLISHABLE_KEY"), { auth: { persistSession: false } });
+  const session = await publique.auth.signInWithPassword({ email, password: motDePasse });
+  if (session.error) throw session.error;
+  const jeton = session.data.session.access_token;
+  return {
+    id: cree.data.user.id,
+    async appel(methode, chemin, corps, maintenant) {
+      const r = await fetch(base + chemin, {
+        method: methode,
+        headers: {
+          authorization: `Bearer ${jeton}`,
+          "content-type": "application/json",
+          ...(maintenant ? { "x-kilomania-maintenant": maintenant } : {}),
+        },
+        body: corps === undefined ? undefined : JSON.stringify(corps),
+      });
+      return { statut: r.status, corps: await r.json() };
+    },
+  };
+}
+
+export const pseudoUnique = () => `e2e_${randomUUID().slice(0, 8)}`;
+
+/** Lignes d'étapes du coureur d'un joueur (contrôle direct en base). */
+export async function etapesEnBase(joueurId: string) {
+  const { data: c } = await admin.from("coureurs").select("id").eq("joueur_id", joueurId).single();
+  const { data } = await admin.from("etapes").select("id, statut").eq("coureur_id", c!.id);
+  return data ?? [];
+}
+
+/** Notre-Dame de Paris, point zéro des routes de France. */
+export const POINT_ZERO = { lon: 2.348787, lat: 48.853402 };
+
+/** Distance en mètres (haversine), pour les vérifications de position. */
+export function distanceM(a: { lon: number; lat: number }, b: { lon: number; lat: number }): number {
+  const r = (d: number) => (d * Math.PI) / 180;
+  const h =
+    Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lon - a.lon) / 2) ** 2;
+  return 2 * 6_371_008.8 * Math.asin(Math.sqrt(h));
+}
+
+/** Distance d'un point à une polyligne (m), pour vérifier que le coureur est sur le tracé. */
+export function distanceAuTrace(p: { lon: number; lat: number }, points: [number, number, ...number[]][]): number {
+  const kx = Math.cos((p.lat * Math.PI) / 180) * 111_320;
+  const ky = 110_540;
+  let min = Infinity;
+  for (let i = 1; i < points.length; i++) {
+    const ax = (points[i - 1][0] - p.lon) * kx;
+    const ay = (points[i - 1][1] - p.lat) * ky;
+    const bx = (points[i][0] - p.lon) * kx;
+    const by = (points[i][1] - p.lat) * ky;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const l2 = dx * dx + dy * dy;
+    const f = l2 === 0 ? 0 : Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2));
+    min = Math.min(min, Math.hypot(ax + f * dx, ay + f * dy));
+  }
+  return min;
+}
+
+/** Instant de départ des tests de trajet : un mardi d'avril à 9 h, heure de Paris (coureur éveillé). */
+export const T0 = Date.parse("2027-04-06T07:00:00Z");
+export const iso = (ms: number) => new Date(ms).toISOString();
+
+/** Joueur créé à T0 avec un aperçu vers une ville (code INSEE). */
+export async function joueurAvecApercu(codeVille: string) {
+  const j = await nouveauCompte();
+  const cree = await j.appel("POST", "/joueur", { pseudo: pseudoUnique(), decalageHoraireMin: 120 }, iso(T0));
+  if (cree.statut !== 200) throw new Error(JSON.stringify(cree.corps));
+  const apercu = await j.appel("POST", "/etapes/apercu", { ville: codeVille }, iso(T0));
+  return { j, apercu };
+}

@@ -9,9 +9,11 @@ Décisions durables qui s'appliquent à toutes les phases :
 - **Autorité serveur** : l'app n'envoie que des intentions (choisir une étape, mettre en file, changer d'itinéraire, manger, mettre en pause, reprendre, régler le coucher, réveiller). Le serveur vérifie, calcule et renvoie l'état du coureur et une **chronologie** d'environ 6 h (heure, position, énergie, vitesse, statut) que l'app anime. L'app ne contient aucune formule de jeu. L'horloge de référence est celle du serveur.
 - **Simulation paresseuse** : l'état est avancé jusqu'à « maintenant » seulement à la demande (ouverture, action, classement, notification). Aucune boucle par joueur.
 - **Moteur unique** : un seul moteur de jeu en TypeScript, utilisé par le simulateur d'équilibrage et par les fonctions serveur. Déterministe : même état de départ + même graine météo = même chronologie.
-- **Stack** : app React Native avec Expo (Android, iOS), en TypeScript, avec carte MapLibre ; Supabase (auth, Postgres + PostGIS, fonctions serveur) ; routeur vélo auto-hébergé (GraphHopper par défaut) ; RevenueCat pour les achats ; Firebase Cloud Messaging pour le push.
+- **Stack** : app React Native avec Expo (Android, iOS), en TypeScript, avec carte MapLibre ; Supabase (auth, Postgres + PostGIS) et un serveur de jeu Node en TypeScript ; routeur vélo auto-hébergé (GraphHopper par défaut) ; RevenueCat pour les achats ; Firebase Cloud Messaging pour le push.
   - *Pourquoi Expo plutôt que Flutter (2 décembre 2026)* : une seule langue, TypeScript, pour l'app, le moteur et les fonctions serveur (types de l'état et de la chronologie partagés) ; test sur iPhone sans passer par l'App Store pendant le développement. L'app ne contient toujours aucune formule de jeu : elle n'importe que les types du moteur.
   - MapLibre et RevenueCat sont des modules natifs, absents d'Expo Go : à partir de la phase 2, on teste avec un *development build* (voir le README, « Tester sur iPhone »).
+  - *Serveur de jeu en Node plutôt qu'en fonctions Supabase (3 décembre 2026)* : un serveur HTTP TypeScript (`serveur/`) qui importe `moteur/` tel quel ; Supabase garde l'auth et la base (Postgres + PostGIS). Raison : le routeur GraphHopper est auto-hébergé, et des fonctions hébergées chez Supabase ne joignent pas un routeur local. En production, serveur et routeur se déploient ensemble sur la même machine.
+  - *Altitude par l'API altimétrie de l'IGN (3 décembre 2026)* : RGE ALTI interrogé à la création de l'aperçu, un point tous les 100 m ; pentes, D+ et côtes calculés par nous et figés avec l'étape (aucune donnée IGN à télécharger).
 - **Frontières des services tiers** :
   - le routeur fournit uniquement la forme du tracé ;
   - l'altitude, les pentes, le D+ et les catégories de cols viennent de notre traitement (BD ALTI 25 m, segments de 100 m), figés en base ;
@@ -69,15 +71,15 @@ Le chemin le plus étroit qui traverse tout : un joueur crée un compte minimal 
 
 ### Critères d'acceptation
 
-- [ ] **P2-C1** : Un nouveau joueur saisit un pseudo, il voit son coureur sur la carte au point zéro devant Notre-Dame.
-- [ ] **P2-C2** : Un joueur saisit un pseudo déjà pris, il voit un message qui lui demande d'en choisir un autre.
-- [ ] **P2-C3** : Un joueur ouvre le choix d'étape, il voit uniquement des villes situées entre 5 et 150 km.
-- [ ] **P2-C4** : Un joueur touche une ville, il voit la distance, le D+, le profil d'altitude, la liste des cols et la durée estimée avant de valider.
-- [ ] **P2-C5** : Un joueur valide une étape, il voit son coureur avancer sur la carte le long de vraies routes, avec sa vitesse et l'heure d'arrivée prévue.
-- [ ] **P2-C6** : Un joueur ferme l'app 1 h puis la rouvre, il voit son coureur plus loin, à la position prévue par la chronologie, et la trace parcourue.
-- [ ] **P2-C7** : Le coureur atteint la ville d'arrivée, le joueur voit le coureur arrêté sur la ville.
-- [ ] **P2-C8** : Un joueur choisit une destination inaccessible à vélo, il voit un message d'erreur et aucune étape n'est créée.
-- [ ] **P2-C9** : Un joueur valide l'étape et ouvre l'écran Carte, il voit toutes les actions de la session accessibles sans changer d'onglet.
+- [x] **P2-C1** : Un nouveau joueur saisit un pseudo, il voit son coureur sur la carte au point zéro devant Notre-Dame.
+- [x] **P2-C2** : Un joueur saisit un pseudo déjà pris, il voit un message qui lui demande d'en choisir un autre.
+- [x] **P2-C3** : Un joueur ouvre le choix d'étape, il voit uniquement des villes situées entre 5 et 150 km.
+- [x] **P2-C4** : Un joueur touche une ville, il voit la distance, le D+, le profil d'altitude, la liste des cols et la durée estimée avant de valider.
+- [x] **P2-C5** : Un joueur valide une étape, il voit son coureur avancer sur la carte le long de vraies routes, avec sa vitesse et l'heure d'arrivée prévue.
+- [x] **P2-C6** : Un joueur ferme l'app 1 h puis la rouvre, il voit son coureur plus loin, à la position prévue par la chronologie, et la trace parcourue.
+- [x] **P2-C7** : Le coureur atteint la ville d'arrivée, le joueur voit le coureur arrêté sur la ville.
+- [x] **P2-C8** : Un joueur choisit une destination inaccessible à vélo, il voit un message d'erreur et aucune étape n'est créée.
+- [x] **P2-C9** : Un joueur valide l'étape et ouvre l'écran Carte, il voit toutes les actions de la session accessibles sans changer d'onglet.
 
 ### Invariants
 

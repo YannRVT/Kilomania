@@ -1,0 +1,23 @@
+# GraphHopper 11 : routeur vélo de route. Il ne fournit que la forme du tracé ;
+# l'altitude, les pentes et les cols viennent de notre traitement (serveur/routage.ts).
+graphhopper:
+  datareader.file: /donnees/osm/zone.osm.pbf
+  graph.location: /donnees/graphhopper-cache
+  graph.encoded_values: racingbike_priority, racingbike_access, roundabout, racingbike_average_speed, bike_road_access, average_slope, mtb_rating, hike_rating, country, road_class
+  import.osm.ignored_highways: motorway, trunk
+  profiles:
+    - name: velo
+      custom_model_files: [racingbike.json]
+  profiles_ch:
+    - profile: velo
+  prepare.min_network_size: 200
+  routing.non_ch.max_waypoint_distance: 1000000
+server:
+  application_connectors:
+    - type: http
+      port: 8989
+      bind_host: 0.0.0.0
+  admin_connectors:
+    - type: http
+      port: 8990
+      bind_host: 0.0.0.0

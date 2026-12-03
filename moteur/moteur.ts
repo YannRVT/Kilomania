@@ -612,14 +612,19 @@ export interface PointChronologie {
   statut: Statut;
 }
 
-/** Chronologie d'environ `dureeMin` minutes que l'app anime sans formule de jeu. */
+/**
+ * Chronologie d'environ `dureeMin` minutes que l'app anime sans formule de jeu.
+ * Chaque point donne l'état daté de `t` (comme avancer(état, t)) : l'instantané de la minute t−1
+ * porte la distance atteinte à la fin de cette minute, donc à l'instant t.
+ */
 export function chronologie(etat: EtatCoureur, dureeMin: number, ctx: Contexte, pasMin = 5): PointChronologie[] {
   const points: PointChronologie[] = [];
   avancer(etat, etat.t + dureeMin, {
     ...ctx,
     observateur: (i) => {
-      if ((i.t - etat.t) % pasMin === 0)
-        points.push({ t: i.t, distanceM: i.distanceM, energie: i.energie, vitesseKmh: i.vitesseKmh, statut: i.statut });
+      const t = i.t + 1;
+      if ((t - etat.t) % pasMin === 0)
+        points.push({ t, distanceM: i.distanceM, energie: i.energie, vitesseKmh: i.vitesseKmh, statut: i.statut });
     },
   });
   return points;

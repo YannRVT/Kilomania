@@ -1,0 +1,83 @@
+// Géométrie d'affichage : où dessiner le coureur à l'instant présent.
+// Aucune formule de jeu : on interpole la chronologie du serveur (distance parcourue toutes les 5 min)
+// puis on place cette distance sur le tracé (mêmes distances cumulées que le moteur).
+import type { PointTrace, VueEtat } from "./api";
+
+export type LonLat = [number, number];
+
+/** Point du tracé à `d` mètres du départ ; toujours sur le tracé (bornes comprises). */
+export function positionSurTrace(points: PointTrace[], d: number): LonLat {
+  if (points.length === 0) return [0, 0];
+  if (d <= points[0][3]) return [points[0][0], points[0][1]];
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1];
+    const b = points[i];
+    if (d <= b[3]) {
+      const f = b[3] > a[3] ? (d - a[3]) / (b[3] - a[3]) : 0;
+      return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+    }
+  }
+  const z = points[points.length - 1];
+  return [z[0], z[1]];
+}
+
+/** Tracé déjà parcouru : les points jusqu'à `d`, plus la position exacte. */
+export function traceParcourue(points: PointTrace[], d: number): LonLat[] {
+  const r: LonLat[] = [];
+  for (const q of points) {
+    if (q[3] >= d) break;
+    r.push([q[0], q[1]]);
+  }
+  r.push(positionSurTrace(points, d));
+  return r.length >= 2 ? r : [r[0], r[0]];
+}
+
+export interface Instant {
+  parcouruM: number;
+  vitesseKmh: number;
+  statut: string;
+}
+
+/** Distance parcourue sur l'étape à l'instant `ms`, interpolée entre deux points de la chronologie. */
+export function instant(v: VueEtat, ms: number): Instant {
+  const ch = v.chronologie;
+  const base: Instant = {
+    parcouruM: v.etape?.parcouruM ?? 0,
+    vitesseKmh: v.coureur.vitesseKmh,
+    statut: v.coureur.statut,
+  };
+  if (ch.length === 0) return base;
+  const t = (i: number) => Date.parse(ch[i].t);
+  if (ms <= t(0)) return { parcouruM: ch[0].parcouruM, vitesseKmh: ch[0].vitesseKmh, statut: ch[0].statut };
+  for (let i = 1; i < ch.length; i++) {
+    if (ms <= t(i)) {
+      const f = (ms - t(i - 1)) / (t(i) - t(i - 1));
+      const a = ch[i - 1];
+      return {
+        parcouruM: a.parcouruM + (ch[i].parcouruM - a.parcouruM) * f,
+        vitesseKmh: a.vitesseKmh,
+        statut: a.statut,
+      };
+    }
+  }
+  const z = ch[ch.length - 1];
+  return { parcouruM: z.parcouruM, vitesseKmh: z.vitesseKmh, statut: z.statut };
+}
+
+/** Fin de la chronologie : il faut redemander l'état au serveur au-delà. */
+export function finChronologie(v: VueEtat): number {
+  const ch = v.chronologie;
+  return ch.length ? Date.parse(ch[ch.length - 1].t) : 0;
+}
+
+export const formatKm = (m: number) => `${(m / 1000).toFixed(1).replace(".", ",")} km`;
+export const formatDuree = (min: number) => {
+  const h = Math.floor(min / 60);
+  const m = Math.round(min % 60);
+  return h > 0 ? `${h} h ${String(m).padStart(2, "0")}` : `${m} min`;
+};
+export const formatHeure = (iso: string) => {
+  const d = new Date(iso);
+  const jour = d.toDateString() === new Date().toDateString() ? "" : `${d.toLocaleDateString("fr-FR", { weekday: "short" })} `;
+  return `${jour}${String(d.getHours()).padStart(2, "0")} h ${String(d.getMinutes()).padStart(2, "0")}`;
+};
