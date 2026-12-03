@@ -102,4 +102,9 @@ export const api = {
   valider: (id: string) => appel<VueEtat>("POST", `/etapes/${id}/valider`),
   manger: (aliment: Aliment) => appel<VueEtat>("POST", "/actions", { type: "manger", aliment }),
   acheter: (aliment: Aliment, quantite = 1) => appel<VueEtat>("POST", "/actions", { type: "acheterRavito", aliment, quantite }),
+  reglerCoucher: (minutes: number) => appel<VueEtat>("POST", "/actions", { type: "reglerCoucher", minutes }),
+  reglerFuseau: () => appel<VueEtat>("POST", "/actions", { type: "reglerFuseau", decalageMin: -new Date().getTimezoneOffset() }),
+  reveiller: () => appel<VueEtat>("POST", "/actions", { type: "reveiller" }),
+  pause: () => appel<VueEtat>("POST", "/actions", { type: "pause" }),
+  reprendre: () => appel<VueEtat>("POST", "/actions", { type: "reprendre" }),
 };

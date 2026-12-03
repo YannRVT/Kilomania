@@ -143,12 +143,12 @@ export function distanceAuTrace(p: { lon: number; lat: number }, points: [number
 export const T0 = Date.parse("2027-04-06T07:00:00Z");
 export const iso = (ms: number) => new Date(ms).toISOString();
 
-/** Joueur créé à T0 avec un aperçu vers une ville (code INSEE). */
-export async function joueurAvecApercu(codeVille: string) {
+/** Joueur créé à `t0` (T0 par défaut, heure de Paris) avec un aperçu vers une ville (code INSEE). */
+export async function joueurAvecApercu(codeVille: string, t0 = T0) {
   const j = await nouveauCompte();
-  const cree = await j.appel("POST", "/joueur", { pseudo: pseudoUnique(), decalageHoraireMin: 120 }, iso(T0));
+  const cree = await j.appel("POST", "/joueur", { pseudo: pseudoUnique(), decalageHoraireMin: 120 }, iso(t0));
   if (cree.statut !== 200) throw new Error(JSON.stringify(cree.corps));
-  const apercu = await j.appel("POST", "/etapes/apercu", { ville: codeVille }, iso(T0));
+  const apercu = await j.appel("POST", "/etapes/apercu", { ville: codeVille }, iso(t0));
   return { j, apercu };
 }
 
@@ -156,10 +156,10 @@ export async function joueurAvecApercu(codeVille: string) {
 export const REIMS = "51454";
 
 /** Joueur dont le coureur roule vers Reims depuis T0. */
-export async function coureurEnRoute() {
-  const { j, apercu } = await joueurAvecApercu(REIMS);
+export async function coureurEnRoute(t0 = T0) {
+  const { j, apercu } = await joueurAvecApercu(REIMS, t0);
   if (apercu.statut !== 200) throw new Error(JSON.stringify(apercu.corps));
-  const v = await j.appel("POST", `/etapes/${apercu.corps.id}/valider`, undefined, iso(T0));
+  const v = await j.appel("POST", `/etapes/${apercu.corps.id}/valider`, undefined, iso(t0));
   if (v.statut !== 200) throw new Error(JSON.stringify(v.corps));
   return j;
 }
@@ -175,3 +175,6 @@ export async function jusqua(j: Joueur, depuis: number, cond: (etat: any) => boo
 }
 
 export const action = (j: Joueur, corps: unknown, t: number) => j.appel("POST", "/actions", corps, iso(t));
+
+/** Heure de Paris (UTC+2 en avril 2027) → instant UTC en ms, le jour de T0 (+ `jours`). */
+export const heureParis = (h: number, min = 0, jours = 0) => Date.parse("2027-04-06T00:00:00Z") + ((h - 2) * 60 + min) * 60_000 + jours * 86_400_000;

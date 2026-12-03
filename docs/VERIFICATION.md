@@ -63,7 +63,17 @@
 | P3-C9 | Pignons insuffisants : montant manquant affiché | e2e/p3-c8-c9-achat-ravito.test.ts |
 | P3-C10 | Sous 50 % d'énergie : la vitesse baisse | e2e/p3-c10-vitesse-sous-50.test.ts |
 | Invariants P3 | Énergie 0–100, estomac 0–50 ; aliment retiré du stock seulement s'il est mangé | tests/moteur.test.ts, e2e/p3-c1, e2e/p3-c4 |
-| P4-C1 … P4-C10 | Phase 4 : Nuit calquée, pause et réveil anticipé (10 critères) | pas encore de test |
+| P4-C1 | Écran Nuit : coucher 23 h, réveil 7 h par défaut | e2e/p4-c1-c4-reglage-coucher.test.ts |
+| P4-C2 | Coucher 21 h → réveil 5 h, « appliqué à partir de la nuit suivante » | e2e/p4-c1-c4-reglage-coucher.test.ts |
+| P4-C3 | Coucher hors 20 h – 2 h impossible (l'app ne propose que la plage ; le serveur refuse le reste) | e2e/p4-c1-c4-reglage-coucher.test.ts |
+| P4-C4 | Deuxième changement du jour : refus avec l'heure de retour (minuit) | e2e/p4-c1-c4-reglage-coucher.test.ts |
+| P4-C5 | Heure du coucher : statut « nuit », coureur arrêté | e2e/p4-c5-c8-nuit.test.ts |
+| P4-C6 | Nuit de 8 h commencée presque à vide : 100 % et bonus de forme | e2e/p4-c5-c8-nuit.test.ts |
+| P4-C7 | Réveil après 5 h : repart sans bonus | e2e/p4-c5-c8-nuit.test.ts |
+| P4-C8 | Gel pendant la nuit : refus | e2e/p4-c5-c8-nuit.test.ts |
+| P4-C9 | Pause : arrêté, +5 %/h ; reprendre : il repart | e2e/p4-c9-pause.test.ts |
+| P4-C10 | Changement de fuseau : le coucher suit l'heure locale (un par jour) | e2e/p4-c10-fuseau.test.ts |
+| Invariants P4 | Nuit ≤ 8 h ; aucun km en nuit ou en pause | tests/moteur.test.ts, e2e/p4-c5-c8, e2e/p4-c9 |
 | P5-C1 … P5-C7 | Phase 5 : File d'étapes et changements d'itinéraire (7 critères) | pas encore de test |
 | P6-C1 … P6-C7 | Phase 6 : Cols, villes, XP, niveaux et pignons (7 critères) | pas encore de test |
 | P7-C1 … P7-C6 | Phase 7 : Météo de base (6 critères) | pas encore de test |
@@ -85,7 +95,7 @@
 | P23-C1 … P23-C6 | Phase 23 : Options en pignons et partage d'étape (6 critères) | pas encore de test |
 | P24-C1 … P24-C4 | Phase 24 : Réglages et compte (4 critères) | pas encore de test |
 
-Couverture : 26/156 parcours (phases 1 à 3 ; P2-C9 vérifié à la main sur simulateur iPhone).
+Couverture : 36/156 parcours (phases 1 à 4 ; P2-C9 vérifié à la main sur simulateur iPhone).
 
 ## Parcours
 

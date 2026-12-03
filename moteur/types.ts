@@ -72,6 +72,10 @@ export interface EtatCoureur {
   /** Heure de coucher locale, en minutes depuis minuit. */
   coucherMin: number;
   coucherEnAttente: number | null;
+  /** Dernier réglage de l'heure de coucher (un par jour local). Absent des états d'avant la phase 4. */
+  dernierReglageCoucher?: Minute | null;
+  /** Dernier changement de fuseau horaire (un par jour local). Absent des états d'avant la phase 4. */
+  dernierReglageFuseau?: Minute | null;
   /** Début réel de la nuit en cours (ou de la dernière nuit). */
   debutNuit: Minute | null;
   /** Fin prévue de la nuit en cours : début de la fenêtre de nuit + 8 h. */
