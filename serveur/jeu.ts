@@ -2,7 +2,7 @@
 // avec le moteur (simulation paresseuse), persiste l'état et renvoie la chronologie à animer.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SourceMeteo } from "../moteur/meteo.ts";
-import { appliquer, avancer, chronologie, nouveauCoureur, transactionsDeDepart, type Contexte } from "../moteur/moteur.ts";
+import { appliquer, avancer, chronologie, nouveauCoureur, transactionsDeDepart, type Action, type Contexte, type Refus } from "../moteur/moteur.ts";
 import type { Parametres } from "../moteur/parametres.ts";
 import type { EtatCoureur, Evenement, Itineraire, Minute, Statut, Transaction } from "../moteur/types.ts";
 import {
@@ -26,10 +26,13 @@ const VILLE_DEPART = "75056";
 export class ErreurJeu extends Error {
   readonly statut: number;
   readonly code: string;
-  constructor(statut: number, code: string, message: string) {
+  /** Précisions d'un refus du moteur : attente avant de manger, pignons manquants. */
+  readonly details: { attenteMin?: number; manque?: number };
+  constructor(statut: number, code: string, message: string, details: { attenteMin?: number; manque?: number } = {}) {
     super(message);
     this.statut = statut;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -238,6 +241,10 @@ export interface VueEtat {
   coureur: {
     statut: Statut;
     energie: number;
+    estomac: number;
+    /** Énergie d'une barre encore à diffuser (%). */
+    barreRestante: number;
+    musette: { gel: number; barre: number };
     vitesseKmh: number;
     position: Point;
     distanceTotaleM: number;
@@ -255,20 +262,31 @@ export interface VueEtat {
     arriveePrevue: string | null;
   };
   /** Points tous les 5 min : l'app interpole la distance sur le tracé, sans formule de jeu. */
-  chronologie: { t: string; parcouruM: number; vitesseKmh: number; statut: Statut }[];
+  chronologie: { t: string; parcouruM: number; energie: number; estomac: number; vitesseKmh: number; statut: Statut }[];
+  /** Règles du ravito affichées par l'app (prix et effets) : l'app n'en a aucune copie. */
+  ravito: {
+    estomacCapacite: number;
+    digestionParH: number;
+    gel: { prix: number; energie: number; estomac: number };
+    barre: { prix: number; energie: number; estomac: number; dureeH: number };
+  };
 }
 
 function construireVue(j: Jeu, c: Charge): VueEtat {
   const { etat } = c.coureur;
   const etape = c.etape && etat.itineraire?.id === c.etape.id ? c.etape : null;
   const points = chronologie(etat, j.p.etapes.chronologieH * 60, ctx(j), j.p.etapes.chronologiePasMin);
+  // Vitesse de la minute en cours (même endroit, même pente) : c'est celle qu'on affiche.
+  const vitesseActuelle = chronologie(etat, 1, ctx(j), 1)[0]?.vitesseKmh ?? 0;
   const debut = etape?.debut_distance_m ?? etat.distanceM;
   const chrono = [
-    { t: etat.t, distanceM: etat.distanceM, vitesseKmh: points[0]?.vitesseKmh ?? 0, statut: etat.statut },
+    { t: etat.t, distanceM: etat.distanceM, energie: etat.energie, estomac: etat.estomac, vitesseKmh: vitesseActuelle, statut: etat.statut },
     ...points,
   ].map((x) => ({
     t: iso(x.t),
     parcouruM: etape ? Math.min(etape.distance_m, Math.max(0, x.distanceM - debut)) : 0,
+    energie: Math.round(x.energie * 10) / 10,
+    estomac: Math.round(x.estomac * 10) / 10,
     vitesseKmh: Math.round(x.vitesseKmh * 10) / 10,
     statut: x.statut,
   }));
@@ -279,7 +297,10 @@ function construireVue(j: Jeu, c: Charge): VueEtat {
     coureur: {
       statut: etat.statut,
       energie: etat.energie,
-      vitesseKmh: chrono[1]?.vitesseKmh ?? 0,
+      estomac: etat.estomac,
+      barreRestante: etat.barres.reduce((a, b) => a + b.restant, 0),
+      musette: { ...etat.musette },
+      vitesseKmh: chrono[0].vitesseKmh,
       position: position(c),
       distanceTotaleM: etat.distanceM,
       pignons: etat.pignons,
@@ -296,6 +317,7 @@ function construireVue(j: Jeu, c: Charge): VueEtat {
       arriveePrevue: prevue === null ? null : iso(prevue),
     },
     chronologie: chrono,
+    ravito: { estomacCapacite: j.p.estomac.capacite, digestionParH: j.p.estomac.digestionParH, gel: { ...j.p.ravito.gel }, barre: { ...j.p.ravito.barre } },
   };
 }
 
@@ -464,18 +486,8 @@ export async function valider(j: Jeu, joueurId: string, etapeId: string, t: Minu
   if (distanceM([ici.lon, ici.lat], [e.depart_lon, e.depart_lat]) > 200)
     throw new ErreurJeu(409, "apercu_perime", "Ton coureur a avancé depuis l'aperçu : recalcule l'étape.");
   const r = appliquer(c.coureur.etat, { type: "choisirEtape", itineraire: e.itineraire }, ctx(j));
-  if (r.refus) throw new ErreurJeu(409, r.refus.code, r.refus.message);
-  const maj = verifier(
-    await j.db
-      .from("coureurs")
-      .update({ etat: r.etat, version: c.coureur.version + 1, lon: ici.lon, lat: ici.lat, maj_le: new Date().toISOString() })
-      .eq("id", c.coureur.id)
-      .eq("version", c.coureur.version)
-      .select("id"),
-    "Écriture du coureur",
-  );
-  if (!maj?.length) throw new ErreurJeu(409, "conflit", "Le coureur a été modifié en même temps. Réessaie.");
-  await enregistrerTransactions(j, c.coureur.id, r.transactions);
+  if (r.refus) throw refusVersErreur(r.refus);
+  await ecrireCoureur(j, c, r.etat, ici, r.transactions);
   if (c.etape)
     verifier(await j.db.from("etapes").update({ statut: "abandonnee" }).eq("id", c.etape.id), "Abandon de l'étape");
   verifier(
@@ -486,4 +498,55 @@ export async function valider(j: Jeu, joueurId: string, etapeId: string, t: Minu
     "Validation de l'étape",
   );
   return vue(j, joueurId, t);
+}
+
+// ---------------------------------------------------------------------------
+// Ravito : manger et acheter
+
+/** Écrit l'état du coureur si personne ne l'a modifié entre-temps, puis ses transactions. */
+async function ecrireCoureur(j: Jeu, c: Charge, etat: EtatCoureur, ici: Point, transactions: Transaction[]) {
+  const maj = verifier(
+    await j.db
+      .from("coureurs")
+      .update({ etat, version: c.coureur.version + 1, lon: ici.lon, lat: ici.lat, maj_le: new Date().toISOString() })
+      .eq("id", c.coureur.id)
+      .eq("version", c.coureur.version)
+      .select("id"),
+    "Écriture du coureur",
+  );
+  if (!maj?.length) throw new ErreurJeu(409, "conflit", "Le coureur a été modifié en même temps. Réessaie.");
+  await enregistrerTransactions(j, c.coureur.id, transactions);
+}
+
+function refusVersErreur(r: Refus): ErreurJeu {
+  const details = { attenteMin: r.attenteMin, manque: r.manque };
+  return new ErreurJeu(r.code === "pignons" ? 402 : 409, r.code, r.message, details);
+}
+
+const ALIMENTS = ["gel", "barre"] as const;
+const QUANTITE_MAX = 20;
+
+function lireAction(corps: unknown): Action {
+  const b = (corps ?? {}) as { type?: unknown; aliment?: unknown; quantite?: unknown };
+  const aliment = ALIMENTS.find((a) => a === b.aliment);
+  if (!aliment) throw new ErreurJeu(400, "aliment", "Aliment inconnu : « gel » ou « barre ».");
+  if (b.type === "manger") return { type: "manger", aliment };
+  if (b.type === "acheterRavito") {
+    const q = b.quantite ?? 1;
+    if (typeof q !== "number" || !Number.isInteger(q) || q < 1 || q > QUANTITE_MAX)
+      throw new ErreurJeu(400, "quantite", `La quantité va de 1 à ${QUANTITE_MAX}.`);
+    return { type: "acheterRavito", aliment, quantite: q };
+  }
+  throw new ErreurJeu(400, "action", "Action inconnue : « manger » ou « acheterRavito ».");
+}
+
+/** Manger ou acheter du ravito : le moteur décide, le serveur enregistre. */
+export async function agir(j: Jeu, joueurId: string, corps: unknown, t: Minute): Promise<VueEtat> {
+  const action = lireAction(corps);
+  const c = await charger(j, joueurId, t);
+  const r = appliquer(c.coureur.etat, action, ctx(j));
+  if (r.refus) throw refusVersErreur(r.refus);
+  const ici = position(c);
+  await ecrireCoureur(j, c, r.etat, ici, r.transactions);
+  return construireVue(j, { ...c, coureur: { ...c.coureur, etat: r.etat, version: c.coureur.version + 1 } });
 }

@@ -52,7 +52,17 @@
 | P2-C8 | Destination inaccessible ou hors rayon : message, aucune étape | e2e/p2-c8-destination-inaccessible.test.ts (le cas « aucun chemin » passe par un faux routeur : le réseau réel relie tout point du rayon) |
 | P2-C9 | Toutes les actions de la session sur l'écran Carte, sans onglet | pas de test automatisé : contrôle sur iPhone (app/App.tsx n'a pas d'onglet) |
 | Invariants P2 | Position toujours sur le tracé ; distance annoncée = distance parcourue | tests/routage.test.ts, e2e/p2-c5, e2e/p2-c6, e2e/p2-c7 |
-| P3-C1 … P3-C10 | Phase 3 : Énergie, fringale, estomac, gel et barre (10 critères) | pas encore de test |
+| P3-C1 | Jauges d'énergie et d'estomac sur la Carte | e2e/p3-c1-jauges.test.ts (+ capture simulateur) |
+| P3-C2 | Gel : +25 % d'énergie et +25 d'estomac à l'instant | e2e/p3-c2-gel.test.ts |
+| P3-C3 | Barre : +15 % diffusés sur 2 h, +15 d'estomac | e2e/p3-c3-barre.test.ts |
+| P3-C4 | Estomac trop plein : refus avec l'attente, aliment gardé | e2e/p3-c4-estomac-plein.test.ts |
+| P3-C5 | 0 % : fringale, coureur arrêté | e2e/p3-c5-c6-fringale.test.ts |
+| P3-C6 | Fringale : repart seul à 30 % | e2e/p3-c5-c6-fringale.test.ts |
+| P3-C7 | Gel en fringale : repart immédiatement | e2e/p3-c7-gel-en-fringale.test.ts |
+| P3-C8 | Achat d'un gel : stock +1, pignons −200 | e2e/p3-c8-c9-achat-ravito.test.ts |
+| P3-C9 | Pignons insuffisants : montant manquant affiché | e2e/p3-c8-c9-achat-ravito.test.ts |
+| P3-C10 | Sous 50 % d'énergie : la vitesse baisse | e2e/p3-c10-vitesse-sous-50.test.ts |
+| Invariants P3 | Énergie 0–100, estomac 0–50 ; aliment retiré du stock seulement s'il est mangé | tests/moteur.test.ts, e2e/p3-c1, e2e/p3-c4 |
 | P4-C1 … P4-C10 | Phase 4 : Nuit calquée, pause et réveil anticipé (10 critères) | pas encore de test |
 | P5-C1 … P5-C7 | Phase 5 : File d'étapes et changements d'itinéraire (7 critères) | pas encore de test |
 | P6-C1 … P6-C7 | Phase 6 : Cols, villes, XP, niveaux et pignons (7 critères) | pas encore de test |
@@ -75,7 +85,7 @@
 | P23-C1 … P23-C6 | Phase 23 : Options en pignons et partage d'étape (6 critères) | pas encore de test |
 | P24-C1 … P24-C4 | Phase 24 : Réglages et compte (4 critères) | pas encore de test |
 
-Couverture : 15/156 parcours (phase 1, et phase 2 sauf P2-C9, vérifié à la main sur iPhone).
+Couverture : 26/156 parcours (phases 1 à 3 ; P2-C9 vérifié à la main sur simulateur iPhone).
 
 ## Parcours
 

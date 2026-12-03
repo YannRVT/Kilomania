@@ -608,6 +608,7 @@ export interface PointChronologie {
   t: Minute;
   distanceM: number;
   energie: number;
+  estomac: number;
   vitesseKmh: number;
   statut: Statut;
 }
@@ -624,7 +625,7 @@ export function chronologie(etat: EtatCoureur, dureeMin: number, ctx: Contexte, 
     observateur: (i) => {
       const t = i.t + 1;
       if ((t - etat.t) % pasMin === 0)
-        points.push({ t, distanceM: i.distanceM, energie: i.energie, vitesseKmh: i.vitesseKmh, statut: i.statut });
+        points.push({ t, distanceM: i.distanceM, energie: i.energie, estomac: i.estomac, vitesseKmh: i.vitesseKmh, statut: i.statut });
     },
   });
   return points;
