@@ -1,0 +1,98 @@
+// Accès au serveur de jeu. L'app ne calcule rien : elle affiche ce que le serveur renvoie.
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import Constants from "expo-constants";
+import "react-native-url-polyfill/auto";
+import type { VueEtat } from "../../serveur/jeu.ts";
+import type { ColEtape, Point, PointTrace } from "../../serveur/routage.ts";
+
+export type { ColEtape, Point, PointTrace, VueEtat };
+
+export interface Ville {
+  code: string;
+  nom: string;
+  population: number;
+  lon: number;
+  lat: number;
+  distanceKm: number;
+}
+
+export interface Apercu {
+  id: string;
+  depart: Point;
+  arrivee: { code: string | null; nom: string; lon: number; lat: number };
+  distanceM: number;
+  dplusM: number;
+  points: PointTrace[];
+  cols: ColEtape[];
+  dureeEstimeeMin: number | null;
+  arriveePrevue: string | null;
+}
+
+export class ErreurServeur extends Error {
+  constructor(
+    readonly statut: number,
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** Serveur de jeu : variable EXPO_PUBLIC_SERVEUR_URL, sinon le Mac qui sert Metro, port 8787. */
+function urlServeur(): string {
+  const env = process.env.EXPO_PUBLIC_SERVEUR_URL;
+  if (env) return env.replace(/\/$/, "");
+  const hote = Constants.expoConfig?.hostUri?.split(":")[0] ?? "localhost";
+  return `http://${hote}:8787`;
+}
+
+const SERVEUR = urlServeur();
+let supabase: SupabaseClient | null = null;
+
+async function client(): Promise<SupabaseClient> {
+  if (supabase) return supabase;
+  const r = await fetch(`${SERVEUR}/config`);
+  const c = (await r.json()) as { supabaseUrl: string; clePublique: string };
+  supabase = createClient(c.supabaseUrl, c.clePublique, {
+    auth: { storage: AsyncStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: false },
+  });
+  return supabase;
+}
+
+/** Compte minimal : session anonyme Supabase, conservée sur le téléphone. */
+async function jeton(): Promise<string> {
+  const s = await client();
+  const { data } = await s.auth.getSession();
+  if (data.session) return data.session.access_token;
+  const { data: d, error } = await s.auth.signInAnonymously();
+  if (error || !d.session) throw new ErreurServeur(0, "auth", "Connexion impossible. Vérifie le réseau et réessaie.");
+  return d.session.access_token;
+}
+
+async function appel<T>(methode: "GET" | "POST", chemin: string, corps?: unknown): Promise<T> {
+  let r: Response;
+  try {
+    r = await fetch(`${SERVEUR}${chemin}`, {
+      method: methode,
+      headers: { authorization: `Bearer ${await jeton()}`, "content-type": "application/json" },
+      body: corps === undefined ? undefined : JSON.stringify(corps),
+    });
+  } catch (e) {
+    if (e instanceof ErreurServeur) throw e;
+    throw new ErreurServeur(0, "reseau", `Serveur injoignable (${SERVEUR}).`);
+  }
+  const json = (await r.json().catch(() => ({}))) as { code?: string; message?: string };
+  if (!r.ok) throw new ErreurServeur(r.status, json.code ?? "inconnue", json.message ?? `Erreur ${r.status}`);
+  return json as T;
+}
+
+export const api = {
+  etat: () => appel<VueEtat>("GET", "/etat"),
+  creerJoueur: (pseudo: string) =>
+    appel<VueEtat>("POST", "/joueur", { pseudo, decalageHoraireMin: -new Date().getTimezoneOffset() }),
+  villes: () => appel<{ depart: Point; villes: Ville[] }>("GET", "/villes"),
+  apercu: (destination: { ville: string } | { lon: number; lat: number }) =>
+    appel<Apercu>("POST", "/etapes/apercu", destination),
+  valider: (id: string) => appel<VueEtat>("POST", `/etapes/${id}/valider`),
+};

@@ -2,3 +2,7 @@
 test-results/
 playwright-report/
 node_modules/
+donnees/
+.env
+.env.local
+.env.*.local

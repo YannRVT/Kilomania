@@ -10,10 +10,17 @@
     "simule": "node simulateur/cli.ts",
     "test": "node --test tests/",
     "typecheck": "tsc --noEmit",
-    "controles": "node scripts/verifie-contenu.mjs && tsc --noEmit && node --test tests/"
+    "controles": "node scripts/verifie-contenu.mjs && tsc --noEmit && node --test tests/",
+    "serveur": "node serveur/serveur.ts",
+    "import-villes": "node serveur/import-villes.ts",
+    "routeur": "sh routeur/lancer.sh",
+    "e2e": "node --test --test-concurrency=1 e2e/"
   },
   "devDependencies": {
     "@types/node": "^24.19.4",
     "typescript": "5.9"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0"
   }
 }

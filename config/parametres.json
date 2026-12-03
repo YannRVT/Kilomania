@@ -68,6 +68,21 @@
     "aventurier": { "seuilsVilles": [25, 100, 300], "fileMax": [4, 5, 6] }
   },
   "itineraire": { "fileMax": 3, "delaiChangementMin": 10 },
+  "etapes": {
+    "distanceMinKm": 5,
+    "distanceMaxKm": 150,
+    "villePopulationMin": 2000,
+    "segmentM": 100,
+    "ecartAccrocheMaxM": 1500,
+    "dureeEstimeeMaxH": 96,
+    "chronologieH": 6,
+    "chronologiePasMin": 5
+  },
+  "cols": {
+    "penteMinPct": 3,
+    "toleranceDescenteM": 20,
+    "points": { "4": 8000, "3": 16000, "2": 32000, "1": 64000, "HC": 80000 }
+  },
   "options": { "ravitoAuto24hPrix": 300, "ravitoAuto30jPrix": 6000, "ravitoAutoIntervalleMin": 120 },
   "packs": [
     { "nom": "Bidon", "euros": 0.99, "pignons": 1000 },

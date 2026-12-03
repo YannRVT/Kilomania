@@ -1,6 +1,6 @@
 # Vérification : Kilomania
 
-> Type : CLI (simulateur de la phase 1 ; passera à app mobile à partir de la phase 2) · Source des parcours : docs/PLAN.md
+> Type : CLI (simulateur) + API (serveur de jeu, vrais appels HTTP) + app mobile (Expo) · Source des parcours : docs/PLAN.md
 
 ## Lancer l'app
 
@@ -9,12 +9,26 @@
 - URL / port : sans objet
 - Données : `config/parametres.json` (aucun compte, aucun service externe)
 
+### Serveur de jeu et app (à partir de la phase 2)
+
+- Prérequis : Docker Desktop démarré, `.env.local` rempli (voir README, « Lancer la phase 2 »), connexion Internet (Supabase en ligne, API altimétrie IGN)
+- Routeur : `npm run routeur`, prêt quand `curl localhost:8989/health` répond `OK`
+- Serveur : `npm run serveur` → http://localhost:8787 (`GET /sante`)
+- App : `cd app && npx expo start` (development build sur iPhone, voir README)
+- Comptes de test : créés et supprimés par chaque test E2E (adresses `e2e-…@kilomania.test`)
+
 ## Contrôles rapides
 
 - `node scripts/verifie-contenu.mjs` : Markdown non vides, liens relatifs valides, identifiants P<n>-C<n> du PLAN uniques et numérotés sans trou
 - `npx tsc --noEmit` : types du moteur, du simulateur et des tests
 - `npm test` : tests du moteur, invariants sur 30 jours et parcours de la commande (environ 10 s)
 - Les trois d'un coup : `npm run controles`
+- Types de l'app : `cd app && npx tsc --noEmit`
+
+## Tests de bout en bout (API)
+
+- Commande : `npm run e2e` (routeur lancé ; le serveur de jeu est démarré par les tests, avec l'horloge de test `x-kilomania-maintenant` pour avancer le temps sans attendre)
+- Un fichier par critère : `e2e/p2-c<n>-….test.ts`
 
 ## Couverture des parcours
 
@@ -28,7 +42,16 @@
 | P1-C6 | Niveau 50, équipement max, forme, vent de dos, plat : ≤ 52 km/h | tests/regles.test.ts, tests/cli.test.ts |
 | P1-C7 | Passif : fringale à 0 %, reprise seule à 30 % | tests/simulation.test.ts, tests/moteur.test.ts, tests/cli.test.ts |
 | Invariants P1 | Énergie 0–100, estomac 0–50, ravito par 24 h, plafonds 52/55 km/h, déterminisme, découpage t0→t1→t2, solde = somme des transactions, ni km ni repas la nuit | tests/simulation.test.ts, tests/moteur.test.ts, tests/regles.test.ts |
-| P2-C1 … P2-C9 | Phase 2 : Premier trajet de bout en bout (9 critères) | pas encore de test |
+| P2-C1 | Pseudo saisi → coureur au point zéro devant Notre-Dame | e2e/p2-c1-pseudo-point-zero.test.ts |
+| P2-C2 | Pseudo déjà pris (toute casse) → message « choisis-en un autre » | e2e/p2-c2-pseudo-pris.test.ts |
+| P2-C3 | Choix d'étape : uniquement des villes entre 5 et 150 km | e2e/p2-c3-villes-5-150.test.ts |
+| P2-C4 | Aperçu : distance, D+, profil, cols, durée, rien d'engagé | e2e/p2-c4-apercu-etape.test.ts |
+| P2-C5 | Validation : le coureur avance sur le tracé routier, vitesse, arrivée prévue | e2e/p2-c5-coureur-avance.test.ts |
+| P2-C6 | Réouverture 1 h plus tard : position prévue par la chronologie | e2e/p2-c6-reouverture-1h.test.ts |
+| P2-C7 | Arrivée : coureur arrêté au bout du tracé, sur la ville | e2e/p2-c7-arrivee.test.ts |
+| P2-C8 | Destination inaccessible ou hors rayon : message, aucune étape | e2e/p2-c8-destination-inaccessible.test.ts (le cas « aucun chemin » passe par un faux routeur : le réseau réel relie tout point du rayon) |
+| P2-C9 | Toutes les actions de la session sur l'écran Carte, sans onglet | pas de test automatisé : contrôle sur iPhone (app/App.tsx n'a pas d'onglet) |
+| Invariants P2 | Position toujours sur le tracé ; distance annoncée = distance parcourue | tests/routage.test.ts, e2e/p2-c5, e2e/p2-c6, e2e/p2-c7 |
 | P3-C1 … P3-C10 | Phase 3 : Énergie, fringale, estomac, gel et barre (10 critères) | pas encore de test |
 | P4-C1 … P4-C10 | Phase 4 : Nuit calquée, pause et réveil anticipé (10 critères) | pas encore de test |
 | P5-C1 … P5-C7 | Phase 5 : File d'étapes et changements d'itinéraire (7 critères) | pas encore de test |
@@ -52,7 +75,7 @@
 | P23-C1 … P23-C6 | Phase 23 : Options en pignons et partage d'étape (6 critères) | pas encore de test |
 | P24-C1 … P24-C4 | Phase 24 : Réglages et compte (4 critères) | pas encore de test |
 
-Couverture : 7/156 parcours (phase 1).
+Couverture : 15/156 parcours (phase 1, et phase 2 sauf P2-C9, vérifié à la main sur iPhone).
 
 ## Parcours
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { generateur } from "../moteur/alea.ts";
-import { appliquer, avancer, nouveauCoureur, jouer } from "../moteur/moteur.ts";
+import { appliquer, avancer, chronologie, nouveauCoureur, jouer } from "../moteur/moteur.ts";
 import type { EtatCoureur } from "../moteur/types.ts";
 import { contexte, longueEtape, p, T0 } from "./aides.ts";
 
@@ -206,5 +206,15 @@ test("ravito automatique : passe toutes les 2 h, mais relance une fringale au ge
   for (const f of r.evenements.filter((x) => x.type === "statut" && x.vers === "fringale")) {
     const gel = r.evenements.find((x) => x.type === "manger" && x.aliment === "gel" && x.t >= f.t);
     assert.ok(gel && gel.t - f.t <= 1, "gel dans la minute qui suit la fringale");
+  }
+});
+
+test("chronologie : chaque point donne la distance de l'état daté de son instant (avancer jusqu'à t)", () => {
+  const e = coureurEnRoute();
+  const points = chronologie(e, 3 * 60, ctx, 5);
+  assert.equal(points.length, 36);
+  for (const pt of [points[0], points[11], points.at(-1)!]) {
+    assert.equal((pt.t - e.t) % 5, 0);
+    assert.equal(pt.distanceM, avancer(e, pt.t, ctx).etat.distanceM, `t = ${pt.t - e.t} min`);
   }
 });

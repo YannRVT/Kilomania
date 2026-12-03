@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "Kilomania",
+    "slug": "kilomania",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "fr.kilomania.app",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "Kilomania se connecte au serveur de jeu sur ton réseau Wi-Fi pendant le développement.",
+        "NSAppTransportSecurity": {
+          "NSAllowsLocalNetworking": true
+        }
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "fr.kilomania.app"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "@maplibre/maplibre-react-native"
+    ],
+    "scheme": "kilomania"
+  }
+}

@@ -1,0 +1,129 @@
+// Serveur de jeu HTTP : l'app n'envoie que des intentions, le serveur décide.
+// Lancement : npm run serveur (lit .env.local).
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { fileURLToPath } from "node:url";
+import { createClient } from "@supabase/supabase-js";
+import { chargerParametres } from "../simulateur/parametres.ts";
+import { apercu, creerJoueur, ErreurJeu, valider, villesProches, vue, type Jeu } from "./jeu.ts";
+
+const RACINE = fileURLToPath(new URL("..", import.meta.url));
+
+export interface Options {
+  supabaseUrl: string;
+  cleSecrete: string;
+  clePublique: string;
+  urlRouteur: string;
+  /** Autorise l'en-tête x-kilomania-maintenant (tests de bout en bout uniquement). */
+  horlogeDeTest: boolean;
+}
+
+export function creerServeur(o: Options) {
+  const db = createClient(o.supabaseUrl, o.cleSecrete, { auth: { persistSession: false, autoRefreshToken: false } });
+  const p = chargerParametres({ fichier: `${RACINE}config/serveur.json` });
+  const jeu: Jeu = { db, p, urlRouteur: o.urlRouteur };
+  const jetons = new Map<string, { id: string; expire: number }>();
+
+  async function joueur(req: IncomingMessage): Promise<string> {
+    const jeton = /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1];
+    if (!jeton) throw new ErreurJeu(401, "non_connecte", "Connexion requise.");
+    const connu = jetons.get(jeton);
+    if (connu && connu.expire > Date.now()) return connu.id;
+    const { data, error } = await db.auth.getUser(jeton);
+    if (error || !data.user) throw new ErreurJeu(401, "non_connecte", "Session expirée : reconnecte-toi.");
+    jetons.set(jeton, { id: data.user.id, expire: Date.now() + 60_000 });
+    return data.user.id;
+  }
+
+  function maintenant(req: IncomingMessage): number {
+    const force = req.headers["x-kilomania-maintenant"];
+    if (o.horlogeDeTest && typeof force === "string") {
+      const ms = Date.parse(force);
+      if (Number.isNaN(ms)) throw new ErreurJeu(400, "horloge", "En-tête x-kilomania-maintenant invalide.");
+      return Math.floor(ms / 60_000);
+    }
+    return Math.floor(Date.now() / 60_000);
+  }
+
+  async function corps(req: IncomingMessage): Promise<unknown> {
+    let brut = "";
+    for await (const morceau of req) {
+      brut += morceau;
+      if (brut.length > 100_000) throw new ErreurJeu(413, "trop_gros", "Requête trop volumineuse.");
+    }
+    if (!brut) return {};
+    try {
+      return JSON.parse(brut);
+    } catch {
+      throw new ErreurJeu(400, "json", "Corps JSON invalide.");
+    }
+  }
+
+  async function router(req: IncomingMessage): Promise<unknown> {
+    const url = new URL(req.url ?? "/", "http://serveur");
+    const route = `${req.method} ${url.pathname}`;
+    if (route === "GET /sante") return { ok: true };
+    if (route === "GET /config") return { supabaseUrl: o.supabaseUrl, clePublique: o.clePublique };
+    const id = await joueur(req);
+    const t = maintenant(req);
+    if (route === "POST /joueur") {
+      const b = (await corps(req)) as { pseudo?: unknown; decalageHoraireMin?: unknown };
+      const decalage = typeof b.decalageHoraireMin === "number" && Math.abs(b.decalageHoraireMin) <= 14 * 60 ? b.decalageHoraireMin : 60;
+      return creerJoueur(jeu, id, b.pseudo, Math.round(decalage), t);
+    }
+    if (route === "GET /etat") return vue(jeu, id, t);
+    if (route === "GET /villes") return villesProches(jeu, id, t);
+    if (route === "POST /etapes/apercu") return apercu(jeu, id, await corps(req), t);
+    const v = /^POST \/etapes\/([0-9a-f-]{36})\/valider$/.exec(route);
+    if (v) return valider(jeu, id, v[1], t);
+    throw new ErreurJeu(404, "route", `Route inconnue : ${route}`);
+  }
+
+  return createServer(async (req: IncomingMessage, res: ServerResponse) => {
+    res.setHeader("access-control-allow-origin", "*");
+    res.setHeader("access-control-allow-headers", "authorization, content-type, x-kilomania-maintenant");
+    if (req.method === "OPTIONS") return void res.writeHead(204).end();
+    const debut = Date.now();
+    try {
+      const resultat = await router(req);
+      res.writeHead(200, { "content-type": "application/json; charset=utf-8" }).end(JSON.stringify(resultat));
+    } catch (e) {
+      const erreur =
+        e instanceof ErreurJeu ? e : new ErreurJeu(500, "interne", "Erreur interne du serveur. Réessaie dans un instant.");
+      if (!(e instanceof ErreurJeu)) console.error(e);
+      res
+        .writeHead(erreur.statut, { "content-type": "application/json; charset=utf-8" })
+        .end(JSON.stringify({ code: erreur.code, message: erreur.message }));
+    } finally {
+      if (process.env.KILOMANIA_JOURNAL) console.log(`${req.method} ${req.url} ${res.statusCode} ${Date.now() - debut} ms`);
+    }
+  });
+}
+
+if (import.meta.main) {
+  try {
+    process.loadEnvFile(`${RACINE}.env.local`);
+  } catch {
+    // variables déjà présentes dans l'environnement
+  }
+  const env = (nom: string) => {
+    const v = process.env[nom];
+    if (!v) {
+      console.error(`✗ Variable manquante : ${nom} (voir .env.local et le README).`);
+      process.exit(2);
+    }
+    return v;
+  };
+  const serveur = creerServeur({
+    supabaseUrl: env("SUPABASE_URL"),
+    cleSecrete: env("SUPABASE_SECRET_KEY"),
+    clePublique: env("SUPABASE_PUBLISHABLE_KEY"),
+    urlRouteur: process.env.GRAPHHOPPER_URL ?? "http://localhost:8989",
+    horlogeDeTest: process.env.KILOMANIA_HORLOGE_TEST === "1",
+  });
+  const port = Number(process.env.PORT ?? 8787);
+  serveur.listen(port, "0.0.0.0", () => {
+    const adresse = serveur.address();
+    const reel = typeof adresse === "object" && adresse ? adresse.port : port;
+    console.log(`Serveur Kilomania prêt sur le port ${reel}`);
+  });
+}
