@@ -13,6 +13,7 @@
     "controles": "node scripts/verifie-contenu.mjs && tsc --noEmit && node --test tests/",
     "serveur": "node serveur/serveur.ts",
     "import-villes": "node serveur/import-villes.ts",
+    "import-altitudes": "node serveur/import-altitudes.ts",
     "routeur": "sh routeur/lancer.sh",
     "e2e": "node --test --test-concurrency=1 e2e/"
   },

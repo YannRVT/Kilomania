@@ -3,7 +3,8 @@ import type { CategorieCol, Emplacement } from "./parametres.ts";
 /** Temps en minutes entières depuis l'époque Unix (UTC). Le moteur avance par pas d'une minute. */
 export type Minute = number;
 
-export type Statut = "roule" | "fringale" | "pause" | "repos" | "nuit" | "ferry";
+/** « neige » : arrêté au pied d'un col fermé par la neige, jusqu'à sa réouverture. */
+export type Statut = "roule" | "fringale" | "pause" | "repos" | "nuit" | "neige" | "ferry";
 
 /** Segment d'environ 100 m. Coordonnées projetées en km (type Lambert-93 / 1000). */
 export interface Segment {
@@ -52,6 +53,8 @@ export interface EtatCoureur {
   dernierChangementItineraire: Minute | null;
   /** Montée de col en cours : ses mètres de D+ rapportent-ils des pignons ? */
   monteeEnCours: { colId: string; payante: boolean } | null;
+  /** Col fermé par la neige devant lequel le coureur attend. Absent des états d'avant la phase 7. */
+  colFerme?: string | null;
 
   xp: number;
   niveau: number;
@@ -116,6 +119,8 @@ export type Evenement =
   | { t: Minute; type: "statut"; de: Statut; vers: Statut; energie: number }
   | { t: Minute; type: "ville"; id: string; nouvelle: boolean }
   | { t: Minute; type: "col"; id: string; categorie: CategorieCol; premier: boolean }
+  /** Arrêt au pied d'un col fermé par la neige. */
+  | { t: Minute; type: "colFerme"; id: string; itineraire: string }
   /** `distanceM` : compteur du coureur à l'arrivée (début exact de l'étape suivante de la file). */
   | { t: Minute; type: "arrivee"; itineraire: string; distanceM: number }
   | { t: Minute; type: "niveau"; niveau: number }

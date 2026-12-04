@@ -17,6 +17,7 @@ import {
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { api, ErreurServeur, type Aliment, type Apercu, type ModeEtape, type Ville, type VueEtat } from "./src/api";
+import { AvertissementCols, IconeMeteo, Prevision } from "./src/Meteo";
 import { EcranNuit } from "./src/Nuit";
 import { EcranRavito, Jauges } from "./src/Ravito";
 import { Profil } from "./src/Profil";
@@ -30,6 +31,7 @@ const STATUTS: Record<string, string> = {
   pause: "en pause",
   repos: "au repos",
   nuit: "dort",
+  neige: "bloqué par la neige",
   arrive: "arrivé",
 };
 
@@ -311,6 +313,7 @@ function Jeu() {
 
       <SafeAreaView edges={["top"]} style={styles.bandeau} pointerEvents="box-none">
         <View style={styles.carteInfo}>
+          <IconeMeteo meteo={vue.coureur.meteo} />
           <Text style={styles.pseudo}>{vue.joueur.pseudo}</Text>
           <Text style={styles.petit}>
             Niveau {vue.coureur.niveau} · {vue.coureur.pignons} pignons · {formatKm(vue.coureur.distanceTotaleM + (etape && ici.inst ? ici.inst.parcouruM - etape.parcouruM : 0))} au compteur
@@ -339,6 +342,9 @@ function Jeu() {
                   <Text style={styles.ligne}>
                     {Math.round(ici.inst.vitesseKmh)} km/h · {STATUTS[ici.inst.statut] ?? ici.inst.statut} · reste {formatKm(etape.distanceM - ici.inst.parcouruM)}
                   </Text>
+                )}
+                {vue.coureur.colFerme && !arrive && (
+                  <Text style={styles.erreur}>❄️ Arrêté au pied du {vue.coureur.colFerme.nom}, fermé par la neige : il repartira à sa réouverture.</Text>
                 )}
                 <Text style={styles.petit}>
                   {formatKm(ici.inst.parcouruM)} / {formatKm(etape.distanceM)} · D+ {Math.round(etape.dplusM)} m
@@ -453,6 +459,7 @@ function Jeu() {
                   {variante.dureeEstimeeMin !== null ? ` · environ ${formatDuree(variante.dureeEstimeeMin)}` : ""}
                 </Text>
                 {variante.arriveePrevue && <Text style={styles.petit}>Arrivée prévue {formatHeure(variante.arriveePrevue)}</Text>}
+                <AvertissementCols cols={variante.colsFermes} />
                 {apercu.mode === "file" && <Text style={styles.petit}>Départ à l'arrivée de l'étape précédente.</Text>}
                 <Profil points={variante.points} cols={variante.cols} />
                 <Text style={styles.sousTitre}>{variante.cols.length ? "Cols et côtes" : "Aucun col classé"}</Text>
@@ -461,6 +468,7 @@ function Jeu() {
                     {c.nom} · cat. {c.categorie} · {formatKm(c.longueurM)} à {c.pentePct.toFixed(1).replace(".", ",")} % · sommet {Math.round(c.altitude)} m (km {(c.sommetM / 1000).toFixed(1).replace(".", ",")})
                   </Text>
                 ))}
+                <Prevision heures={variante.prevision} />
                 <Bouton
                   titre={occupe ? "Validation…" : apercu.mode === "file" ? "Ajouter à la file" : etape && !arrive ? "Remplacer l'étape en cours" : "Valider l'étape"}
                   onPress={() => void validerApercu()}

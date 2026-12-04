@@ -11,7 +11,8 @@
 
 ### Serveur de jeu et app (à partir de la phase 2)
 
-- Prérequis : Docker Desktop démarré, `.env.local` rempli (voir README, « Lancer la phase 2 »), connexion Internet (Supabase en ligne, API altimétrie IGN)
+- Prérequis : Docker Desktop démarré, `.env.local` rempli (voir README, « Lancer la phase 2 »), connexion Internet (Supabase en ligne)
+- Altitudes : `npm run import-altitudes` une fois (BD ALTI 25 m, ≈ 1 Go, `donnees/bdalti/dalles`)
 - Routeur : `npm run routeur`, prêt quand `curl localhost:8989/health` répond `OK`
 - Serveur : `npm run serveur` → http://localhost:8787 (`GET /sante`)
 - App : `cd app && npx expo start` (development build sur iPhone, voir README)
@@ -90,7 +91,13 @@
 | P6-C6 | Nouveau joueur : historique vide (l'app invite à choisir une étape) | e2e/p6-c5-c6-profil.test.ts |
 | P6-C7 | Niveau 50 : l'XP monte, le niveau reste à 50 | e2e/p6-c7-niveau-max.test.ts |
 | Invariants P6 | Niveau croissant, dans 1..50 ; solde = somme des transactions | tests/simulation.test.ts, tests/moteur.test.ts |
-| P7-C1 … P7-C6 | Phase 7 : Météo de base (6 critères) | pas encore de test |
+| P7-C1 | Carte : météo actuelle à la position du coureur (vent, direction, pluie, température) | e2e/p7-c1-c5-meteo-carte.test.ts |
+| P7-C2 | Écran d'étape : prévision heure par heure sur 6 h le long de l'itinéraire | e2e/p7-c2-c6-prevision.test.ts |
+| P7-C3 | Vent de face : vitesse plus faible qu'au même endroit sans vent | e2e/p7-c3-vent-de-face.test.ts |
+| P7-C4 | Col fermé par la neige : avertissement avant validation ; validé, arrêt au pied | e2e/p7-c4-col-ferme.test.ts |
+| P7-C5 | Deux joueurs, même zone, même heure : même météo | e2e/p7-c1-c5-meteo-carte.test.ts |
+| P7-C6 | Prévision à 6 h = météo constatée 6 h plus tard | e2e/p7-c2-c6-prevision.test.ts |
+| Invariants P7 | Même zone et même heure, même météo ; constatée = prévue | tests/meteo.test.ts, e2e/p7-c2-c6-prevision.test.ts |
 | P8-C1 … P8-C9 | Phase 8 : Notifications push (9 critères) | pas encore de test |
 | P9-C1 … P9-C7 | Phase 9 : Inscription complète et comptes « jeune » (7 critères) | pas encore de test |
 | P10-C1 … P10-C6 | Phase 10 : Peloton anonyme et suivi sans réseau (6 critères) | pas encore de test |
@@ -109,7 +116,7 @@
 | P23-C1 … P23-C6 | Phase 23 : Options en pignons et partage d'étape (6 critères) | pas encore de test |
 | P24-C1 … P24-C4 | Phase 24 : Réglages et compte (4 critères) | pas encore de test |
 
-Couverture : 50/156 parcours (phases 1 à 6 ; P2-C9 vérifié à la main sur simulateur iPhone).
+Couverture : 56/156 parcours (phases 1 à 7 ; P2-C9 vérifié à la main sur simulateur iPhone).
 
 ## Parcours
 

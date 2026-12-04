@@ -38,6 +38,7 @@ Une fois pour toutes :
 1. `supabase link --project-ref <ref>` puis `supabase db push` : tables, PostGIS et fonctions.
 2. Dans le tableau de bord Supabase, *Authentication > Sign In / Providers* : activer **Allow anonymous sign-ins** (compte minimal de la phase 2 : un pseudo, sans e-mail).
 3. `npm run import-villes` : les 34 000 communes de métropole (geo.api.gouv.fr) dans la table `villes`.
+4. `npm run import-altitudes` : la BD ALTI 25 m de l'IGN pour les 27 départements couverts par le routeur (≈ 1 Go à télécharger, dalles dans `donnees/bdalti/dalles`, ignoré par git ; `bsdtar` requis, fourni avec macOS). Relançable : un département déjà importé est sauté.
 
 À chaque session :
 
@@ -45,7 +46,7 @@ Une fois pour toutes :
 2. `npm run serveur` : le serveur de jeu sur le port 8787 (il réutilise `moteur/` tel quel).
 3. `cd app && npx expo start` : l'app trouve le serveur sur le Mac qui sert Metro (même Wi-Fi), ou via `EXPO_PUBLIC_SERVEUR_URL`.
 
-L'altitude vient de l'API altimétrie de l'IGN (RGE ALTI, sans clé) : pentes, D+ et côtes sont calculés par le serveur et figés avec l'étape.
+L'altitude vient de la BD ALTI 25 m de l'IGN, lue sur le disque du serveur (aucun service en ligne pendant le jeu) : pentes, D+ et côtes sont calculés par le serveur et figés avec l'étape.
 
 ## Tester sur iPhone (à partir de la phase 2)
 

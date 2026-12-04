@@ -143,3 +143,21 @@ export function facteurVent(meteo: Meteo, capDeg: number, p: Parametres): number
 export function facteurMeteo(meteo: Meteo, capDeg: number, p: Parametres): number {
   return facteurVent(meteo, capDeg, p) * (meteo.pluie ? p.meteo.pluieFacteur : 1);
 }
+
+/** Il neige à cette altitude : pluie et température, corrigée de l'altitude, sous le seuil de neige. */
+export function neigeA(meteo: Meteo, altitudeM: number, p: Parametres): boolean {
+  const t = meteo.temperatureC - (p.meteo.gradientTemperatureCParKm * altitudeM) / 1000;
+  return meteo.pluie && t <= p.meteo.neigeTemperatureMaxC;
+}
+
+/**
+ * Col fermé par la neige à la minute t : sommet au-dessus de neigeAltitudeMinM, et il a neigé
+ * pendant l'heure en cours ou l'une des neigeFermetureH heures pleines précédentes (la météo est
+ * figée par heure). Fonction de la météo seule : même col, même heure, même réponse pour tous.
+ */
+export function colFerme(meteo: SourceMeteo, xKm: number, yKm: number, altitudeM: number, t: number, p: Parametres): boolean {
+  if (altitudeM < p.meteo.neigeAltitudeMinM) return false;
+  const h = Math.floor(t / 60);
+  for (let k = 0; k <= p.meteo.neigeFermetureH; k++) if (neigeA(meteo(xKm, yKm, (h - k) * 60), altitudeM, p)) return true;
+  return false;
+}

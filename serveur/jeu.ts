@@ -1,17 +1,18 @@
 // Service de jeu : vérifie les intentions du joueur, avance le coureur jusqu'à « maintenant »
 // avec le moteur (simulation paresseuse), persiste l'état et renvoie la chronologie à animer.
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { SourceMeteo } from "../moteur/meteo.ts";
+import { neigeA, type Meteo, type SourceMeteo } from "../moteur/meteo.ts";
 import { appliquer, avancer, chronologie, nouveauCoureur, transactionsDeDepart, type Action, type Contexte, type Refus } from "../moteur/moteur.ts";
 import type { Parametres } from "../moteur/parametres.ts";
 import { fileMax, vitessePlat, xpCumulee } from "../moteur/regles.ts";
 import type { EtatCoureur, Evenement, Itineraire, Minute, Statut, Transaction } from "../moteur/types.ts";
 import {
-  altitudes,
   assembler,
   decouper,
   distanceM,
+  HorsCouverture,
   Inaccessible,
+  lambert93,
   tracer,
   type CalculEtape,
   type ColEtape,
@@ -37,13 +38,14 @@ export class ErreurJeu extends Error {
   }
 }
 
-/** Phase 2 : pas encore de météo, le temps est neutre partout. */
-export const meteoNeutre: SourceMeteo = () => ({ ventKmh: 0, ventVersDeg: 0, pluie: false, temperatureC: 15 });
-
 export interface Jeu {
   db: SupabaseClient;
   p: Parametres;
   urlRouteur: string;
+  /** Météo générée, partagée par tous les joueurs (graine du serveur). */
+  meteo: SourceMeteo;
+  /** Altitudes du terrain (BD ALTI locale, voir altitudes.ts). */
+  altitudes: (points: LonLat[]) => number[];
 }
 
 interface LigneCoureur {
@@ -80,7 +82,7 @@ interface LigneEtape {
   cree_le: string;
 }
 
-const ctx = (j: Jeu): Contexte => ({ p: j.p, meteo: meteoNeutre });
+const ctx = (j: Jeu): Contexte => ({ p: j.p, meteo: j.meteo });
 const iso = (t: Minute) => new Date(t * 60_000).toISOString();
 
 function verifier<T>(r: { data: T; error: { message: string; code?: string } | null }, quoi: string): T {
@@ -271,9 +273,91 @@ function parcouruSurEtape(etape: LigneEtape, etat: EtatCoureur): number {
   return Math.max(0, Math.min(etape.distance_m, etat.distanceM - (etape.debut_distance_m ?? etat.distanceM)));
 }
 
-/** Simule jusqu'à l'arrivée de l'itinéraire `id` ; renvoie la minute d'arrivée ou null au-delà de l'horizon. */
-function arriveePrevue(j: Jeu, etat: EtatCoureur, id: string): Minute | null {
-  return arriveesPrevues(j, etat, [id]).get(id) ?? null;
+// ---------------------------------------------------------------------------
+// Météo
+
+/** Météo affichée. `neige` : il neige à l'altitude du coureur. */
+export interface VueMeteo {
+  ventKmh: number;
+  /** Direction vers laquelle souffle le vent, en degrés (0 = nord, 90 = est). */
+  ventVersDeg: number;
+  pluie: boolean;
+  neige: boolean;
+  temperatureC: number;
+}
+
+/**
+ * Lieu où le moteur lit la météo du coureur : le segment en cours (coordonnées Lambert-93 en km),
+ * sinon le point `repli` (coureur à l'arrêt hors itinéraire). Même lieu que le moteur : même météo.
+ */
+function lieuMeteo(etat: EtatCoureur, repli: LonLat): { x: number; y: number; altitude: number } {
+  const segs = etat.itineraire?.segments;
+  if (segs?.length) {
+    const s = segs[Math.min(etat.segIndex, segs.length - 1)];
+    return { x: s.x, y: s.y, altitude: s.altitude };
+  }
+  return { ...lambert93(repli), altitude: 0 };
+}
+
+function meteoDuCoureur(j: Jeu, etat: EtatCoureur, repli: LonLat): VueMeteo {
+  const l = lieuMeteo(etat, repli);
+  const m: Meteo = j.meteo(l.x, l.y, etat.t);
+  return {
+    ventKmh: Math.round(m.ventKmh),
+    ventVersDeg: Math.round(m.ventVersDeg) % 360,
+    pluie: m.pluie,
+    neige: neigeA(m, l.altitude, j.p),
+    temperatureC: Math.round(m.temperatureC),
+  };
+}
+
+export interface PrevisionHeure {
+  t: string;
+  /** Distance parcourue sur l'étape à cette heure (null : l'étape n'a pas encore commencé). */
+  parcouruM: number | null;
+  statut: Statut;
+  meteo: VueMeteo;
+}
+
+export interface ColFermeApercu {
+  id: string;
+  nom: string;
+  /** Heure prévue d'arrivée au pied du col, fermé à ce moment-là. */
+  arretPrevu: string;
+}
+
+/**
+ * Rejoue le moteur sur l'étape `id` : météo prévue heure par heure (la même que celle qui sera
+ * constatée, le générateur étant déterministe), arrivée prévue et cols trouvés fermés en chemin.
+ */
+function simulerEtape(j: Jeu, etat: EtatCoureur, it: Itineraire, cols: ColEtape[], arrivee: LonLat) {
+  const { id } = it;
+  const longueurM = it.segments.reduce((a, sg) => a + sg.longueurM, 0);
+  const horizon = etat.t + j.p.etapes.dureeEstimeeMaxH * 60;
+  const prevision: PrevisionHeure[] = [];
+  const colsFermes: ColFermeApercu[] = [];
+  let fin: Minute | null = null;
+  let e = etat;
+  for (let k = 1; e.t < horizon && (k <= j.p.meteo.previsionH || fin === null); k++) {
+    const r = avancer(e, Math.min(horizon, etat.t + k * 60), ctx(j));
+    for (const x of r.evenements) {
+      if (x.type === "arrivee" && x.itineraire === id) fin = x.t;
+      if (x.type === "colFerme" && x.itineraire === id && !colsFermes.some((c) => c.id === x.id))
+        colsFermes.push({ id: x.id, nom: cols.find((c) => c.id === x.id)?.nom ?? "Col", arretPrevu: iso(x.t) });
+    }
+    e = r.etat;
+    if (k <= j.p.meteo.previsionH && e.t === etat.t + k * 60)
+      prevision.push({ t: iso(e.t), parcouruM: fin !== null ? Math.round(longueurM) : parcouruSur(e, id), statut: e.statut, meteo: meteoDuCoureur(j, e, arrivee) });
+  }
+  return { fin, prevision, colsFermes };
+}
+
+/** Distance parcourue sur l'itinéraire `id` en cours (null s'il n'a pas encore commencé). */
+function parcouruSur(e: EtatCoureur, id: string): number | null {
+  if (e.itineraire?.id !== id) return null;
+  let d = e.segOffsetM;
+  for (let i = 0; i < e.segIndex; i++) d += e.itineraire.segments[i].longueurM;
+  return Math.round(d);
 }
 
 /** Une seule simulation pour toutes les étapes demandées (étape en cours et file) : minute d'arrivée de chacune. */
@@ -304,6 +388,10 @@ export interface VueEtat {
     distanceTotaleM: number;
     pignons: number;
     niveau: number;
+    /** Météo actuelle à la position du coureur. */
+    meteo: VueMeteo;
+    /** Col fermé par la neige devant lequel le coureur attend (statut « neige »). */
+    colFerme: { id: string; nom: string } | null;
   };
   etape: null | {
     id: string;
@@ -434,6 +522,7 @@ function construireVue(j: Jeu, c: Charge, gains: Gain[]): VueEtat {
   const prevue = etape ? (arrivees.get(etape.id) ?? null) : null;
   const d = etat.dernierChangementItineraire;
   const attente = d === null ? 0 : Math.max(0, j.p.itineraire.delaiChangementMin - (etat.t - d));
+  const ici = position(c);
   return {
     maintenant: iso(etat.t),
     joueur: { pseudo: c.pseudo },
@@ -444,10 +533,12 @@ function construireVue(j: Jeu, c: Charge, gains: Gain[]): VueEtat {
       barreRestante: etat.barres.reduce((a, b) => a + b.restant, 0),
       musette: { ...etat.musette },
       vitesseKmh: chrono[0].vitesseKmh,
-      position: position(c),
+      position: ici,
       distanceTotaleM: etat.distanceM,
       pignons: etat.pignons,
       niveau: etat.niveau,
+      meteo: meteoDuCoureur(j, etat, [ici.lon, ici.lat]),
+      colFerme: etat.colFerme ? { id: etat.colFerme, nom: etape?.cols.find((x) => x.id === etat.colFerme)?.nom ?? "Col" } : null,
     },
     etape: etape && {
       id: etape.id,
@@ -618,7 +709,7 @@ export async function apercu(j: Jeu, joueurId: string, corps: unknown, t: Minute
       mode === "file" && base ? { type: "mettreEnFile", itineraire: calcul.itineraire } : { type: "choisirEtape", itineraire: calcul.itineraire, file: [] };
     const essai = appliquer(libre, action, ctx(j));
     if (essai.refus) throw refusVersErreur(essai.refus);
-    const fin = arriveePrevue(j, essai.etat, id);
+    const { fin, prevision, colsFermes } = simulerEtape(j, essai.etat, calcul.itineraire, calcul.cols, [arrivee.lon, arrivee.lat]);
     // En file, la durée court depuis l'arrivée de l'étape précédente.
     const debut = mode === "file" && base ? (arriveesPrevues(j, etat, [base.id]).get(base.id) ?? etat.t) : etat.t;
     const dureeMin = fin === null ? j.p.etapes.dureeEstimeeMaxH * 60 : fin - debut;
@@ -659,6 +750,10 @@ export async function apercu(j: Jeu, joueurId: string, corps: unknown, t: Minute
       cols: calcul.cols,
       dureeEstimeeMin: dureeMin,
       arriveePrevue: fin === null ? null : iso(fin),
+      /** Météo heure par heure sur les prochaines heures, là où le coureur sera. */
+      prevision,
+      /** Cols que le coureur trouvera fermés par la neige : il s'arrêtera au pied jusqu'à leur réouverture. */
+      colsFermes,
     });
   }
   // La première variante (la plus courte) au premier niveau, comme avant les variantes.
@@ -704,9 +799,11 @@ async function calculerEtape(j: Jeu, coordonnees: LonLat[], codeArrivee: string 
   const { points, longueurs } = decouper(coordonnees, j.p.etapes.segmentM);
   let alt: number[];
   try {
-    alt = await altitudes(points);
-  } catch {
-    throw new ErreurJeu(503, "altitude", "Le service d'altitude de l'IGN est indisponible. Réessaie dans un instant.");
+    alt = j.altitudes(points);
+  } catch (e) {
+    if (!(e instanceof HorsCouverture)) throw e;
+    console.error(e.message);
+    throw new ErreurJeu(503, "altitude", "Les altitudes de cette zone ne sont pas disponibles sur le serveur.");
   }
   const brouillon = assembler("brouillon", points, longueurs, alt, codeArrivee, [], j.p);
   const noms = await Promise.all(
