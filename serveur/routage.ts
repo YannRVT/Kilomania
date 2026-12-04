@@ -257,49 +257,10 @@ export async function tracer(urlRouteur: string, depart: Point, arrivee: Point, 
   });
 }
 
-const URL_ALTI = "https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json";
-const ALTI_PAR_REQUETE = 4000;
+/** Altitudes absentes pour une zone : ses dalles BD ALTI n'ont pas été importées sur le serveur. */
+export class HorsCouverture extends Error {}
 
-/** Attentes avant chaque nouvel essai : le service IGN a des erreurs passagères (5xx, 429, réseau). */
-const ALTI_ATTENTES_MS = [500, 1500];
-
-async function requeteAlti(lot: LonLat[]): Promise<Response> {
-  const corps = JSON.stringify({
-    lon: lot.map((q) => q[0].toFixed(6)).join("|"),
-    lat: lot.map((q) => q[1].toFixed(6)).join("|"),
-    resource: "ign_rge_alti_wld",
-    delimiter: "|",
-    zonly: "true", // l'API refuse les booléens JSON : texte attendu
-    measures: "false",
-  });
-  for (let essai = 0; ; essai++) {
-    let r: Response | null = null;
-    try {
-      r = await fetch(URL_ALTI, { method: "POST", headers: { "content-type": "application/json" }, body: corps });
-    } catch (e) {
-      if (essai >= ALTI_ATTENTES_MS.length) throw e;
-    }
-    if (r && (r.ok || (r.status < 500 && r.status !== 429) || essai >= ALTI_ATTENTES_MS.length)) {
-      if (!r.ok) throw new Error(`Service d'altitude IGN indisponible (${r.status}).`);
-      return r;
-    }
-    await new Promise((fin) => setTimeout(fin, ALTI_ATTENTES_MS[essai]));
-  }
-}
-
-/** Altitudes IGN (RGE ALTI) ; les trous (−99999) sont comblés par les voisins. */
-export async function altitudes(points: LonLat[]): Promise<number[]> {
-  const sortie: number[] = [];
-  for (let i = 0; i < points.length; i += ALTI_PAR_REQUETE) {
-    const lot = points.slice(i, i + ALTI_PAR_REQUETE);
-    const r = await requeteAlti(lot);
-    const { elevations } = (await r.json()) as { elevations: number[] };
-    if (elevations.length !== lot.length) throw new Error("Réponse d'altitude incomplète.");
-    sortie.push(...elevations);
-  }
-  return combler(sortie);
-}
-
+/** Comble les trous d'altitude (NaN, valeurs absentes) avec la dernière valeur connue. */
 export function combler(alt: number[]): number[] {
   const valide = (v: number) => Number.isFinite(v) && v > -1000;
   const premier = alt.find(valide);

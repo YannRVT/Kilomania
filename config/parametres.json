@@ -114,7 +114,13 @@
     "temperatureMoyenneC": 12,
     "temperatureAmplitudeSaisonC": 9,
     "temperatureAmplitudeJourC": 6,
-    "temperatureBruitC": 4
+    "temperatureBruitC": 4,
+    "graineServeur": 2027,
+    "gradientTemperatureCParKm": 6.5,
+    "neigeTemperatureMaxC": 0,
+    "neigeAltitudeMinM": 1500,
+    "neigeFermetureH": 24,
+    "previsionH": 6
   },
   "simulation": {
     "graine": 1,
