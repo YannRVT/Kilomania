@@ -203,3 +203,40 @@ export async function coureurAvecFile() {
   }
   return j;
 }
+
+/**
+ * Place un coureur sans étape à un point de la carte (préparation de test : il y serait arrivé par la route).
+ * Sert aux scénarios de cols : aucun col catégorisé autour de Paris.
+ */
+export async function placerCoureurEnVille(joueurId: string, code: string) {
+  // Même point que l'arrivée d'une étape vers cette ville : les allers suivants prennent la même route.
+  const { data, error } = await admin.rpc("ville_coord", { code_ville: code });
+  if (error || !data?.[0]) throw error ?? new Error(`ville ${code} inconnue`);
+  const maj = await admin.from("coureurs").update({ lon: data[0].lon, lat: data[0].lat }).eq("joueur_id", joueurId);
+  if (maj.error) throw maj.error;
+}
+
+/** Morvan : Arleuf → Château-Chinon monte un col catégorisé ; le retour le redescend. */
+export const ARLEUF = "58010";
+export const CHATEAU_CHINON = "58062";
+
+/** Fait une étape vers une ville et attend l'arrivée ; renvoie l'état juste avant le départ, à l'arrivée et l'heure. */
+export async function etapeComplete(j: Joueur, ville: string, t: number) {
+  const a = await j.appel("POST", "/etapes/apercu", { ville }, iso(t));
+  if (a.statut !== 200) throw new Error(JSON.stringify(a.corps));
+  const avant = (await j.appel("GET", "/etat", undefined, iso(t))).corps;
+  const v = await j.appel("POST", `/etapes/${a.corps.id}/valider`, undefined, iso(t));
+  if (v.statut !== 200) throw new Error(JSON.stringify(v.corps));
+  const fin = Date.parse(v.corps.etape.arriveePrevue) + 5 * 60_000;
+  const apres = (await j.appel("GET", "/etat", undefined, iso(fin))).corps;
+  if (apres.etape !== null) throw new Error(`pas encore arrivé à ${iso(fin)}`);
+  return { etape: v.corps.etape, avant, apres, t: fin + 11 * 60_000 };
+}
+
+/** Préparation de test : modifie l'état d'un coureur en base (comme s'il avait déjà beaucoup roulé). */
+export async function modifierEtat(joueurId: string, f: (etat: any) => any) {
+  const { data, error } = await admin.from("coureurs").select("etat, version").eq("joueur_id", joueurId).single();
+  if (error) throw error;
+  const maj = await admin.from("coureurs").update({ etat: f(data.etat), version: data.version + 1 }).eq("joueur_id", joueurId);
+  if (maj.error) throw maj.error;
+}

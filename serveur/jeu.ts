@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SourceMeteo } from "../moteur/meteo.ts";
 import { appliquer, avancer, chronologie, nouveauCoureur, transactionsDeDepart, type Action, type Contexte, type Refus } from "../moteur/moteur.ts";
 import type { Parametres } from "../moteur/parametres.ts";
-import { fileMax } from "../moteur/regles.ts";
+import { fileMax, vitessePlat, xpCumulee } from "../moteur/regles.ts";
 import type { EtatCoureur, Evenement, Itineraire, Minute, Statut, Transaction } from "../moteur/types.ts";
 import {
   altitudes,
@@ -117,11 +117,29 @@ export async function creerJoueur(j: Jeu, joueurId: string, pseudoBrut: unknown,
   return vue(j, joueurId, t);
 }
 
-async function enregistrerTransactions(j: Jeu, coureurId: string, tx: Transaction[]) {
+/** Nom affiché des gains de col et de ville, tiré des étapes du coureur (en cours et en file). */
+function libelles(c: Charge): Map<string, string> {
+  const m = new Map<string, string>();
+  for (const e of [c.etape, ...c.file]) {
+    if (!e) continue;
+    for (const col of e.cols) m.set(col.id, col.nom);
+    if (e.arrivee_code) m.set(e.arrivee_code, e.arrivee_nom);
+  }
+  return m;
+}
+
+async function enregistrerTransactions(j: Jeu, coureurId: string, tx: Transaction[], noms = new Map<string, string>()) {
   if (tx.length === 0) return;
   verifier(
     await j.db.from("transactions").insert(
-      tx.map((x) => ({ coureur_id: coureurId, t: x.t, motif: x.motif, montant: x.montant, detail: x.detail ?? null })),
+      tx.map((x) => ({
+        coureur_id: coureurId,
+        t: x.t,
+        motif: x.motif,
+        montant: x.montant,
+        detail: x.detail ?? null,
+        libelle: x.detail ? (noms.get(x.detail) ?? null) : null,
+      })),
     ),
     "Journal des pignons",
   );
@@ -205,9 +223,9 @@ async function persister(
     "Écriture du coureur",
   );
   if (!maj?.length) return null;
-  await enregistrerTransactions(j, c.coureur.id, transactions);
+  await enregistrerTransactions(j, c.coureur.id, transactions, libelles(c));
   for (const p of passages) {
-    verifier(await j.db.from("etapes").update({ statut: "terminee" }).eq("id", p.fin.id), "Clôture de l'étape");
+    verifier(await j.db.from("etapes").update({ statut: "terminee", terminee_le: iso(p.t) }).eq("id", p.fin.id), "Clôture de l'étape");
     if (p.suivante)
       verifier(
         await j.db
@@ -306,6 +324,9 @@ export interface VueEtat {
     points: PointTrace[];
     arriveePrevue: string | null;
   }[];
+  progression: Progression;
+  /** Derniers gains de cols et de villes, du plus récent au plus ancien. */
+  gains: Gain[];
   /** Taille maximale de la file et attente avant le prochain changement d'itinéraire (0 : possible). */
   itineraire: { fileMax: number; prochainChangementDansMin: number };
   /** Points tous les 5 min : l'app interpole la distance sur le tracé, sans formule de jeu. */
@@ -336,7 +357,62 @@ export interface VueEtat {
   };
 }
 
-function construireVue(j: Jeu, c: Charge): VueEtat {
+export interface Gain {
+  t: string;
+  motif: "col" | "ville";
+  montant: number;
+  /** Nom du col ou de la ville. */
+  libelle: string | null;
+}
+
+/** Progression du coureur : niveau, XP (bornes du niveau en cours), totaux et vitesse sur le plat. */
+export interface Progression {
+  niveau: number;
+  niveauMax: number;
+  xp: number;
+  /** XP cumulée au début du niveau en cours et à celui du suivant (null au niveau maximal). */
+  xpNiveau: number;
+  xpNiveauSuivant: number | null;
+  vitessePlatKmh: number;
+  distanceTotaleM: number;
+  dplusTotalM: number;
+}
+
+function progression(j: Jeu, e: EtatCoureur): Progression {
+  const max = j.p.xp.niveauMax;
+  return {
+    niveau: e.niveau,
+    niveauMax: max,
+    xp: Math.floor(e.xp),
+    xpNiveau: Math.round(xpCumulee(e.niveau, j.p)),
+    xpNiveauSuivant: e.niveau < max ? Math.round(xpCumulee(e.niveau + 1, j.p)) : null,
+    vitessePlatKmh: Math.round(vitessePlat(e.niveau, j.p) * 10) / 10,
+    distanceTotaleM: Math.round(e.distanceM),
+    dplusTotalM: Math.round(e.dplusM),
+  };
+}
+
+const GAINS_AFFICHES = 10;
+
+async function derniersGains(j: Jeu, c: Charge): Promise<Gain[]> {
+  const lignes = verifier(
+    await j.db
+      .from("transactions")
+      .select("t, motif, montant, libelle")
+      .eq("coureur_id", c.coureur.id)
+      .in("motif", ["col", "ville"])
+      .order("id", { ascending: false })
+      .limit(GAINS_AFFICHES),
+    "Derniers gains",
+  ) as { t: Minute; motif: "col" | "ville"; montant: number; libelle: string | null }[];
+  return lignes.map((l) => ({ ...l, t: iso(l.t) }));
+}
+
+async function vueDe(j: Jeu, c: Charge): Promise<VueEtat> {
+  return construireVue(j, c, await derniersGains(j, c));
+}
+
+function construireVue(j: Jeu, c: Charge, gains: Gain[]): VueEtat {
   const { etat } = c.coureur;
   const etape = c.etape && etat.itineraire?.id === c.etape.id ? c.etape : null;
   const points = chronologie(etat, j.p.etapes.chronologieH * 60, ctx(j), j.p.etapes.chronologiePasMin);
@@ -392,6 +468,8 @@ function construireVue(j: Jeu, c: Charge): VueEtat {
       arriveePrevue: arrivees.has(f.id) ? iso(arrivees.get(f.id)!) : null,
     })),
     itineraire: { fileMax: fileMax(etat.villesVisitees.length, j.p), prochainChangementDansMin: attente },
+    progression: progression(j, etat),
+    gains,
     chronologie: chrono,
     nuit: infosNuit(j, etat),
     ravito: { estomacCapacite: j.p.estomac.capacite, digestionParH: j.p.estomac.digestionParH, gel: { ...j.p.ravito.gel }, barre: { ...j.p.ravito.barre } },
@@ -399,7 +477,55 @@ function construireVue(j: Jeu, c: Charge): VueEtat {
 }
 
 export async function vue(j: Jeu, joueurId: string, t: Minute): Promise<VueEtat> {
-  return construireVue(j, await charger(j, joueurId, t));
+  return vueDe(j, await charger(j, joueurId, t));
+}
+
+// ---------------------------------------------------------------------------
+// Profil
+
+export interface EtapePassee {
+  id: string;
+  arrivee: string;
+  distanceM: number;
+  dplusM: number;
+  /** Null pour les étapes finies avant que la date soit enregistrée. */
+  termineeLe: string | null;
+}
+
+export interface VueProfil {
+  pseudo: string;
+  pignons: number;
+  progression: Progression;
+  /** Étapes terminées, de la plus récente à la plus ancienne. */
+  etapes: EtapePassee[];
+}
+
+const ETAPES_HISTORIQUE = 100;
+
+export async function profil(j: Jeu, joueurId: string, t: Minute): Promise<VueProfil> {
+  const c = await charger(j, joueurId, t);
+  const lignes = verifier(
+    await j.db
+      .from("etapes")
+      .select("id, arrivee_nom, distance_m, dplus_m, terminee_le")
+      .eq("coureur_id", c.coureur.id)
+      .eq("statut", "terminee")
+      .order("terminee_le", { ascending: false, nullsFirst: false })
+      .limit(ETAPES_HISTORIQUE),
+    "Historique des étapes",
+  ) as { id: string; arrivee_nom: string; distance_m: number; dplus_m: number; terminee_le: string | null }[];
+  return {
+    pseudo: c.pseudo,
+    pignons: c.coureur.etat.pignons,
+    progression: progression(j, c.coureur.etat),
+    etapes: lignes.map((l) => ({
+      id: l.id,
+      arrivee: l.arrivee_nom,
+      distanceM: Math.round(l.distance_m),
+      dplusM: Math.round(l.dplus_m),
+      termineeLe: l.terminee_le && new Date(l.terminee_le).toISOString(),
+    })),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -582,7 +708,7 @@ async function calculerEtape(j: Jeu, coordonnees: LonLat[], codeArrivee: string 
   } catch {
     throw new ErreurJeu(503, "altitude", "Le service d'altitude de l'IGN est indisponible. Réessaie dans un instant.");
   }
-  const brouillon = assembler("brouillon", points, longueurs, alt, codeArrivee ?? "point", [], j.p);
+  const brouillon = assembler("brouillon", points, longueurs, alt, codeArrivee, [], j.p);
   const noms = await Promise.all(
     brouillon.cols.map(async (col) => {
       const [lat, lon] = col.id.slice(4).split(",").map(Number);
@@ -590,7 +716,7 @@ async function calculerEtape(j: Jeu, coordonnees: LonLat[], codeArrivee: string 
       return v[0] ? `Côte de ${v[0].nom}` : "Côte";
     }),
   );
-  return assembler("brouillon", points, longueurs, alt, codeArrivee ?? "point", noms, j.p);
+  return assembler("brouillon", points, longueurs, alt, codeArrivee, noms, j.p);
 }
 
 // ---------------------------------------------------------------------------
@@ -757,7 +883,7 @@ async function ecrireCoureur(j: Jeu, c: Charge, etat: EtatCoureur, ici: Point, t
     "Écriture du coureur",
   );
   if (!maj?.length) throw new ErreurJeu(409, "conflit", "Le coureur a été modifié en même temps. Réessaie.");
-  await enregistrerTransactions(j, c.coureur.id, transactions);
+  await enregistrerTransactions(j, c.coureur.id, transactions, libelles(c));
 }
 
 function refusVersErreur(r: Refus): ErreurJeu {
@@ -803,7 +929,7 @@ export async function agir(j: Jeu, joueurId: string, corps: unknown, t: Minute):
   if (r.refus) throw refusVersErreur(r.refus);
   const ici = position(c);
   await ecrireCoureur(j, c, r.etat, ici, r.transactions);
-  return construireVue(j, { ...c, coureur: { ...c.coureur, etat: r.etat, version: c.coureur.version + 1 } });
+  return vueDe(j, { ...c, coureur: { ...c.coureur, etat: r.etat, version: c.coureur.version + 1 } });
 }
 
 // ---------------------------------------------------------------------------

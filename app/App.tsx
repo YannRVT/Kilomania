@@ -20,6 +20,7 @@ import { api, ErreurServeur, type Aliment, type Apercu, type ModeEtape, type Vil
 import { EcranNuit } from "./src/Nuit";
 import { EcranRavito, Jauges } from "./src/Ravito";
 import { Profil } from "./src/Profil";
+import { EcranProfil } from "./src/ProfilCoureur";
 import { finChronologie, formatDuree, formatHeure, formatKm, instant, positionSurTrace, traceParcourue } from "./src/trace";
 
 const STYLE_CARTE = "https://tiles.openfreemap.org/styles/liberty";
@@ -32,8 +33,10 @@ const STATUTS: Record<string, string> = {
   arrive: "arrivé",
 };
 
+const GAIN_AFFICHE_MS = 60 * 60_000;
+
 type Panneau = "etat" | "villes" | "apercu";
-type Onglet = "carte" | "ravito" | "nuit";
+type Onglet = "carte" | "ravito" | "nuit" | "profil";
 
 export default function App() {
   return (
@@ -215,6 +218,15 @@ function Jeu() {
       </View>
     );
 
+  if (onglet === "profil")
+    return (
+      <View style={styles.plein}>
+        <StatusBar style="dark" />
+        <EcranProfil onChoisirEtape={() => (setOnglet("carte"), void ouvrirVilles("remplacer"))} />
+        <Onglets actif={onglet} onChange={setOnglet} />
+      </View>
+    );
+
   if (onglet === "ravito")
     return (
       <View style={styles.plein}>
@@ -225,6 +237,8 @@ function Jeu() {
     );
 
   const etape = vue.etape;
+  // Dernier gain de col ou de ville de l'heure écoulée, affiché sous les jauges.
+  const gainRecent = vue.gains.find((g) => Date.parse(vue.maintenant) - Date.parse(g.t) <= GAIN_AFFICHE_MS) ?? null;
   const traceEtape = etape ? etape.points.map((q) => [q[0], q[1]]) : null;
   const parcourue = etape && ici.inst ? traceParcourue(etape.points, ici.inst.parcouruM) : null;
   const villesFiltrees = (villes ?? []).filter((v) => v.nom.toLowerCase().includes(filtre.trim().toLowerCase()));
@@ -302,6 +316,12 @@ function Jeu() {
             Niveau {vue.coureur.niveau} · {vue.coureur.pignons} pignons · {formatKm(vue.coureur.distanceTotaleM + (etape && ici.inst ? ici.inst.parcouruM - etape.parcouruM : 0))} au compteur
           </Text>
           <Jauges energie={jauges.energie} estomac={jauges.estomac} capacite={vue.ravito.estomacCapacite} />
+          {gainRecent && (
+            <Text style={styles.gain}>
+              +{gainRecent.montant} pignons · {gainRecent.libelle ?? (gainRecent.motif === "col" ? "col" : "ville")}
+              {gainRecent.motif === "ville" ? " (nouvelle ville)" : ""}
+            </Text>
+          )}
         </View>
       </SafeAreaView>
 
@@ -504,9 +524,9 @@ function Bouton({ titre, onPress, desactive }: { titre: string; onPress: () => v
 function Onglets({ actif, onChange }: { actif: Onglet; onChange: (o: Onglet) => void }) {
   return (
     <SafeAreaView edges={actif === "carte" ? [] : ["bottom"]} style={styles.onglets}>
-      {(["carte", "ravito", "nuit"] as const).map((o) => (
+      {(["carte", "ravito", "nuit", "profil"] as const).map((o) => (
         <Pressable key={o} accessibilityRole="tab" accessibilityState={{ selected: actif === o }} onPress={() => onChange(o)} style={styles.onglet}>
-          <Text style={[styles.ongletTexte, actif === o && styles.ongletActif]}>{{ carte: "Carte", ravito: "Ravito", nuit: "Nuit" }[o]}</Text>
+          <Text style={[styles.ongletTexte, actif === o && styles.ongletActif]}>{{ carte: "Carte", ravito: "Ravito", nuit: "Nuit", profil: "Profil" }[o]}</Text>
         </Pressable>
       ))}
     </SafeAreaView>
@@ -547,5 +567,6 @@ const styles = StyleSheet.create({
   onglet: { flex: 1, alignItems: "center", paddingVertical: 10 },
   ongletTexte: { fontSize: 14, fontWeight: "600", color: "#59636e" },
   ongletActif: { color: "#d1242f" },
+  gain: { fontSize: 13, fontWeight: "600", color: "#1a7f37", marginTop: 2 },
   ville: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: "#d1d9e0" },
 });

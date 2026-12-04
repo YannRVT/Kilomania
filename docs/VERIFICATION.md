@@ -82,7 +82,14 @@
 | P5-C6 | Arrivée sans étape suivante : statut « repos », énergie qui remonte | e2e/p5-c6-c7-repos-retrait.test.ts |
 | P5-C7 | Retirer une étape de la file : file mise à jour (les suivantes, qui en partaient, aussi) | e2e/p5-c6-c7-repos-retrait.test.ts |
 | Invariants P5 | File ≤ 3 ; chaque étape part de l'arrivée de la précédente | e2e/p5-c2-c3-file.test.ts, e2e/p5-c6-c7-repos-retrait.test.ts |
-| P6-C1 … P6-C7 | Phase 6 : Cols, villes, XP, niveaux et pignons (7 critères) | pas encore de test |
+| P6-C1 | Première visite d'une ville : +20 pignons ; deuxième visite : rien | e2e/p6-c1-c3-villes-cols.test.ts |
+| P6-C2 | Col : plein tarif de sa catégorie au premier passage, 25 % ensuite | e2e/p6-c1-c3-villes-cols.test.ts |
+| P6-C3 | 4e montée du jour d'un même col : pas de pignons de D+, km et XP comptés | e2e/p6-c1-c3-villes-cols.test.ts |
+| P6-C4 | Seuil d'XP franchi : nouveau niveau et vitesse sur le plat plus élevée | e2e/p6-c4-niveau.test.ts |
+| P6-C5 | Profil : niveau, XP, km et D+ totaux, étapes passées | e2e/p6-c5-c6-profil.test.ts |
+| P6-C6 | Nouveau joueur : historique vide (l'app invite à choisir une étape) | e2e/p6-c5-c6-profil.test.ts |
+| P6-C7 | Niveau 50 : l'XP monte, le niveau reste à 50 | e2e/p6-c7-niveau-max.test.ts |
+| Invariants P6 | Niveau croissant, dans 1..50 ; solde = somme des transactions | tests/simulation.test.ts, tests/moteur.test.ts |
 | P7-C1 … P7-C6 | Phase 7 : Météo de base (6 critères) | pas encore de test |
 | P8-C1 … P8-C9 | Phase 8 : Notifications push (9 critères) | pas encore de test |
 | P9-C1 … P9-C7 | Phase 9 : Inscription complète et comptes « jeune » (7 critères) | pas encore de test |
@@ -102,7 +109,7 @@
 | P23-C1 … P23-C6 | Phase 23 : Options en pignons et partage d'étape (6 critères) | pas encore de test |
 | P24-C1 … P24-C4 | Phase 24 : Réglages et compte (4 critères) | pas encore de test |
 
-Couverture : 43/156 parcours (phases 1 à 5 ; P2-C9 vérifié à la main sur simulateur iPhone).
+Couverture : 50/156 parcours (phases 1 à 6 ; P2-C9 vérifié à la main sur simulateur iPhone).
 
 ## Parcours
 
