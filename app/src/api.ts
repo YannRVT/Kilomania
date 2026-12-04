@@ -17,7 +17,22 @@ export interface Ville {
   distanceKm: number;
 }
 
+export type ModeEtape = "remplacer" | "file";
+
+export interface Variante {
+  id: string;
+  variante: string;
+  distanceM: number;
+  dplusM: number;
+  points: PointTrace[];
+  cols: ColEtape[];
+  dureeEstimeeMin: number | null;
+  arriveePrevue: string | null;
+}
+
 export interface Apercu {
+  mode: ModeEtape;
+  variantes: Variante[];
   id: string;
   depart: Point;
   arrivee: { code: string | null; nom: string; lon: number; lat: number };
@@ -96,9 +111,10 @@ export const api = {
   etat: () => appel<VueEtat>("GET", "/etat"),
   creerJoueur: (pseudo: string) =>
     appel<VueEtat>("POST", "/joueur", { pseudo, decalageHoraireMin: -new Date().getTimezoneOffset() }),
-  villes: () => appel<{ depart: Point; villes: Ville[] }>("GET", "/villes"),
-  apercu: (destination: { ville: string } | { lon: number; lat: number }) =>
-    appel<Apercu>("POST", "/etapes/apercu", destination),
+  villes: (mode: ModeEtape = "remplacer") => appel<{ depart: Point; villes: Ville[] }>("GET", `/villes?mode=${mode}`),
+  apercu: (destination: { ville: string } | { lon: number; lat: number }, mode: ModeEtape = "remplacer") =>
+    appel<Apercu>("POST", "/etapes/apercu", { ...destination, mode }),
+  retirer: (id: string) => appel<VueEtat>("POST", `/etapes/${id}/retirer`),
   valider: (id: string) => appel<VueEtat>("POST", `/etapes/${id}/valider`),
   manger: (aliment: Aliment) => appel<VueEtat>("POST", "/actions", { type: "manger", aliment }),
   acheter: (aliment: Aliment, quantite = 1) => appel<VueEtat>("POST", "/actions", { type: "acheterRavito", aliment, quantite }),

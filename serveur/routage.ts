@@ -217,7 +217,11 @@ export interface Trace {
   accroches: [number, number];
 }
 
-export async function tracer(urlRouteur: string, depart: Point, arrivee: Point): Promise<Trace> {
+/**
+ * Tracés vélo entre deux points : le plus rapide d'abord, puis jusqu'à `max - 1` alternatives
+ * (GraphHopper, routes alternatives sur le graphe contracté).
+ */
+export async function tracer(urlRouteur: string, depart: Point, arrivee: Point, max = 1): Promise<Trace[]> {
   const url = new URL("/route", urlRouteur);
   url.searchParams.append("point", `${depart.lat},${depart.lon}`);
   url.searchParams.append("point", `${arrivee.lat},${arrivee.lon}`);
@@ -225,6 +229,12 @@ export async function tracer(urlRouteur: string, depart: Point, arrivee: Point):
   url.searchParams.set("points_encoded", "false");
   url.searchParams.set("instructions", "false");
   url.searchParams.set("calc_points", "true");
+  if (max > 1) {
+    url.searchParams.set("algorithm", "alternative_route");
+    url.searchParams.set("alternative_route.max_paths", String(max));
+    url.searchParams.set("alternative_route.max_weight_factor", "1.6");
+    url.searchParams.set("alternative_route.max_share_factor", "0.7");
+  }
   const r = await fetch(url);
   const corps = (await r.json()) as {
     message?: string;
@@ -234,15 +244,16 @@ export async function tracer(urlRouteur: string, depart: Point, arrivee: Point):
     if (r.status >= 500 || r.status === 0) throw new Error(`Routeur indisponible : ${corps.message ?? r.status}`);
     throw new Inaccessible(corps.message ?? "Aucun itinéraire à vélo.");
   }
-  const chemin = corps.paths[0];
-  const accroches = chemin.snapped_waypoints.coordinates;
-  return {
-    coordonnees: chemin.points.coordinates.map((c) => [c[0], c[1]] as LonLat),
-    accroches: [
-      distanceM([depart.lon, depart.lat], accroches[0]),
-      distanceM([arrivee.lon, arrivee.lat], accroches.at(-1)!),
-    ],
-  };
+  return corps.paths.map((chemin) => {
+    const accroches = chemin.snapped_waypoints.coordinates;
+    return {
+      coordonnees: chemin.points.coordinates.map((c) => [c[0], c[1]] as LonLat),
+      accroches: [
+        distanceM([depart.lon, depart.lat], accroches[0]),
+        distanceM([arrivee.lon, arrivee.lat], accroches.at(-1)!),
+      ] as [number, number],
+    };
+  });
 }
 
 const URL_ALTI = "https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json";

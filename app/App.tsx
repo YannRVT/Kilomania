@@ -16,7 +16,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { api, ErreurServeur, type Aliment, type Apercu, type Ville, type VueEtat } from "./src/api";
+import { api, ErreurServeur, type Aliment, type Apercu, type ModeEtape, type Ville, type VueEtat } from "./src/api";
 import { EcranNuit } from "./src/Nuit";
 import { EcranRavito, Jauges } from "./src/Ravito";
 import { Profil } from "./src/Profil";
@@ -56,6 +56,10 @@ function Jeu() {
   const [villes, setVilles] = useState<Ville[] | null>(null);
   const [filtre, setFiltre] = useState("");
   const [apercu, setApercu] = useState<Apercu | null>(null);
+  /** Variante choisie dans l'aperçu (index dans apercu.variantes). */
+  const [choix, setChoix] = useState(0);
+  /** Remplacer l'étape en cours, ou ajouter à la file. */
+  const [mode, setMode] = useState<ModeEtape>("remplacer");
   const [occupe, setOccupe] = useState(false);
   const [onglet, setOnglet] = useState<Onglet>("carte");
   const [maintenant, setMaintenant] = useState(Date.now());
@@ -117,15 +121,19 @@ function Jeu() {
   }
 
   const arrive = !!vue?.etape && !!ici?.inst && ici.inst.parcouruM >= vue.etape.distanceM;
+  const variante = apercu ? (apercu.variantes[choix] ?? apercu.variantes[0]) : null;
+  const fileMax = vue?.itineraire.fileMax ?? 3;
 
-  async function ouvrirVilles() {
+  async function ouvrirVilles(m: ModeEtape) {
     setPanneau("villes");
     setApercu(null);
     setErreur(null);
-    if (villes) return;
+    if (villes && m === mode) return;
+    setMode(m);
+    setVilles(null);
     try {
       setOccupe(true);
-      setVilles((await api.villes()).villes);
+      setVilles((await api.villes(m)).villes);
     } catch (e) {
       setErreur(message(e));
     } finally {
@@ -139,10 +147,12 @@ function Jeu() {
     setPanneau("apercu");
     try {
       setOccupe(true);
-      const a = await api.apercu(destination);
+      const a = await api.apercu(destination, mode);
       setApercu(a);
-      const lons = a.points.map((q) => q[0]);
-      const lats = a.points.map((q) => q[1]);
+      setChoix(0);
+      const tous = a.variantes.flatMap((v) => v.points);
+      const lons = tous.map((q) => q[0]);
+      const lats = tous.map((q) => q[1]);
       camera.current?.fitBounds([Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)], {
         padding: { top: 60, left: 40, right: 40, bottom: 360 },
         duration: 600,
@@ -154,11 +164,23 @@ function Jeu() {
     }
   }
 
+  async function retirer(id: string) {
+    setErreur(null);
+    try {
+      setOccupe(true);
+      setVue(await api.retirer(id));
+    } catch (e) {
+      setErreur(message(e));
+    } finally {
+      setOccupe(false);
+    }
+  }
+
   async function validerApercu() {
     if (!apercu) return;
     try {
       setOccupe(true);
-      setVue(await api.valider(apercu.id));
+      setVue(await api.valider(apercu.variantes[choix]?.id ?? apercu.id));
       setApercu(null);
       setVilles(null);
       setPanneau("etat");
@@ -241,8 +263,19 @@ function Jeu() {
             />
           </GeoJSONSource>
         )}
-        {apercu && (
-          <GeoJSONSource id="apercu" data={{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: apercu.points.map((q) => [q[0], q[1]]) } }}>
+        {vue.file.length > 0 && !apercu && (
+          <GeoJSONSource
+            id="file"
+            data={{
+              type: "FeatureCollection",
+              features: vue.file.map((f) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: f.points.map((q) => [q[0], q[1]]) } })),
+            }}
+          >
+            <Layer id="file-ligne" type="line" paint={{ "line-color": "#8250df", "line-width": 3, "line-dasharray": [1, 2], "line-opacity": 0.8 }} />
+          </GeoJSONSource>
+        )}
+        {apercu && variante && (
+          <GeoJSONSource id="apercu" data={{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: variante.points.map((q) => [q[0], q[1]]) } }}>
             <Layer id="apercu-ligne" type="line" paint={{ "line-color": "#f08c00", "line-width": 4, "line-opacity": 0.9 }} layout={{ "line-cap": "round", "line-join": "round" }} />
           </GeoJSONSource>
         )}
@@ -310,14 +343,42 @@ function Jeu() {
                 </Pressable>
               ))}
             </View>
-            <Bouton titre={etape && !arrive ? "Changer d'étape" : "Choisir une étape"} onPress={() => void ouvrirVilles()} />
+            {vue.file.length > 0 && (
+              <View style={{ gap: 4 }}>
+                <Text style={styles.sousTitre}>
+                  Ensuite ({vue.file.length}/{fileMax})
+                </Text>
+                {vue.file.map((f, i) => (
+                  <View key={f.id} style={styles.rangee}>
+                    <Text style={styles.petit}>
+                      {i + 1}. {f.arrivee.nom} · {formatKm(f.distanceM)}
+                      {f.arriveePrevue ? ` · ${formatHeure(f.arriveePrevue)}` : ""}
+                    </Text>
+                    <Lien titre="Retirer" onPress={() => void retirer(f.id)} />
+                  </View>
+                ))}
+              </View>
+            )}
+            {vue.itineraire.prochainChangementDansMin > 0 && (
+              <Text style={styles.petit}>Prochain changement d'étape possible dans {vue.itineraire.prochainChangementDansMin} min.</Text>
+            )}
+            <View style={styles.rangeeBoutons}>
+              <View style={{ flex: 1 }}>
+                <Bouton titre={etape && !arrive ? "Changer d'étape" : "Choisir une étape"} onPress={() => void ouvrirVilles("remplacer")} />
+              </View>
+              {etape && !arrive && vue.file.length < fileMax && (
+                <View style={{ flex: 1 }}>
+                  <Bouton titre="Ajouter à la file" onPress={() => void ouvrirVilles("file")} />
+                </View>
+              )}
+            </View>
           </View>
         )}
 
         {panneau === "villes" && (
           <View style={[styles.bloc, { maxHeight: 340 }]}>
             <View style={styles.rangee}>
-              <Text style={styles.titre}>Villes à 5–150 km</Text>
+              <Text style={styles.titre}>{mode === "file" ? "Ajouter à la file" : "Villes à 5–150 km"}</Text>
               <Lien titre="Fermer" onPress={() => setPanneau("etat")} />
             </View>
             <TextInput style={styles.champ} placeholder="Chercher une ville" value={filtre} onChangeText={setFiltre} autoCorrect={false} />
@@ -347,21 +408,44 @@ function Jeu() {
               <Lien titre="Retour" onPress={() => (setApercu(null), setErreur(null), setPanneau("villes"))} />
             </View>
             {occupe && !apercu && <ActivityIndicator style={{ marginVertical: 16 }} />}
-            {apercu && (
+            {apercu && variante && (
               <>
+                {apercu.variantes.length > 1 && (
+                  <View style={styles.rangeeBoutons}>
+                    {apercu.variantes.map((v, i) => (
+                      <Pressable
+                        key={v.id}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: i === choix }}
+                        onPress={() => setChoix(i)}
+                        style={[styles.boutonAliment, i === choix && { backgroundColor: "#d1242f" }]}
+                      >
+                        <Text style={[styles.boutonAlimentTexte, i === choix && { color: "#fff" }]}>{v.variante}</Text>
+                        <Text style={[styles.petit, i === choix && { color: "#fff" }]}>
+                          {formatKm(v.distanceM)} · D+ {v.dplusM} m
+                        </Text>
+                      </Pressable>
+                    ))}
+                  </View>
+                )}
                 <Text style={styles.ligne}>
-                  {formatKm(apercu.distanceM)} · D+ {Math.round(apercu.dplusM)} m
-                  {apercu.dureeEstimeeMin !== null ? ` · environ ${formatDuree(apercu.dureeEstimeeMin)}` : ""}
+                  {formatKm(variante.distanceM)} · D+ {Math.round(variante.dplusM)} m
+                  {variante.dureeEstimeeMin !== null ? ` · environ ${formatDuree(variante.dureeEstimeeMin)}` : ""}
                 </Text>
-                {apercu.arriveePrevue && <Text style={styles.petit}>Arrivée prévue {formatHeure(apercu.arriveePrevue)}</Text>}
-                <Profil points={apercu.points} cols={apercu.cols} />
-                <Text style={styles.sousTitre}>{apercu.cols.length ? "Cols et côtes" : "Aucun col classé"}</Text>
-                {apercu.cols.map((c) => (
+                {variante.arriveePrevue && <Text style={styles.petit}>Arrivée prévue {formatHeure(variante.arriveePrevue)}</Text>}
+                {apercu.mode === "file" && <Text style={styles.petit}>Départ à l'arrivée de l'étape précédente.</Text>}
+                <Profil points={variante.points} cols={variante.cols} />
+                <Text style={styles.sousTitre}>{variante.cols.length ? "Cols et côtes" : "Aucun col classé"}</Text>
+                {variante.cols.map((c) => (
                   <Text key={c.id} style={styles.petit}>
                     {c.nom} · cat. {c.categorie} · {formatKm(c.longueurM)} à {c.pentePct.toFixed(1).replace(".", ",")} % · sommet {Math.round(c.altitude)} m (km {(c.sommetM / 1000).toFixed(1).replace(".", ",")})
                   </Text>
                 ))}
-                <Bouton titre={occupe ? "Validation…" : "Valider l'étape"} onPress={() => void validerApercu()} desactive={occupe} />
+                <Bouton
+                  titre={occupe ? "Validation…" : apercu.mode === "file" ? "Ajouter à la file" : etape && !arrive ? "Remplacer l'étape en cours" : "Valider l'étape"}
+                  onPress={() => void validerApercu()}
+                  desactive={occupe}
+                />
               </>
             )}
           </ScrollView>

@@ -244,7 +244,7 @@ function finirSegment(e: EtatCoureur, p: Parametres, s: Sortie) {
   e.segIndex++;
   e.segOffsetM = 0;
   if (e.segIndex >= it.segments.length) {
-    s.evenements.push({ t: e.t, type: "arrivee", itineraire: it.id });
+    s.evenements.push({ t: e.t, type: "arrivee", itineraire: it.id, distanceM: e.distanceM });
     demarrerItineraire(e, e.file.shift() ?? null, p);
   } else {
     entrerSegment(e, p);

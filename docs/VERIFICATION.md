@@ -74,7 +74,14 @@
 | P4-C9 | Pause : arrêté, +5 %/h ; reprendre : il repart | e2e/p4-c9-pause.test.ts |
 | P4-C10 | Changement de fuseau : le coucher suit l'heure locale (un par jour) | e2e/p4-c10-fuseau.test.ts |
 | Invariants P4 | Nuit ≤ 8 h ; aucun km en nuit ou en pause | tests/moteur.test.ts, e2e/p4-c5-c8, e2e/p4-c9 |
-| P5-C1 … P5-C7 | Phase 5 : File d'étapes et changements d'itinéraire (7 critères) | pas encore de test |
+| P5-C1 | Étape à deux variantes : « le plus court » et « le plus montagneux » avec distance et D+ ; une seule sans variante nettement plus montagneuse | e2e/p5-c1-variantes.test.ts |
+| P5-C2 | 3 étapes en file, dans l'ordre, chacune partant de l'arrivée de la précédente ; la suivante démarre à l'arrivée | e2e/p5-c2-c3-file.test.ts |
+| P5-C3 | 4e étape en file : refus avec la limite de 3 | e2e/p5-c2-c3-file.test.ts |
+| P5-C4 | Changer l'étape en roulant : même position, mêmes pignons, tracé depuis le coureur ; aperçu périmé refusé | e2e/p5-c4-c5-changement.test.ts |
+| P5-C5 | Deuxième changement à moins de 10 min : refus avec le temps restant | e2e/p5-c4-c5-changement.test.ts |
+| P5-C6 | Arrivée sans étape suivante : statut « repos », énergie qui remonte | e2e/p5-c6-c7-repos-retrait.test.ts |
+| P5-C7 | Retirer une étape de la file : file mise à jour (les suivantes, qui en partaient, aussi) | e2e/p5-c6-c7-repos-retrait.test.ts |
+| Invariants P5 | File ≤ 3 ; chaque étape part de l'arrivée de la précédente | e2e/p5-c2-c3-file.test.ts, e2e/p5-c6-c7-repos-retrait.test.ts |
 | P6-C1 … P6-C7 | Phase 6 : Cols, villes, XP, niveaux et pignons (7 critères) | pas encore de test |
 | P7-C1 … P7-C6 | Phase 7 : Météo de base (6 critères) | pas encore de test |
 | P8-C1 … P8-C9 | Phase 8 : Notifications push (9 critères) | pas encore de test |
@@ -95,7 +102,7 @@
 | P23-C1 … P23-C6 | Phase 23 : Options en pignons et partage d'étape (6 critères) | pas encore de test |
 | P24-C1 … P24-C4 | Phase 24 : Réglages et compte (4 critères) | pas encore de test |
 
-Couverture : 36/156 parcours (phases 1 à 4 ; P2-C9 vérifié à la main sur simulateur iPhone).
+Couverture : 43/156 parcours (phases 1 à 5 ; P2-C9 vérifié à la main sur simulateur iPhone).
 
 ## Parcours
 
