@@ -116,7 +116,8 @@ export type Evenement =
   | { t: Minute; type: "statut"; de: Statut; vers: Statut; energie: number }
   | { t: Minute; type: "ville"; id: string; nouvelle: boolean }
   | { t: Minute; type: "col"; id: string; categorie: CategorieCol; premier: boolean }
-  | { t: Minute; type: "arrivee"; itineraire: string }
+  /** `distanceM` : compteur du coureur à l'arrivée (début exact de l'étape suivante de la file). */
+  | { t: Minute; type: "arrivee"; itineraire: string; distanceM: number }
   | { t: Minute; type: "niveau"; niveau: number }
   | { t: Minute; type: "manger"; aliment: "gel" | "barre"; energie: number; auto: boolean }
   | { t: Minute; type: "forme"; jusqua: Minute };
