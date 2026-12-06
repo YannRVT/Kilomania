@@ -4,8 +4,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { neigeA, type Meteo, type SourceMeteo } from "../moteur/meteo.ts";
 import { appliquer, avancer, chronologie, nouveauCoureur, transactionsDeDepart, type Action, type Contexte, type Refus } from "../moteur/moteur.ts";
 import type { Parametres } from "../moteur/parametres.ts";
+import { nomBadge, type Famille, type Progression as ProgressionBadge } from "../moteur/badges.ts";
 import { fileMax, vitessePlat, xpCumulee } from "../moteur/regles.ts";
 import type { EtatCoureur, Evenement, Itineraire, Minute, Statut, Transaction } from "../moteur/types.ts";
+import { regionDe } from "./regions.ts";
 import {
   assembler,
   decouper,
@@ -108,6 +110,9 @@ export function libelles(c: Charge): Map<string, string> {
 
 export async function enregistrerTransactions(j: Jeu, coureurId: string, tx: Transaction[], noms = new Map<string, string>()) {
   if (tx.length === 0) return;
+  // Badge : nom du col tiré de l'étape, sinon nom calculé (région, palier…).
+  const libelle = (x: Transaction) =>
+    !x.detail ? null : (noms.get(x.detail) ?? (x.motif === "badge" && !x.detail.startsWith("col:") ? nomBadge(x.detail, j.p) : null));
   verifier(
     await j.db.from("transactions").insert(
       tx.map((x) => ({
@@ -116,7 +121,7 @@ export async function enregistrerTransactions(j: Jeu, coureurId: string, tx: Tra
         motif: x.motif,
         montant: x.montant,
         detail: x.detail ?? null,
-        libelle: x.detail ? (noms.get(x.detail) ?? null) : null,
+        libelle: libelle(x),
       })),
     ),
     "Journal des pignons",
@@ -149,7 +154,7 @@ export interface CyclisteAnonyme {
   cle: string;
   niveau: number;
   etape: { arrivee: string; distanceM: number; parcouruM: number } | null;
-  /** Badges récents : vide tant que les badges n'existent pas (phase 11). */
+  /** Badges débloqués dans la semaine, du plus récent au plus ancien (3 au plus). */
   badges: { nom: string }[];
   /** Positions de maintenant à `peloton.dureeMin`, toutes les `peloton.pasMin` minutes. */
   trace: { t: string; lon: number; lat: number }[];
@@ -157,6 +162,18 @@ export interface CyclisteAnonyme {
 
 export interface VuePeloton {
   cyclistes: CyclisteAnonyme[];
+}
+
+/** Palmarès (GET /palmares, voir palmares.ts). */
+export interface VuePalmares {
+  /** Du plus récent au plus ancien. */
+  badges: { id: string; famille: Famille; nom: string; pignons: number; le: string }[];
+  /** Régions traversées, par code INSEE : « or » quand toutes les préfectures sont visitées. */
+  regions: Record<string, "visitee" | "or">;
+  /** Une par famille ; total null quand la famille n'a pas de fin (cols). */
+  collections: { famille: Famille; nom: string; obtenus: number; total: number | null }[];
+  /** Prochains badges, du plus proche au plus lointain. */
+  prochains: ProgressionBadge[];
 }
 
 export const TRANCHES = ["moins15", "15a17", "18plus"] as const;
@@ -214,6 +231,12 @@ async function lire(j: Jeu, joueurId: string): Promise<Charge> {
     });
   }
   if (!joueur || !coureur) throw new ErreurJeu(404, "sans_joueur", "Choisis d'abord un pseudo.");
+  // Coureur qui a roulé avant le marquage des régions sur les étapes : la région où il se trouve compte
+  // comme traversée. Un nouveau coureur part d'une carte vierge : ses régions viennent de ses étapes.
+  if (coureur.etat.regionsTraversees === undefined) {
+    const region = coureur.etat.distanceM > 0 ? regionDe([coureur.lon, coureur.lat]) : null;
+    coureur.etat = { ...coureur.etat, regionsTraversees: region ? [region] : [] };
+  }
   const lignes = verifier(
     await j.db
       .from("etapes")
@@ -512,9 +535,9 @@ export interface VueEtat {
 
 export interface Gain {
   t: string;
-  motif: "col" | "ville";
+  motif: "col" | "ville" | "badge";
   montant: number;
-  /** Nom du col ou de la ville. */
+  /** Nom du col, de la ville ou du badge. */
   libelle: string | null;
 }
 
@@ -553,11 +576,11 @@ async function derniersGains(j: Jeu, c: Charge): Promise<Gain[]> {
       .from("transactions")
       .select("t, motif, montant, libelle")
       .eq("coureur_id", c.coureur.id)
-      .in("motif", ["col", "ville"])
+      .in("motif", ["col", "ville", "badge"])
       .order("id", { ascending: false })
       .limit(GAINS_AFFICHES),
     "Derniers gains",
-  ) as { t: Minute; motif: "col" | "ville"; montant: number; libelle: string | null }[];
+  ) as { t: Minute; motif: Gain["motif"]; montant: number; libelle: string | null }[];
   return lignes.map((l) => ({ ...l, t: iso(l.t) }));
 }
 

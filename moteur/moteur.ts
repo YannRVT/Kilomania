@@ -3,6 +3,7 @@
 // - Chaque minute est une fonction pure de l'état : avancer de t0 à t2 donne exactement
 //   le même état qu'avancer de t0 à t1 puis de t1 à t2.
 // - appliquer(état, action) vérifie et applique une intention du joueur à l'instant état.t.
+import { noterDenivele, noterHC, nouveauxBadges, palierFranchi } from "./badges.ts";
 import { colFerme, facteurMeteo, type SourceMeteo } from "./meteo.ts";
 import { EMPLACEMENTS, type Emplacement, type Parametres } from "./parametres.ts";
 import {
@@ -74,6 +75,10 @@ export function creerCoureur(t: Minute, p: Parametres, decalageHoraireMin = 0): 
     ravitoAutoJusqua: t,
     dernierRavitoAuto: null,
     packsAchetes: 0,
+    badges: {},
+    categoriesCols: {},
+    everest: {},
+    hcRecents: {},
   };
 }
 
@@ -109,6 +114,8 @@ export function fenetreNuit(e: EtatCoureur, t: Minute, p: Parametres): Minute | 
 class Sortie {
   evenements: Evenement[] = [];
   transactions: Transaction[] = [];
+  /** Un col, une ville ou du D+ de col depuis la dernière vérification des badges. */
+  badgesAVerifier = false;
   credit(e: EtatCoureur, motif: Motif, montant: number, detail?: string) {
     if (montant === 0) return;
     e.pignons += montant;
@@ -243,6 +250,10 @@ function colFermeDevant(e: EtatCoureur, ctx: Contexte): string | null {
 function finirSegment(e: EtatCoureur, p: Parametres, s: Sortie) {
   const it = e.itineraire!;
   const seg = it.segments[e.segIndex];
+  if (seg.region && !(e.regionsTraversees ??= []).includes(seg.region)) {
+    e.regionsTraversees.push(seg.region);
+    s.badgesAVerifier = true;
+  }
   if (seg.col && seg.sommet) {
     const id = seg.col.id;
     const premier = !(id in e.colsFranchis);
@@ -251,6 +262,9 @@ function finirSegment(e: EtatCoureur, p: Parametres, s: Sortie) {
     s.credit(e, "col", premier ? base : Math.round(base * p.pignons.colRepassage), id);
     s.evenements.push({ t: e.t, type: "col", id, categorie: seg.col.categorie, premier });
     e.monteeEnCours = null;
+    (e.categoriesCols ??= {})[id] = seg.col.categorie;
+    if (seg.col.categorie === "HC") noterHC(e, id);
+    s.badgesAVerifier = true;
   }
   if (seg.ville) {
     const nouvelle = !e.villesVisitees.includes(seg.ville);
@@ -259,6 +273,7 @@ function finirSegment(e: EtatCoureur, p: Parametres, s: Sortie) {
       s.credit(e, "ville", p.pignons.nouvelleVille, seg.ville);
     }
     s.evenements.push({ t: e.t, type: "ville", id: seg.ville, nouvelle });
+    s.badgesAVerifier = true;
   }
   e.segIndex++;
   e.segOffsetM = 0;
@@ -330,6 +345,10 @@ function rouler(e: EtatCoureur, secondes: number, ctx: Contexte, s: Sortie): { v
     e.distanceM += d;
     const dplus = seg.pente > 0 ? (d * seg.pente) / 100 : 0;
     e.dplusM += dplus;
+    if (seg.col && dplus > 0) {
+      noterDenivele(e, seg.col.id, dplus, p);
+      s.badgesAVerifier = true;
+    }
     e.xp += (d / 1000) * p.xp.parKm + dplus / p.xp.metresDplusParXp;
     e.reliquats.km += (d / 1000) * p.pignons.parKm;
     const dplusPayant = !(seg.col && e.monteeEnCours?.colId === seg.col.id && !e.monteeEnCours.payante);
@@ -439,9 +458,11 @@ function minute(e: EtatCoureur, ctx: Contexte, s: Sortie) {
       e.energie += p.energie.recupJourParH / 60;
       break;
     case "roule": {
+      const avant = [e.distanceM, e.dplusM];
       const r = rouler(e, 60, ctx, s);
       vitesseKmh = r.v;
       pente = r.pente;
+      if (palierFranchi(avant[0], e.distanceM, avant[1], e.dplusM, p)) s.badgesAVerifier = true;
       break;
     }
     case "ferry":
@@ -450,6 +471,7 @@ function minute(e: EtatCoureur, ctx: Contexte, s: Sortie) {
   if (e.fringale && e.energie >= p.energie.repriseFringale - 1e-9) e.fringale = false;
   borner(e, p);
   crediterReliquats(e, s);
+  if (s.badgesAVerifier) debloquerBadges(e, p, s);
   majNiveau(e, p, s);
   majStatut(e, s);
   ctx.observateur?.({
@@ -467,9 +489,23 @@ function minute(e: EtatCoureur, ctx: Contexte, s: Sortie) {
 }
 
 /** Avance l'état minute par minute jusqu'à tFin (exclu : l'état final est daté de tFin). */
+/** Débloque les badges mérités : une seule fois chacun, avec leurs pignons. */
+function debloquerBadges(e: EtatCoureur, p: Parametres, s: Sortie) {
+  s.badgesAVerifier = false;
+  const badges = (e.badges ??= {});
+  for (const b of nouveauxBadges(e, p)) {
+    badges[b.id] = e.t;
+    s.credit(e, "badge", b.pignons, b.id);
+    s.evenements.push({ t: e.t, type: "badge", id: b.id, pignons: b.pignons });
+  }
+}
+
 export function avancer(etat: EtatCoureur, tFin: Minute, ctx: Contexte): Resultat {
   const e = structuredClone(etat);
   const s = new Sortie();
+  // Badges mérités hors du roulage (état d'avant la phase 11, région de départ ajoutée par le serveur) :
+  // vérifiés à chaque avancement, une seule fois chacun.
+  if (e.t < tFin) debloquerBadges(e, ctx.p, s);
   while (e.t < tFin) minute(e, ctx, s);
   return { etat: e, evenements: s.evenements, transactions: s.transactions };
 }

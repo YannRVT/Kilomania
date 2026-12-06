@@ -4,6 +4,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { avancer } from "../moteur/moteur.ts";
 import type { Minute } from "../moteur/types.ts";
+import { badgesRecents } from "./palmares.ts";
 import {
   apresAvance,
   ctx,
@@ -108,7 +109,7 @@ export async function peloton(j: Jeu, joueurId: string, zoneBrute: string | null
       if (k === 0 && !dans(z, ici.lon, ici.lat)) break;
     }
     if (!maintenant || !dans(z, trace[0].lon, trace[0].lat)) continue;
-    cyclistes.push({ cle: cle(coureur.id), ...maintenant, badges: [], trace });
+    cyclistes.push({ cle: cle(coureur.id), ...maintenant, badges: badgesRecents(c.coureur.etat, t, j.p), trace });
   }
   return { cyclistes };
 }

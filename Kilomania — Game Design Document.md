@@ -194,7 +194,7 @@ Un joueur actif gagne environ 1 550 pignons par jour et en dépense environ 950 
 | 100 m de D+ | 10 pignons | Relevé de 5 à 10 pour rendre la montagne rentable ; plus rien au-delà de 3 montées d'un même col par jour |
 | Col catégorie 4 / 3 / 2 / 1 / HC | 20 / 30 / 40 / 50 / 100 pignons | Plein tarif au premier passage, 25 % ensuite (anti-farm) |
 | Nouvelle ville | 20 pignons | Première visite seulement |
-| Badge débloqué | 50 à 500 pignons | Selon la rareté |
+| Badge débloqué | 10 à 500 pignons | Selon la rareté ; badge de col selon sa catégorie (10 en cat. 4 à 100 en HC) |
 | Défi quotidien (ex. « 30 km avant midi ») | 50 à 100 pignons | 3 défis par jour |
 | Classement hebdo | 200 à 2 000 pignons | Selon la ligue et le rang |
 

@@ -23,6 +23,8 @@ export interface Segment {
   sommet?: boolean;
   /** Ville atteinte à la fin de ce segment. */
   ville?: string;
+  /** Région (code INSEE) où commence le segment : sur le premier segment et à chaque changement de région. */
+  region?: string;
 }
 
 export interface Itineraire {
@@ -94,6 +96,17 @@ export interface EtatCoureur {
   dernierRavitoAuto: Minute | null;
   /** Nombre de packs de pignons achetés (le premier est doublé). */
   packsAchetes: number;
+
+  /** Badges débloqués : identifiant → minute du déblocage. Absent des états d'avant la phase 11. */
+  badges?: Record<string, Minute>;
+  /** Régions traversées (code INSEE), dans l'ordre. Absent tant que le serveur n'y a pas mis la région de départ. */
+  regionsTraversees?: string[];
+  /** Catégorie de chaque col franchi (pignons de son badge). Absent des états d'avant la phase 11. */
+  categoriesCols?: Record<string, CategorieCol>;
+  /** D+ monté par col, par heure pleine, sur la fenêtre de l'Everesting : col → [heure, mètres][]. */
+  everest?: Record<string, [number, number][]>;
+  /** Derniers passages au sommet des cols HC, sur une semaine glissante : col → minute. */
+  hcRecents?: Record<string, Minute>;
 }
 
 export type Motif =
@@ -106,7 +119,8 @@ export type Motif =
   | "barre"
   | "equipement"
   | "ravito-auto"
-  | "depart";
+  | "depart"
+  | "badge";
 
 export interface Transaction {
   t: Minute;
@@ -124,6 +138,7 @@ export type Evenement =
   /** `distanceM` : compteur du coureur à l'arrivée (début exact de l'étape suivante de la file). */
   | { t: Minute; type: "arrivee"; itineraire: string; distanceM: number }
   | { t: Minute; type: "niveau"; niveau: number }
+  | { t: Minute; type: "badge"; id: string; pignons: number }
   | { t: Minute; type: "manger"; aliment: "gel" | "barre"; energie: number; auto: boolean }
   | { t: Minute; type: "forme"; jusqua: Minute };
 
