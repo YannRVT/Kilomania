@@ -132,7 +132,7 @@
 | P23-C1 … P23-C6 | Phase 23 : Options en pignons et partage d'étape (6 critères) | pas encore de test |
 | P24-C1 … P24-C4 | Phase 24 : Réglages et compte (4 critères) | pas encore de test |
 
-Couverture : 70/156 parcours par tests automatiques (phases 1 à 9) ; P2-C9 contrôlé à la main sur simulateur iPhone ; P9-C2 et P9-C3 à contrôler à la main.
+Couverture : 72/156 parcours (phases 1 à 9) : 70 par tests automatiques ; P2-C9, P9-C2 et P9-C3 contrôlés à la main sur simulateur iPhone (P9 : 6 décembre 2026).
 
 ## Parcours
 
