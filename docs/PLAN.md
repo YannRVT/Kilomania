@@ -317,12 +317,12 @@ La carte montre jusqu'à 30 autres cyclistes anonymes dans la zone visible, qui 
 
 ### Critères d'acceptation
 
-- [ ] **P10-C1** : Un joueur regarde la carte dans une zone où roulent d'autres joueurs, il voit au plus 30 points anonymes qui avancent.
-- [ ] **P10-C2** : Un joueur touche un cycliste anonyme, il voit son niveau, son étape en cours et ses badges récents, sans pseudo.
-- [ ] **P10-C3** : Un joueur regarde une zone sans autre joueur, il ne voit aucun autre cycliste et aucun message d'erreur.
-- [ ] **P10-C4** : Un joueur coupe le réseau, il voit son coureur continuer d'avancer pendant plusieurs heures.
-- [ ] **P10-C5** : Un joueur sans réseau tente une action (manger, changer d'étape), il voit un message indiquant que le réseau est nécessaire.
-- [ ] **P10-C6** : Un joueur sans réseau dépasse la fin de la chronologie reçue, il voit un message invitant à se reconnecter.
+- [x] **P10-C1** : Un joueur regarde la carte dans une zone où roulent d'autres joueurs, il voit au plus 30 points anonymes qui avancent.
+- [x] **P10-C2** : Un joueur touche un cycliste anonyme, il voit son niveau, son étape en cours et ses badges récents, sans pseudo.
+- [x] **P10-C3** : Un joueur regarde une zone sans autre joueur, il ne voit aucun autre cycliste et aucun message d'erreur.
+- [x] **P10-C4** : Un joueur coupe le réseau, il voit son coureur continuer d'avancer pendant plusieurs heures.
+- [x] **P10-C5** : Un joueur sans réseau tente une action (manger, changer d'étape), il voit un message indiquant que le réseau est nécessaire.
+- [x] **P10-C6** : Un joueur sans réseau dépasse la fin de la chronologie reçue, il voit un message invitant à se reconnecter.
 
 ## Bloquée par
 

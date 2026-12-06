@@ -1,7 +1,8 @@
 // Géométrie d'affichage : où dessiner le coureur à l'instant présent.
 // Aucune formule de jeu : on interpole la chronologie du serveur (distance parcourue toutes les 5 min)
 // puis on place cette distance sur le tracé (mêmes distances cumulées que le moteur).
-import type { PointTrace, VueEtat } from "./api";
+import type { VueEtat } from "../../serveur/jeu.ts";
+import type { PointTrace } from "../../serveur/routage.ts";
 
 export type LonLat = [number, number];
 
@@ -75,6 +76,35 @@ export function instant(v: VueEtat, ms: number): Instant {
 export function finChronologie(v: VueEtat): number {
   const ch = v.chronologie;
   return ch.length ? Date.parse(ch[ch.length - 1].t) : 0;
+}
+
+/** Position d'un cycliste du peloton à l'instant `ms`, interpolée entre les points de sa trace. */
+export function positionAnonyme(trace: { t: string; lon: number; lat: number }[], ms: number): LonLat {
+  if (trace.length === 0) return [0, 0];
+  const t = (i: number) => Date.parse(trace[i].t);
+  if (ms <= t(0)) return [trace[0].lon, trace[0].lat];
+  for (let i = 1; i < trace.length; i++) {
+    if (ms <= t(i)) {
+      const f = (ms - t(i - 1)) / (t(i) - t(i - 1));
+      const a = trace[i - 1];
+      const b = trace[i];
+      return [a.lon + (b.lon - a.lon) * f, a.lat + (b.lat - a.lat) * f];
+    }
+  }
+  const z = trace[trace.length - 1];
+  return [z.lon, z.lat];
+}
+
+/**
+ * Bandeau hors ligne : sans réseau, le coureur continue d'avancer sur la dernière chronologie reçue ;
+ * au-delà de sa fin, l'app ne sait plus où il est et invite à se reconnecter.
+ */
+export function messageHorsLigne(v: VueEtat, ms: number, horsLigne: boolean): string | null {
+  if (!horsLigne) return null;
+  const fin = finChronologie(v);
+  if (fin && ms > fin)
+    return `Plus de nouvelles de ton coureur depuis ${formatHeure(new Date(fin).toISOString())} : reconnecte-toi pour le suivre.`;
+  return "Pas de réseau : ton coureur continue d'avancer.";
 }
 
 export const formatKm = (m: number) => `${(m / 1000).toFixed(1).replace(".", ",")} km`;

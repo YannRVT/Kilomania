@@ -6,9 +6,9 @@ import "react-native-url-polyfill/auto";
 import type { ColFermeApercu, Gain, PrevisionHeure, VueEtat, VueMeteo, VueProfil } from "../../serveur/jeu.ts";
 import type { ColEtape, Point, PointTrace } from "../../serveur/routage.ts";
 import type { TypeNotif, vueNotifications } from "../../serveur/notifications.ts";
-import type { Cycliste, OptionsInscription, ResultatInscription } from "../../serveur/jeu.ts";
+import type { Cycliste, CyclisteAnonyme, OptionsInscription, ResultatInscription, VuePeloton } from "../../serveur/jeu.ts";
 
-export type { Cycliste, OptionsInscription, ResultatInscription };
+export type { Cycliste, CyclisteAnonyme, OptionsInscription, ResultatInscription, VuePeloton };
 
 export type { TypeNotif };
 export type VueNotifications = Awaited<ReturnType<typeof vueNotifications>>;
@@ -112,7 +112,8 @@ async function appel<T>(methode: "GET" | "POST", chemin: string, corps?: unknown
     });
   } catch (e) {
     if (e instanceof ErreurServeur) throw e;
-    throw new ErreurServeur(0, "reseau", `Serveur injoignable (${SERVEUR}).`);
+    // Sans réseau, rien ne se décide : le serveur seul fait avancer le jeu.
+    throw new ErreurServeur(0, "reseau", "Pas de réseau : il faut être connecté pour cette action. Ton coureur continue d'avancer.");
   }
   const json = (await r.json().catch(() => ({}))) as { code?: string; message?: string; attenteMin?: number; manque?: number; emailParent?: string };
   if (!r.ok)
@@ -122,6 +123,8 @@ async function appel<T>(methode: "GET" | "POST", chemin: string, corps?: unknown
 
 export const api = {
   etat: () => appel<VueEtat>("GET", "/etat"),
+  /** Zone visible : ouest, sud, est, nord (degrés). */
+  peloton: (zone: [number, number, number, number]) => appel<VuePeloton>("GET", `/peloton?zone=${zone.map((x) => x.toFixed(4)).join(",")}`),
   profil: () => appel<VueProfil>("GET", "/profil"),
   optionsInscription: () => appel<OptionsInscription>("GET", "/inscription"),
   creerJoueur: (inscription: { pseudo: string; cycliste: Cycliste; trancheAge: string; emailParent?: string }) =>

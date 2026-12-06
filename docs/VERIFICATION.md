@@ -113,6 +113,12 @@
 | P9-C5 | Moins de 15 ans + e-mail d'un parent : le parent reçoit la demande | e2e/p9-c5-c6-consentement.test.ts (faux service Resend) |
 | P9-C6 | Le parent valide : compte « jeune » actif | e2e/p9-c5-c6-consentement.test.ts |
 | P9-C7 | Homme et femme de même niveau, même itinéraire : même vitesse | e2e/p9-c7-meme-vitesse.test.ts |
+| P10-C1 | Zone avec d'autres joueurs : au plus 30 points anonymes qui avancent | e2e/p10-c1-c3-peloton.test.ts (API) ; points gris animés : contrôle sur iPhone |
+| P10-C2 | Toucher un cycliste : niveau, étape, badges récents, sans pseudo | e2e/p10-c1-c3-peloton.test.ts (API) ; fiche : contrôle sur iPhone. Badges : liste vide jusqu'à la phase 11 |
+| P10-C3 | Zone sans autre joueur : aucun cycliste, aucune erreur | e2e/p10-c1-c3-peloton.test.ts |
+| P10-C4 | Sans réseau, le coureur continue d'avancer | tests/hors-ligne.test.ts ; contrôle sur iPhone (serveur de jeu coupé) |
+| P10-C5 | Action sans réseau : message « réseau nécessaire » | contrôle sur iPhone (serveur de jeu coupé) |
+| P10-C6 | Au-delà de la chronologie reçue : invitation à se reconnecter | tests/hors-ligne.test.ts |
 | Invariants P7 | Même zone et même heure, même météo ; constatée = prévue | tests/meteo.test.ts, e2e/p7-c2-c6-prevision.test.ts |
 | P8-C1 … P8-C9 | Phase 8 : Notifications push (9 critères) | pas encore de test |
 | P9-C1 … P9-C7 | Phase 9 : Inscription complète et comptes « jeune » (7 critères) | pas encore de test |
@@ -132,7 +138,7 @@
 | P23-C1 … P23-C6 | Phase 23 : Options en pignons et partage d'étape (6 critères) | pas encore de test |
 | P24-C1 … P24-C4 | Phase 24 : Réglages et compte (4 critères) | pas encore de test |
 
-Couverture : 72/156 parcours (phases 1 à 9) : 70 par tests automatiques ; P2-C9, P9-C2 et P9-C3 contrôlés à la main sur simulateur iPhone (P9 : 6 décembre 2026).
+Couverture : 78/156 parcours (phases 1 à 10) : 75 par tests automatiques ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
 
 ## Parcours
 
