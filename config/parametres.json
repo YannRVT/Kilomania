@@ -46,6 +46,7 @@
     "consentementRenvoiMin": 10,
     "consentementEnvoisMax": 5
   },
+  "peloton": { "max": 30, "candidatsMax": 200, "margeDeg": 0.3, "zoneMaxDeg": 3, "dureeMin": 60, "pasMin": 5, "retardMaxH": 24 },
   "notifications": {
     "energieBassePct": 30,
     "categoriesFierte": ["HC", "1"],

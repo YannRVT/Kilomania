@@ -50,7 +50,7 @@ export interface Jeu {
   altitudes: (points: LonLat[]) => number[];
 }
 
-interface LigneCoureur {
+export interface LigneCoureur {
   id: string;
   joueur_id: string;
   etat: EtatCoureur;
@@ -59,7 +59,7 @@ interface LigneCoureur {
   lat: number;
 }
 
-interface LigneEtape {
+export interface LigneEtape {
   id: string;
   coureur_id: string;
   statut: "apercu" | "en_cours" | "en_file" | "terminee" | "abandonnee";
@@ -141,6 +141,22 @@ export interface VueJoueur {
   cycliste: Cycliste | null;
   /** Couleur du maillot (point du coureur sur la carte) et nom du vélo, tirés des paramètres. */
   apparence: { couleur: string; velo: string | null };
+}
+
+/** Peloton anonyme (GET /peloton, voir peloton.ts). */
+export interface CyclisteAnonyme {
+  /** Clé stable tant que le serveur tourne, sans lien calculable avec le joueur. */
+  cle: string;
+  niveau: number;
+  etape: { arrivee: string; distanceM: number; parcouruM: number } | null;
+  /** Badges récents : vide tant que les badges n'existent pas (phase 11). */
+  badges: { nom: string }[];
+  /** Positions de maintenant à `peloton.dureeMin`, toutes les `peloton.pasMin` minutes. */
+  trace: { t: string; lon: number; lat: number }[];
+}
+
+export interface VuePeloton {
+  cyclistes: CyclisteAnonyme[];
 }
 
 export const TRANCHES = ["moins15", "15a17", "18plus"] as const;
@@ -228,18 +244,22 @@ export async function charger(j: Jeu, joueurId: string, t: Minute): Promise<Char
 }
 
 /** Écrit le nouvel état ; clôt l'étape en cours si le coureur est arrivé. Null si conflit de version. */
-async function persister(
-  j: Jeu,
-  c: Charge,
-  etat: EtatCoureur,
-  evenements: Evenement[],
-  transactions: Transaction[],
-): Promise<Charge | null> {
+interface Passage {
+  fin: LigneEtape;
+  suivante: LigneEtape | null;
+  distanceM: number;
+  t: Minute;
+}
+
+/**
+ * Charge après avoir avancé le coureur jusqu'à `etat`, en mémoire : aux arrivées de l'intervalle,
+ * l'étape se termine et la suivante de la file démarre là. Rien n'est écrit.
+ */
+export function apresAvance(c: Charge, etat: EtatCoureur, evenements: Evenement[]): { charge: Charge; passages: Passage[] } {
   let { lon, lat } = c.coureur;
   let etape = c.etape;
   const file = [...c.file];
-  // Arrivées pendant l'intervalle : l'étape se termine, la suivante de la file démarre là.
-  const passages: { fin: LigneEtape; suivante: LigneEtape | null; distanceM: number; t: Minute }[] = [];
+  const passages: Passage[] = [];
   for (const ev of evenements) {
     if (ev.type !== "arrivee" || !etape || ev.itineraire !== etape.id) continue;
     const suivante = file.shift() ?? null;
@@ -248,6 +268,18 @@ async function persister(
     [lon, lat] = etape.points.at(-1)!;
     etape = suivante && { ...suivante, statut: "en_cours", rang: null, debut_distance_m: ev.distanceM };
   }
+  return { charge: { joueur: c.joueur, coureur: { ...c.coureur, etat, lon, lat }, etape, file }, passages };
+}
+
+async function persister(
+  j: Jeu,
+  c: Charge,
+  etat: EtatCoureur,
+  evenements: Evenement[],
+  transactions: Transaction[],
+): Promise<Charge | null> {
+  const { charge, passages } = apresAvance(c, etat, evenements);
+  const { lon, lat } = charge.coureur;
   const maj = verifier(
     await j.db
       .from("coureurs")
@@ -270,7 +302,7 @@ async function persister(
         "Départ de l'étape suivante",
       );
   }
-  return { joueur: c.joueur, coureur: { ...c.coureur, etat, version: c.coureur.version + 1, lon, lat }, etape, file };
+  return { ...charge, coureur: { ...charge.coureur, version: c.coureur.version + 1 } };
 }
 
 /**
@@ -291,7 +323,7 @@ export function positionSurTrace(points: PointTrace[], d: number): LonLat {
   return [z[0], z[1]];
 }
 
-function position(c: Charge): Point {
+export function position(c: Charge): Point {
   const { etat } = c.coureur;
   if (c.etape && etat.itineraire?.id === c.etape.id) {
     const d = parcouruSurEtape(c.etape, etat);
@@ -302,7 +334,7 @@ function position(c: Charge): Point {
 }
 
 /** Distance parcourue sur l'étape, d'après les segments du moteur (même mesure que la distance annoncée). */
-function parcouruSurEtape(etape: LigneEtape, etat: EtatCoureur): number {
+export function parcouruSurEtape(etape: LigneEtape, etat: EtatCoureur): number {
   return Math.max(0, Math.min(etape.distance_m, etat.distanceM - (etape.debut_distance_m ?? etat.distanceM)));
 }
 

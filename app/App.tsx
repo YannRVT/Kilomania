@@ -14,7 +14,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { api, ErreurServeur, type Aliment, type Apercu, type ModeEtape, type Ville, type VueEtat } from "./src/api";
+import { api, ErreurServeur, type Aliment, type Apercu, type CyclisteAnonyme, type ModeEtape, type Ville, type VueEtat } from "./src/api";
 import { AvertissementCols, IconeMeteo, Prevision } from "./src/Meteo";
 import { EcranNuit } from "./src/Nuit";
 import { EcranRavito, Jauges } from "./src/Ravito";
@@ -23,7 +23,7 @@ import { EcranProfil } from "./src/ProfilCoureur";
 import { activerPush } from "./src/push";
 import { EcranAttente, EcranInscription, Tutoriel } from "./src/Inscription";
 import { EcranReglages } from "./src/Reglages";
-import { finChronologie, formatDuree, formatHeure, formatKm, instant, positionSurTrace, traceParcourue } from "./src/trace";
+import { finChronologie, formatDuree, formatHeure, formatKm, instant, messageHorsLigne, positionAnonyme, positionSurTrace, traceParcourue } from "./src/trace";
 
 const STYLE_CARTE = "https://tiles.openfreemap.org/styles/liberty";
 const STATUTS: Record<string, string> = {
@@ -73,6 +73,12 @@ function Jeu() {
   const [occupe, setOccupe] = useState(false);
   const [onglet, setOnglet] = useState<Onglet>("carte");
   const [maintenant, setMaintenant] = useState(Date.now());
+  /** Dernière demande au serveur échouée faute de réseau : on anime la dernière chronologie reçue. */
+  const [horsLigne, setHorsLigne] = useState(false);
+  /** Zone visible de la carte (ouest, sud, est, nord) et cyclistes anonymes qui y roulent. */
+  const [zone, setZone] = useState<[number, number, number, number] | null>(null);
+  const [peloton, setPeloton] = useState<CyclisteAnonyme[]>([]);
+  const [cycliste, setCycliste] = useState<CyclisteAnonyme | null>(null);
   const camera = useRef<CameraRef>(null);
 
   const rafraichir = useCallback(async () => {
@@ -84,8 +90,10 @@ function Jeu() {
       setSansJoueur(false);
       setAttente(null);
       setErreur(null);
+      setHorsLigne(false);
     } catch (e) {
-      if (e instanceof ErreurServeur && e.code === "sans_joueur") setSansJoueur(true);
+      if (e instanceof ErreurServeur && e.code === "reseau") setHorsLigne(true);
+      else if (e instanceof ErreurServeur && e.code === "sans_joueur") setSansJoueur(true);
       else if (e instanceof ErreurServeur && e.code === "attente_consentement") (setAttente(e.emailParent ?? ""), setSansJoueur(false));
       else setErreur(message(e));
     } finally {
@@ -96,6 +104,20 @@ function Jeu() {
   useEffect(() => {
     void rafraichir();
   }, [rafraichir]);
+
+  // Peloton de la zone visible : à chaque déplacement de la carte et à chaque nouvel état (≈ 1 min).
+  // Une erreur (réseau compris) garde simplement les derniers cyclistes connus.
+  useEffect(() => {
+    if (!zone || !vue) return;
+    let annule = false;
+    api
+      .peloton(zone)
+      .then((r) => !annule && setPeloton(r.cyclistes))
+      .catch(() => {});
+    return () => {
+      annule = true;
+    };
+  }, [zone, vue]);
 
   // Une fois le joueur connu, on enregistre l'appareil pour le push (une fois par lancement).
   const joueurConnu = vue !== null;
@@ -287,6 +309,8 @@ function Jeu() {
         mapStyle={STYLE_CARTE}
         attribution
         logo={false}
+        onRegionDidChange={(e) => setZone(e.nativeEvent.bounds)}
+        onPress={() => setCycliste(null)}
         onLongPress={(e) => {
           if (panneau === "villes" || panneau === "apercu") void demanderApercu({ lon: e.nativeEvent.lngLat[0], lat: e.nativeEvent.lngLat[1] });
         }}
@@ -339,6 +363,25 @@ function Jeu() {
             <Layer id="parcourue-ligne" type="line" paint={{ "line-color": "#d1242f", "line-width": 5 }} layout={{ "line-cap": "round", "line-join": "round" }} />
           </GeoJSONSource>
         )}
+        <GeoJSONSource
+          id="peloton"
+          data={{
+            type: "FeatureCollection",
+            features: peloton.map((c) => ({
+              type: "Feature",
+              properties: { cle: c.cle },
+              geometry: { type: "Point", coordinates: positionAnonyme(c.trace, maintenant) },
+            })),
+          }}
+          onPress={(e) => {
+            // Sans cela, l'appui remonte jusqu'à la carte, dont l'appui referme la fiche aussitôt.
+            e.stopPropagation();
+            const cle = e.nativeEvent.features[0]?.properties?.cle;
+            setCycliste(peloton.find((c) => c.cle === cle) ?? null);
+          }}
+        >
+          <Layer id="peloton-point" type="circle" paint={{ "circle-radius": 6, "circle-color": "#8c959f", "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 }} />
+        </GeoJSONSource>
         <GeoJSONSource id="coureur" data={{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: ici.pos } }}>
           <Layer id="coureur-halo" type="circle" paint={{ "circle-radius": 14, "circle-color": vue.joueur.apparence.couleur, "circle-opacity": 0.25 }} />
           <Layer
@@ -378,7 +421,24 @@ function Jeu() {
       </SafeAreaView>
 
       <SafeAreaView edges={["bottom"]} style={styles.panneau}>
+        {messageHorsLigne(vue, maintenant, horsLigne) && <Text style={styles.horsLigne}>{messageHorsLigne(vue, maintenant, horsLigne)}</Text>}
         {erreur && <Text style={styles.erreur}>{erreur}</Text>}
+        {cycliste && (
+          <View style={styles.anonyme}>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <Text style={styles.titre}>Cycliste · niveau {cycliste.niveau}</Text>
+              <Lien titre="Fermer" onPress={() => setCycliste(null)} />
+            </View>
+            <Text style={styles.ligne}>
+              {cycliste.etape
+                ? `Vers ${cycliste.etape.arrivee} · ${formatKm(cycliste.etape.parcouruM)} / ${formatKm(cycliste.etape.distanceM)}`
+                : "Entre deux étapes"}
+            </Text>
+            <Text style={styles.petit}>
+              {cycliste.badges.length ? `Badges récents : ${cycliste.badges.map((b) => b.nom).join(", ")}` : "Pas encore de badge récent"}
+            </Text>
+          </View>
+        )}
 
         {panneau === "etat" && (
           <View style={styles.bloc}>
@@ -578,6 +638,8 @@ const styles = StyleSheet.create({
   ligne: { fontSize: 15, color: "#1f2328" },
   petit: { fontSize: 13, color: "#59636e" },
   erreur: { fontSize: 14, color: "#d1242f", paddingHorizontal: 16, paddingBottom: 4 },
+  horsLigne: { fontSize: 14, color: "#9a6700", fontWeight: "600", paddingHorizontal: 16, paddingBottom: 4 },
+  anonyme: { marginHorizontal: 16, marginBottom: 8, padding: 12, borderRadius: 12, backgroundColor: "#f6f8fa", gap: 4 },
   champ: { borderWidth: 1, borderColor: "#d1d9e0", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, backgroundColor: "#fff" },
   bouton: { backgroundColor: "#d1242f", borderRadius: 12, paddingVertical: 14, paddingHorizontal: 20, alignItems: "center", marginTop: 6 },
   boutonTexte: { color: "#fff", fontSize: 16, fontWeight: "700" },
