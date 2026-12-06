@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 import { chargerParametres } from "../simulateur/parametres.ts";
-import { agir, apercu, creerJoueur, ErreurJeu, retirer, valider, villesProches, vue, type Jeu } from "./jeu.ts";
+import { agir, apercu, creerJoueur, ErreurJeu, profil, retirer, valider, villesProches, vue, type Jeu } from "./jeu.ts";
 
 const RACINE = fileURLToPath(new URL("..", import.meta.url));
 
@@ -71,6 +71,7 @@ export function creerServeur(o: Options) {
       return creerJoueur(jeu, id, b.pseudo, Math.round(decalage), t);
     }
     if (route === "GET /etat") return vue(jeu, id, t);
+    if (route === "GET /profil") return profil(jeu, id, t);
     if (route === "GET /villes") return villesProches(jeu, id, t, url.searchParams.get("mode") === "file" ? "file" : "remplacer");
     if (route === "POST /etapes/apercu") return apercu(jeu, id, await corps(req), t);
     if (route === "POST /actions") return agir(jeu, id, await corps(req), t);

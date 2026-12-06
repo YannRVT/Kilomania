@@ -30,6 +30,12 @@ for (const profil of PROFILS) {
     assert.equal(r.etat.pignons, somme);
     for (const jour of r.jours) assert.ok(jour.solde >= 0);
 
+    // Phase 6 : le niveau ne diminue jamais et reste dans 1..50 ; l'XP ne diminue jamais.
+    for (let k = 1; k < r.jours.length; k++) assert.ok(r.jours[k].niveau >= r.jours[k - 1].niveau, `niveau du jour ${k + 1}`);
+    for (const jour of r.jours) assert.ok(jour.niveau >= 1 && jour.niveau <= p.xp.niveauMax);
+    const niveaux = r.evenements.filter((e) => e.type === "niveau").map((e) => (e.type === "niveau" ? e.niveau : 0));
+    for (let k = 1; k < niveaux.length; k++) assert.ok(niveaux[k] > niveaux[k - 1]);
+
     // Pendant la nuit, le coureur ne mange pas.
     const repas = r.evenements.filter((e) => e.type === "manger");
     for (const e of repas) assert.ok(!minutesDeNuit.has(e.t), `repas pendant la nuit à ${e.t}`);

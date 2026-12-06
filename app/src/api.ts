@@ -3,10 +3,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import Constants from "expo-constants";
 import "react-native-url-polyfill/auto";
-import type { VueEtat } from "../../serveur/jeu.ts";
+import type { Gain, VueEtat, VueProfil } from "../../serveur/jeu.ts";
 import type { ColEtape, Point, PointTrace } from "../../serveur/routage.ts";
 
-export type { ColEtape, Point, PointTrace, VueEtat };
+export type { ColEtape, Gain, Point, PointTrace, VueEtat, VueProfil };
 
 export interface Ville {
   code: string;
@@ -109,6 +109,7 @@ async function appel<T>(methode: "GET" | "POST", chemin: string, corps?: unknown
 
 export const api = {
   etat: () => appel<VueEtat>("GET", "/etat"),
+  profil: () => appel<VueProfil>("GET", "/profil"),
   creerJoueur: (pseudo: string) =>
     appel<VueEtat>("POST", "/joueur", { pseudo, decalageHoraireMin: -new Date().getTimezoneOffset() }),
   villes: (mode: ModeEtape = "remplacer") => appel<{ depart: Point; villes: Ville[] }>("GET", `/villes?mode=${mode}`),

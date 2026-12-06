@@ -155,7 +155,8 @@ export function assembler(
   points: LonLat[],
   longueurs: number[],
   altBrutes: number[],
-  villeArrivee: string,
+  /** Code de la ville d'arrivée ; null pour un point de la carte (aucun gain de ville). */
+  villeArrivee: string | null,
   nomsCols: string[],
   p: Parametres,
 ): CalculEtape {
@@ -192,7 +193,7 @@ export function assembler(
     }
     return seg;
   });
-  segments[segments.length - 1].ville = villeArrivee;
+  if (villeArrivee !== null) segments[segments.length - 1].ville = villeArrivee;
   let dplusM = 0;
   for (let i = 1; i < alt.length; i++) dplusM += Math.max(0, alt[i] - alt[i - 1]);
   return {
@@ -259,24 +260,39 @@ export async function tracer(urlRouteur: string, depart: Point, arrivee: Point, 
 const URL_ALTI = "https://data.geopf.fr/altimetrie/1.0/calcul/alti/rest/elevation.json";
 const ALTI_PAR_REQUETE = 4000;
 
+/** Attentes avant chaque nouvel essai : le service IGN a des erreurs passagères (5xx, 429, réseau). */
+const ALTI_ATTENTES_MS = [500, 1500];
+
+async function requeteAlti(lot: LonLat[]): Promise<Response> {
+  const corps = JSON.stringify({
+    lon: lot.map((q) => q[0].toFixed(6)).join("|"),
+    lat: lot.map((q) => q[1].toFixed(6)).join("|"),
+    resource: "ign_rge_alti_wld",
+    delimiter: "|",
+    zonly: "true", // l'API refuse les booléens JSON : texte attendu
+    measures: "false",
+  });
+  for (let essai = 0; ; essai++) {
+    let r: Response | null = null;
+    try {
+      r = await fetch(URL_ALTI, { method: "POST", headers: { "content-type": "application/json" }, body: corps });
+    } catch (e) {
+      if (essai >= ALTI_ATTENTES_MS.length) throw e;
+    }
+    if (r && (r.ok || (r.status < 500 && r.status !== 429) || essai >= ALTI_ATTENTES_MS.length)) {
+      if (!r.ok) throw new Error(`Service d'altitude IGN indisponible (${r.status}).`);
+      return r;
+    }
+    await new Promise((fin) => setTimeout(fin, ALTI_ATTENTES_MS[essai]));
+  }
+}
+
 /** Altitudes IGN (RGE ALTI) ; les trous (−99999) sont comblés par les voisins. */
 export async function altitudes(points: LonLat[]): Promise<number[]> {
   const sortie: number[] = [];
   for (let i = 0; i < points.length; i += ALTI_PAR_REQUETE) {
     const lot = points.slice(i, i + ALTI_PAR_REQUETE);
-    const r = await fetch(URL_ALTI, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        lon: lot.map((q) => q[0].toFixed(6)).join("|"),
-        lat: lot.map((q) => q[1].toFixed(6)).join("|"),
-        resource: "ign_rge_alti_wld",
-        delimiter: "|",
-        zonly: "true", // l'API refuse les booléens JSON : texte attendu
-        measures: "false",
-      }),
-    });
-    if (!r.ok) throw new Error(`Service d'altitude IGN indisponible (${r.status}).`);
+    const r = await requeteAlti(lot);
     const { elevations } = (await r.json()) as { elevations: number[] };
     if (elevations.length !== lot.length) throw new Error("Réponse d'altitude incomplète.");
     sortie.push(...elevations);
