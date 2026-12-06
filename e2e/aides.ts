@@ -5,7 +5,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after } from "node:test";
 import { fileURLToPath } from "node:url";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { creerServeur } from "../serveur/serveur.ts";
 
 const RACINE = fileURLToPath(new URL("..", import.meta.url));
@@ -26,6 +26,8 @@ const admin = createClient(env("SUPABASE_URL"), env("SUPABASE_SECRET_KEY"), {
 });
 
 const serveurs: Server[] = [];
+/** Faux service d'e-mails partagé (voir fauxEmail). */
+let boiteEmail: Promise<{ url: string; recus: EmailRecu[] }> | undefined;
 
 /**
  * Serveur de jeu en mémoire, avec l'horloge de test ; routeur réel par défaut.
@@ -38,6 +40,7 @@ export async function demarrerServeur(
 ): Promise<string> {
   const s = creerServeur({
     urlPush,
+    email: { url: (await fauxEmail()).url, cle: "cle-de-test", expediteur: "Kilomania <test@kilomania.test>" },
     supabaseUrl: env("SUPABASE_URL"),
     cleSecrete: env("SUPABASE_SECRET_KEY"),
     clePublique: env("SUPABASE_PUBLISHABLE_KEY"),
@@ -81,15 +84,31 @@ export interface Joueur {
   appel<T = any>(methode: "GET" | "POST", chemin: string, corps?: unknown, maintenant?: string): Promise<Reponse<T>>;
 }
 
+/**
+ * Préparation seulement : retente un appel à Supabase Auth qui échoue sur le réseau (erreur que Supabase
+ * marque « à retenter »). Toute autre erreur, et toute vérification des tests, reste inchangée.
+ */
+async function authAvecReprise<R extends { error: unknown }>(appel: () => Promise<R>, essais = 3): Promise<R> {
+  for (let k = 1; ; k++) {
+    const r = await appel();
+    if (!isAuthRetryableFetchError(r.error) || k >= essais) return r;
+    await new Promise((ok) => setTimeout(ok, 1000 * k));
+  }
+}
+
 /** Nouveau compte Supabase (comme la session anonyme de l'app), supprimé après les tests. */
 export async function nouveauCompte(base = BASE): Promise<Joueur> {
-  const email = `e2e-${randomUUID()}@kilomania.test`;
   const motDePasse = randomUUID();
-  const cree = await admin.auth.admin.createUser({ email, password: motDePasse, email_confirm: true });
+  // Une adresse neuve à chaque essai : un essai coupé après la création ne bloque pas le suivant.
+  let email = "";
+  const cree = await authAvecReprise(() => {
+    email = `e2e-${randomUUID()}@kilomania.test`;
+    return admin.auth.admin.createUser({ email, password: motDePasse, email_confirm: true });
+  });
   if (cree.error) throw cree.error;
   comptes.push(cree.data.user.id);
   const publique = createClient(env("SUPABASE_URL"), env("SUPABASE_PUBLISHABLE_KEY"), { auth: { persistSession: false } });
-  const session = await publique.auth.signInWithPassword({ email, password: motDePasse });
+  const session = await authAvecReprise(() => publique.auth.signInWithPassword({ email, password: motDePasse }));
   if (session.error) throw session.error;
   const jeton = session.data.session.access_token;
   return {
@@ -109,9 +128,22 @@ export async function nouveauCompte(base = BASE): Promise<Joueur> {
   };
 }
 
+/** Cycliste choisi à l'inscription quand le test ne porte pas dessus (phase 9). */
+export const CYCLISTE = { genre: "homme", prenom: "Raymond", maillot: "rouge", velo: "route" } as const;
+
+/** Corps de POST /joueur : un adulte avec un cycliste par défaut, complété par `b` (pseudo, fuseau…). */
+export const inscription = (b: Record<string, unknown>) => ({ cycliste: CYCLISTE, trancheAge: "18plus", ...b });
+
 export const pseudoUnique = () => `e2e_${randomUUID().slice(0, 8)}`;
 
 /** Lignes d'étapes du coureur d'un joueur (contrôle direct en base). */
+/** Nombre de coureurs du joueur en base (0 tant qu'un moins de 15 ans attend l'accord parental). */
+export async function coureursEnBase(joueurId: string) {
+  const { count, error } = await admin.from("coureurs").select("id", { count: "exact", head: true }).eq("joueur_id", joueurId);
+  if (error) throw error;
+  return count ?? 0;
+}
+
 export async function etapesEnBase(joueurId: string) {
   const { data: c } = await admin.from("coureurs").select("id").eq("joueur_id", joueurId).single();
   const { data } = await admin.from("etapes").select("id, statut").eq("coureur_id", c!.id);
@@ -155,7 +187,7 @@ export const iso = (ms: number) => new Date(ms).toISOString();
 /** Joueur créé à `t0` (T0 par défaut, heure de Paris) avec un aperçu vers une ville (code INSEE). */
 export async function joueurAvecApercu(codeVille: string, t0 = T0, base?: string) {
   const j = await nouveauCompte(base);
-  const cree = await j.appel("POST", "/joueur", { pseudo: pseudoUnique(), decalageHoraireMin: 120 }, iso(t0));
+  const cree = await j.appel("POST", "/joueur", inscription({ pseudo: pseudoUnique(), decalageHoraireMin: 120 }), iso(t0));
   if (cree.statut !== 200) throw new Error(JSON.stringify(cree.corps));
   const apercu = await j.appel("POST", "/etapes/apercu", { ville: codeVille }, iso(t0));
   return { j, apercu };
@@ -287,7 +319,7 @@ export async function serveurAvecPush(surcharges: string[] = []) {
 /** Joueur inscrit à `t0` (heure de Paris) dont l'appareil est enregistré pour le push. */
 export async function joueurAvecPush(base: string, t0 = T0) {
   const j = await nouveauCompte(base);
-  const cree = await j.appel("POST", "/joueur", { pseudo: pseudoUnique(), decalageHoraireMin: 120 }, iso(t0));
+  const cree = await j.appel("POST", "/joueur", inscription({ pseudo: pseudoUnique(), decalageHoraireMin: 120 }), iso(t0));
   if (cree.statut !== 200) throw new Error(JSON.stringify(cree.corps));
   const jeton = `ExponentPushToken[${randomUUID()}]`;
   const r = await j.appel("POST", "/appareils", { jeton });
@@ -342,3 +374,48 @@ export async function notificationsDejaEnvoyees(joueurId: string, envois: { t: n
 
 export const MONTSAUCHE = "58180";
 export const SAULIEU = "21584";
+
+// ---------------------------------------------------------------------------
+// E-mails (consentement parental)
+
+export interface EmailRecu {
+  from: string;
+  to: string[];
+  subject: string;
+  html: string;
+  text: string;
+}
+
+/** Faux service d'e-mails (API de Resend), partagé par tous les serveurs de test : garde les e-mails reçus. */
+export function fauxEmail() {
+  boiteEmail ??= (async () => {
+    const recus: EmailRecu[] = [];
+    const s = createServer((req, res) => {
+      let brut = "";
+      req.on("data", (c) => (brut += c));
+      req.on("end", () => {
+        if (req.headers.authorization !== "Bearer cle-de-test") return void res.writeHead(401).end();
+        recus.push(JSON.parse(brut) as EmailRecu);
+        res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ id: randomUUID() }));
+      });
+    });
+    await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok));
+    serveurs.push(s);
+    return { url: `http://127.0.0.1:${(s.address() as AddressInfo).port}`, recus };
+  })();
+  return boiteEmail;
+}
+
+/** E-mails reçus par `adresse`, dans l'ordre d'arrivée. */
+export async function emailsPour(adresse: string) {
+  return (await fauxEmail()).recus.filter((e) => e.to.includes(adresse));
+}
+
+/** Lien de consentement contenu dans un e-mail (version texte). */
+export function lienConsentement(e: EmailRecu): string {
+  const m = /https?:\/\/\S+\/consentement\/[A-Za-z0-9_-]{43}/.exec(e.text);
+  if (!m) throw new Error(`Pas de lien de consentement dans : ${e.text}`);
+  return m[0];
+}
+
+export const emailParentUnique = () => `parent-${randomUUID().slice(0, 8)}@kilomania.test`;

@@ -106,6 +106,13 @@
 | P8-C7 | Deux événements du même type à 20 min : une seule notification | e2e/p8-c4-c7-c8-cols.test.ts |
 | P8-C8 | Type désactivé : plus aucune notification de ce type | e2e/p8-c4-c7-c8-cols.test.ts |
 | P8-C9 | Gel avalé avant le seuil : « énergie basse » prévue annulée | e2e/p8-c1-c2-c9-energie.test.ts |
+| P9-C1 | Homme ou femme, prénom, maillot, vélo : le coureur les porte sur la carte | e2e/p9-c1-c4-cycliste.test.ts (API) ; point couleur du maillot et prénom sur la carte : contrôle sur iPhone |
+| P9-C2 | Fin d'inscription : tutoriel de 3 écrans, puis choix de la première étape | pas de test automatisé (écran de l'app, aucun outil de pilotage d'UI) : contrôle sur iPhone |
+| P9-C3 | « Passer » le tutoriel : directement au choix de la première étape | pas de test automatisé : contrôle sur iPhone |
+| P9-C4 | 15 ans ou plus : compte normal | e2e/p9-c1-c4-cycliste.test.ts |
+| P9-C5 | Moins de 15 ans + e-mail d'un parent : le parent reçoit la demande | e2e/p9-c5-c6-consentement.test.ts (faux service Resend) |
+| P9-C6 | Le parent valide : compte « jeune » actif | e2e/p9-c5-c6-consentement.test.ts |
+| P9-C7 | Homme et femme de même niveau, même itinéraire : même vitesse | e2e/p9-c7-meme-vitesse.test.ts |
 | Invariants P7 | Même zone et même heure, même météo ; constatée = prévue | tests/meteo.test.ts, e2e/p7-c2-c6-prevision.test.ts |
 | P8-C1 … P8-C9 | Phase 8 : Notifications push (9 critères) | pas encore de test |
 | P9-C1 … P9-C7 | Phase 9 : Inscription complète et comptes « jeune » (7 critères) | pas encore de test |
@@ -125,7 +132,7 @@
 | P23-C1 … P23-C6 | Phase 23 : Options en pignons et partage d'étape (6 critères) | pas encore de test |
 | P24-C1 … P24-C4 | Phase 24 : Réglages et compte (4 critères) | pas encore de test |
 
-Couverture : 65/156 parcours (phases 1 à 8 ; P2-C9 vérifié à la main sur simulateur iPhone).
+Couverture : 72/156 parcours (phases 1 à 9) : 70 par tests automatiques ; P2-C9, P9-C2 et P9-C3 contrôlés à la main sur simulateur iPhone (P9 : 6 décembre 2026).
 
 ## Parcours
 

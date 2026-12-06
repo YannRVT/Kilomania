@@ -25,12 +25,14 @@ import {
 export const POINT_ZERO: Point = { lon: 2.348787, lat: 48.853402 };
 const VILLE_DEPART = "75056";
 
+/** Précisions d'une erreur : refus du moteur (attente, pignons manquants), consentement en attente. */
+type DetailsErreur = { attenteMin?: number; manque?: number; emailParent?: string };
+
 export class ErreurJeu extends Error {
   readonly statut: number;
   readonly code: string;
-  /** Précisions d'un refus du moteur : attente avant de manger, pignons manquants. */
-  readonly details: { attenteMin?: number; manque?: number };
-  constructor(statut: number, code: string, message: string, details: { attenteMin?: number; manque?: number } = {}) {
+  readonly details: DetailsErreur;
+  constructor(statut: number, code: string, message: string, details: DetailsErreur = {}) {
     super(message);
     this.statut = statut;
     this.code = code;
@@ -93,32 +95,6 @@ export function verifier<T>(r: { data: T; error: { message: string; code?: strin
 // ---------------------------------------------------------------------------
 // Joueur
 
-const FORMAT_PSEUDO = /^[\p{L}\p{N}_.-]{3,20}$/u;
-
-export async function creerJoueur(j: Jeu, joueurId: string, pseudoBrut: unknown, decalageHoraireMin: number, t: Minute) {
-  const pseudo = typeof pseudoBrut === "string" ? pseudoBrut.trim() : "";
-  if (!FORMAT_PSEUDO.test(pseudo))
-    throw new ErreurJeu(400, "pseudo_invalide", "Ton pseudo doit faire 3 à 20 caractères : lettres, chiffres, « _ », « . » ou « - ».");
-  const deja = verifier(await j.db.from("joueurs").select("id").eq("id", joueurId).maybeSingle(), "Lecture du joueur");
-  if (deja) throw new ErreurJeu(409, "deja_inscrit", "Tu as déjà un coureur.");
-  const ins = await j.db.from("joueurs").insert({ id: joueurId, pseudo });
-  if (ins.error?.code === "23505")
-    throw new ErreurJeu(409, "pseudo_pris", `Le pseudo « ${pseudo} » est déjà pris. Choisis-en un autre.`);
-  if (ins.error?.code === "23514") throw new ErreurJeu(400, "pseudo_invalide", "Ce pseudo n'est pas valide.");
-  verifier(ins, "Création du joueur");
-  const etat = nouveauCoureur(t, j.p, decalageHoraireMin);
-  const coureur = verifier(
-    await j.db
-      .from("coureurs")
-      .insert({ joueur_id: joueurId, etat, lon: POINT_ZERO.lon, lat: POINT_ZERO.lat })
-      .select("id")
-      .single(),
-    "Création du coureur",
-  );
-  await enregistrerTransactions(j, coureur!.id, transactionsDeDepart(etat));
-  return vue(j, joueurId, t);
-}
-
 /** Nom affiché des gains de col et de ville, tiré des étapes du coureur (en cours et en file). */
 export function libelles(c: Charge): Map<string, string> {
   const m = new Map<string, string>();
@@ -130,7 +106,7 @@ export function libelles(c: Charge): Map<string, string> {
   return m;
 }
 
-async function enregistrerTransactions(j: Jeu, coureurId: string, tx: Transaction[], noms = new Map<string, string>()) {
+export async function enregistrerTransactions(j: Jeu, coureurId: string, tx: Transaction[], noms = new Map<string, string>()) {
   if (tx.length === 0) return;
   verifier(
     await j.db.from("transactions").insert(
@@ -150,8 +126,53 @@ async function enregistrerTransactions(j: Jeu, coureurId: string, tx: Transactio
 // ---------------------------------------------------------------------------
 // Coureur : chargement paresseux jusqu'à « maintenant »
 
-export interface Charge {
+/** Choix de création du cycliste : purement visuel, le moteur ne le lit jamais (mêmes stats pour tous). */
+export interface Cycliste {
+  genre: "homme" | "femme";
+  prenom: string;
+  maillot: string;
+  velo: string;
+}
+
+export interface VueJoueur {
   pseudo: string;
+  compte: "normal" | "jeune" | "attente_consentement";
+  /** Null pour les joueurs inscrits avant la phase 9. */
+  cycliste: Cycliste | null;
+  /** Couleur du maillot (point du coureur sur la carte) et nom du vélo, tirés des paramètres. */
+  apparence: { couleur: string; velo: string | null };
+}
+
+export const TRANCHES = ["moins15", "15a17", "18plus"] as const;
+
+/** Ce que l'écran d'inscription propose (GET /inscription). */
+export interface OptionsInscription {
+  maillots: { id: string; nom: string; couleur: string }[];
+  velos: { id: string; nom: string }[];
+  tranches: typeof TRANCHES;
+}
+
+/** Réponse de POST /joueur : l'état du jeu, ou l'attente de l'accord parental (moins de 15 ans). */
+export type ResultatInscription = VueEtat | { compte: "attente_consentement"; emailParent: string };
+
+const COULEUR_PAR_DEFAUT = "#d1242f";
+
+function apparence(j: Jeu, c: Cycliste | null): VueJoueur["apparence"] {
+  const { maillots, velos } = j.p.inscription;
+  return {
+    couleur: maillots.find((m) => m.id === c?.maillot)?.couleur ?? COULEUR_PAR_DEFAUT,
+    velo: velos.find((v) => v.id === c?.velo)?.nom ?? null,
+  };
+}
+
+/** « parent@exemple.fr » → « p•••@exemple.fr » : de quoi reconnaître l'adresse sans l'afficher en clair. */
+export function masquerEmail(email: string): string {
+  const [nom, domaine] = email.split("@");
+  return `${nom.slice(0, 1)}•••@${domaine}`;
+}
+
+export interface Charge {
+  joueur: VueJoueur;
   coureur: LigneCoureur;
   etape: LigneEtape | null;
   /** Étapes en attente, dans l'ordre : chacune part de l'arrivée de la précédente. */
@@ -160,10 +181,22 @@ export interface Charge {
 
 async function lire(j: Jeu, joueurId: string): Promise<Charge> {
   const joueur = verifier(
-    await j.db.from("joueurs").select("pseudo, coureurs(id, joueur_id, etat, version, lon, lat)").eq("id", joueurId).maybeSingle(),
+    await j.db
+      .from("joueurs")
+      .select("pseudo, compte, cycliste, coureurs(id, joueur_id, etat, version, lon, lat), consentements(email_parent)")
+      .eq("id", joueurId)
+      .maybeSingle(),
     "Lecture du joueur",
-  ) as { pseudo: string; coureurs: LigneCoureur | LigneCoureur[] | null } | null;
+  ) as
+    | (Omit<VueJoueur, "apparence"> & { coureurs: LigneCoureur | LigneCoureur[] | null; consentements: { email_parent: string } | { email_parent: string }[] | null })
+    | null;
   const coureur = Array.isArray(joueur?.coureurs) ? joueur.coureurs[0] : joueur?.coureurs;
+  if (joueur?.compte === "attente_consentement") {
+    const demande = Array.isArray(joueur.consentements) ? joueur.consentements[0] : joueur.consentements;
+    throw new ErreurJeu(403, "attente_consentement", "Ton compte attend l'accord de ton parent : il a reçu un e-mail.", {
+      emailParent: demande ? masquerEmail(demande.email_parent) : undefined,
+    });
+  }
   if (!joueur || !coureur) throw new ErreurJeu(404, "sans_joueur", "Choisis d'abord un pseudo.");
   const lignes = verifier(
     await j.db
@@ -175,7 +208,7 @@ async function lire(j: Jeu, joueurId: string): Promise<Charge> {
     "Lecture des étapes",
   ) as LigneEtape[];
   return {
-    pseudo: joueur.pseudo,
+    joueur: { pseudo: joueur.pseudo, compte: joueur.compte, cycliste: joueur.cycliste, apparence: apparence(j, joueur.cycliste) },
     coureur,
     etape: lignes.find((l) => l.statut === "en_cours") ?? null,
     file: lignes.filter((l) => l.statut === "en_file"),
@@ -237,7 +270,7 @@ async function persister(
         "Départ de l'étape suivante",
       );
   }
-  return { pseudo: c.pseudo, coureur: { ...c.coureur, etat, version: c.coureur.version + 1, lon, lat }, etape, file };
+  return { joueur: c.joueur, coureur: { ...c.coureur, etat, version: c.coureur.version + 1, lon, lat }, etape, file };
 }
 
 /**
@@ -375,7 +408,7 @@ function arriveesPrevues(j: Jeu, etat: EtatCoureur, ids: string[]): Map<string, 
 
 export interface VueEtat {
   maintenant: string;
-  joueur: { pseudo: string };
+  joueur: VueJoueur;
   coureur: {
     statut: Statut;
     energie: number;
@@ -525,7 +558,7 @@ function construireVue(j: Jeu, c: Charge, gains: Gain[]): VueEtat {
   const ici = position(c);
   return {
     maintenant: iso(etat.t),
-    joueur: { pseudo: c.pseudo },
+    joueur: c.joueur,
     coureur: {
       statut: etat.statut,
       energie: etat.energie,
@@ -606,7 +639,7 @@ export async function profil(j: Jeu, joueurId: string, t: Minute): Promise<VuePr
     "Historique des étapes",
   ) as { id: string; arrivee_nom: string; distance_m: number; dplus_m: number; terminee_le: string | null }[];
   return {
-    pseudo: c.pseudo,
+    pseudo: c.joueur.pseudo,
     pignons: c.coureur.etat.pignons,
     progression: progression(j, c.coureur.etat),
     etapes: lignes.map((l) => ({

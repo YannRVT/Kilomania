@@ -2,14 +2,14 @@
 // n'est créée.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { demarrerServeur, etapesEnBase, nouveauCompte, pseudoUnique, routeurSansChemin } from "./aides.ts";
+import { demarrerServeur, etapesEnBase, inscription, nouveauCompte, pseudoUnique, routeurSansChemin } from "./aides.ts";
 
 test("P2-C8 : sans chemin cyclable jusqu'à la destination, message d'erreur et aucune étape", async () => {
   // Dans le rayon de 150 km autour de Paris, le réseau OSM relie tout point à moins de 500 m :
   // le cas « aucun chemin » est donc rejoué avec un routeur qui répond comme GraphHopper dans ce cas.
   const base = await demarrerServeur(await routeurSansChemin());
   const j = await nouveauCompte(base);
-  await j.appel("POST", "/joueur", { pseudo: pseudoUnique() });
+  await j.appel("POST", "/joueur", inscription({ pseudo: pseudoUnique() }));
   const r = await j.appel("POST", "/etapes/apercu", { lon: 2.0, lat: 49.2 });
   assert.equal(r.statut, 422, JSON.stringify(r.corps));
   assert.equal(r.corps.code, "inaccessible");
@@ -19,7 +19,7 @@ test("P2-C8 : sans chemin cyclable jusqu'à la destination, message d'erreur et 
 
 test("P2-C8 : une destination hors du rayon de 5 à 150 km est refusée avec la règle, sans étape", async () => {
   const j = await nouveauCompte();
-  await j.appel("POST", "/joueur", { pseudo: pseudoUnique() });
+  await j.appel("POST", "/joueur", inscription({ pseudo: pseudoUnique() }));
   for (const dest of [
     { lon: 2.35, lat: 48.86 }, // à 1 km
     { lon: 4.83, lat: 45.76 }, // Lyon

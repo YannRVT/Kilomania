@@ -28,6 +28,24 @@
     "repriseFringale": 30,
     "ventSurConsommation": 1.5
   },
+  "inscription": {
+    "maillots": [
+      { "id": "rouge", "nom": "Rouge", "couleur": "#d1242f" },
+      { "id": "bleu", "nom": "Bleu", "couleur": "#0969da" },
+      { "id": "vert", "nom": "Vert", "couleur": "#1a7f37" },
+      { "id": "jaune", "nom": "Jaune", "couleur": "#d4a72c" },
+      { "id": "noir", "nom": "Noir", "couleur": "#1f2328" },
+      { "id": "blanc", "nom": "Blanc", "couleur": "#f6f8fa" }
+    ],
+    "velos": [
+      { "id": "route", "nom": "Vélo de route" },
+      { "id": "gravel", "nom": "Gravel" },
+      { "id": "acier", "nom": "Vieux vélo en acier" }
+    ],
+    "consentementValiditeJours": 7,
+    "consentementRenvoiMin": 10,
+    "consentementEnvoisMax": 5
+  },
   "notifications": {
     "energieBassePct": 30,
     "categoriesFierte": ["HC", "1"],

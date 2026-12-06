@@ -2,11 +2,11 @@
 // P7-C5 : deux joueurs dans la même zone à la même heure voient la même météo.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { iso, nouveauCompte, pseudoUnique, T0 } from "./aides.ts";
+import { inscription, iso, nouveauCompte, pseudoUnique, T0 } from "./aides.ts";
 
 async function joueurAuPointZero() {
   const j = await nouveauCompte();
-  const r = await j.appel("POST", "/joueur", { pseudo: pseudoUnique(), decalageHoraireMin: 120 }, iso(T0));
+  const r = await j.appel("POST", "/joueur", inscription({ pseudo: pseudoUnique(), decalageHoraireMin: 120 }), iso(T0));
   if (r.statut !== 200) throw new Error(JSON.stringify(r.corps));
   return j;
 }

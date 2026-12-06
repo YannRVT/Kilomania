@@ -7,7 +7,9 @@ import { join } from "node:path";
 import { creerMeteo } from "../moteur/meteo.ts";
 import { creerAltitudes } from "./altitudes.ts";
 import { chargerParametres } from "../simulateur/parametres.ts";
-import { agir, apercu, creerJoueur, ErreurJeu, profil, retirer, valider, villesProches, vue, type Jeu } from "./jeu.ts";
+import { envoyeurResend, URL_RESEND, type EnvoyerEmail } from "./email.ts";
+import { creerJoueur, optionsInscription, pageConsentement, renvoyerConsentement, validerConsentement } from "./inscription.ts";
+import { agir, apercu, ErreurJeu, profil, retirer, valider, villesProches, vue, type Jeu } from "./jeu.ts";
 import {
   distribuer,
   enregistrerAppareil,
@@ -33,6 +35,20 @@ export interface Options {
   dossierAltitudes?: string;
   /** Service push (API d'Expo par défaut ; un faux service dans les tests de bout en bout). */
   urlPush?: string;
+  /** E-mails : API de Resend par défaut (un faux service dans les tests), clé RESEND_API_KEY. */
+  email?: { url?: string; cle?: string; expediteur?: string };
+  /** Adresse publique du serveur, pour les liens des e-mails. Par défaut : l'hôte de la requête. */
+  urlPublique?: string;
+}
+
+/** Réponse HTML (pages ouvertes par un parent depuis un e-mail) plutôt que JSON. */
+class Html {
+  readonly statut: number;
+  readonly html: string;
+  constructor(statut: number, html: string) {
+    this.statut = statut;
+    this.html = html;
+  }
 }
 
 const URL_PUSH_EXPO = "https://exp.host/--/api/v2/push/send";
@@ -50,6 +66,12 @@ export function creerServeur(o: Options) {
   };
   const jetons = new Map<string, { id: string; expire: number }>();
   const pousser: Pousser = pousserExpo(o.urlPush ?? URL_PUSH_EXPO);
+  const envoyer: EnvoyerEmail = envoyeurResend({
+    url: o.email?.url ?? URL_RESEND,
+    cle: o.email?.cle,
+    expediteur: o.email?.expediteur ?? "Kilomania <onboarding@resend.dev>",
+  });
+  const urlPublique = (req: IncomingMessage) => o.urlPublique ?? `http://${req.headers.host}`;
 
   async function joueur(req: IncomingMessage): Promise<string> {
     const jeton = /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1];
@@ -101,13 +123,24 @@ export function creerServeur(o: Options) {
     const route = `${req.method} ${url.pathname}`;
     if (route === "GET /sante") return { ok: true };
     if (route === "GET /config") return { supabaseUrl: o.supabaseUrl, clePublique: o.clePublique };
+    if (route === "GET /inscription") return optionsInscription(jeu);
+    // Pages du parent (lien de l'e-mail) : sans connexion, le jeton fait foi.
+    const lien = /^(GET|POST) \/consentement\/([^/]+)$/.exec(route);
+    if (lien && lien[2] !== "renvoyer") {
+      const t = maintenant(req);
+      const r = lien[1] === "GET" ? await pageConsentement(jeu, lien[2], t) : await validerConsentement(jeu, lien[2], t);
+      return new Html(r.statut, r.html);
+    }
     const id = await joueur(req);
     const t = maintenant(req);
     if (route === "POST /joueur") {
-      const b = (await corps(req)) as { pseudo?: unknown; decalageHoraireMin?: unknown };
+      const b = (await corps(req)) as { decalageHoraireMin?: unknown };
       const decalage = typeof b.decalageHoraireMin === "number" && Math.abs(b.decalageHoraireMin) <= 14 * 60 ? b.decalageHoraireMin : 60;
-      return programmeAJour(id, t, creerJoueur(jeu, id, b.pseudo, Math.round(decalage), t));
+      const r = await creerJoueur(jeu, envoyer, id, b, Math.round(decalage), t, urlPublique(req));
+      // Un compte en attente de consentement n'a pas de coureur, donc rien à programmer.
+      return "joueur" in r ? programmeAJour(id, t, Promise.resolve(r)) : r;
     }
+    if (route === "POST /consentement/renvoyer") return renvoyerConsentement(jeu, envoyer, id, t, urlPublique(req));
     if (route === "GET /etat") return programmeAJour(id, t, vue(jeu, id, t));
     if (route === "GET /profil") return profil(jeu, id, t);
     if (route === "GET /villes") return villesProches(jeu, id, t, url.searchParams.get("mode") === "file" ? "file" : "remplacer");
@@ -132,7 +165,11 @@ export function creerServeur(o: Options) {
     const debut = Date.now();
     try {
       const resultat = await router(req);
-      res.writeHead(200, { "content-type": "application/json; charset=utf-8" }).end(JSON.stringify(resultat));
+      if (resultat instanceof Html)
+        res
+          .writeHead(resultat.statut, { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'" })
+          .end(resultat.html);
+      else res.writeHead(200, { "content-type": "application/json; charset=utf-8" }).end(JSON.stringify(resultat));
     } catch (e) {
       const erreur =
         e instanceof ErreurJeu ? e : new ErreurJeu(500, "interne", "Erreur interne du serveur. Réessaie dans un instant.");
@@ -185,6 +222,8 @@ if (import.meta.main) {
     clePublique: env("SUPABASE_PUBLISHABLE_KEY"),
     urlRouteur: process.env.GRAPHHOPPER_URL ?? "http://localhost:8989",
     horlogeDeTest: process.env.KILOMANIA_HORLOGE_TEST === "1",
+    email: { cle: process.env.RESEND_API_KEY, expediteur: process.env.KILOMANIA_EMAIL_EXPEDITEUR },
+    urlPublique: process.env.KILOMANIA_URL_PUBLIQUE,
   });
   const port = Number(process.env.PORT ?? 8787);
   serveur.listen(port, "0.0.0.0", () => {

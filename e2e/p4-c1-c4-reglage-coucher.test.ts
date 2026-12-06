@@ -4,11 +4,11 @@
 // P4-C4 : un deuxième changement le même jour est refusé avec le moment où il pourra le refaire.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { action, heureParis, iso, nouveauCompte, pseudoUnique } from "./aides.ts";
+import { action, heureParis, inscription, iso, nouveauCompte, pseudoUnique } from "./aides.ts";
 
 async function nouveauJoueur(t: number) {
   const j = await nouveauCompte();
-  const r = await j.appel("POST", "/joueur", { pseudo: pseudoUnique(), decalageHoraireMin: 120 }, iso(t));
+  const r = await j.appel("POST", "/joueur", inscription({ pseudo: pseudoUnique(), decalageHoraireMin: 120 }), iso(t));
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   return { j, vue: r.corps };
 }

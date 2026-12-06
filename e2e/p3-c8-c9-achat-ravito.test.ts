@@ -2,7 +2,7 @@
 // P3-C9 : un joueur sans pignons suffisants tente un achat de ravito, il voit combien il lui en manque.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { action, coureurEnRoute, iso, jusqua, nouveauCompte, pseudoUnique, T0 } from "./aides.ts";
+import { action, coureurEnRoute, inscription, iso, jusqua, nouveauCompte, pseudoUnique, T0 } from "./aides.ts";
 
 test("P3-C8 : acheter un gel ajoute 1 à la musette et retire 200 pignons", async () => {
   const j = await coureurEnRoute();
@@ -18,7 +18,7 @@ test("P3-C8 : acheter un gel ajoute 1 à la musette et retire 200 pignons", asyn
 
 test("P3-C9 : sans assez de pignons, l'achat est refusé avec le montant manquant", async () => {
   const j = await nouveauCompte();
-  await j.appel("POST", "/joueur", { pseudo: pseudoUnique() }, iso(T0));
+  await j.appel("POST", "/joueur", inscription({ pseudo: pseudoUnique() }), iso(T0));
   const r = await action(j, { type: "acheterRavito", aliment: "gel", quantite: 2 }, T0);
   assert.equal(r.statut, 402);
   assert.equal(r.corps.code, "pignons");
@@ -31,7 +31,7 @@ test("P3-C9 : sans assez de pignons, l'achat est refusé avec le montant manquan
 
 test("P3-C8/C9 : quantité ou aliment invalides refusés sans rien débiter", async () => {
   const j = await nouveauCompte();
-  await j.appel("POST", "/joueur", { pseudo: pseudoUnique() }, iso(T0));
+  await j.appel("POST", "/joueur", inscription({ pseudo: pseudoUnique() }), iso(T0));
   for (const corps of [
     { type: "acheterRavito", aliment: "gel", quantite: -1 },
     { type: "acheterRavito", aliment: "gel", quantite: 1.5 },
