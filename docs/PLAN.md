@@ -102,16 +102,16 @@ L'énergie se vide avec la distance et le dénivelé, la vitesse baisse sous 50 
 
 ### Critères d'acceptation
 
-- [ ] **P3-C1** : Un joueur regarde la Carte, il voit les jauges d'énergie et d'estomac de son coureur.
-- [ ] **P3-C2** : Un joueur donne un gel, il voit l'énergie monter de 25 % immédiatement et l'estomac de 25 points.
-- [ ] **P3-C3** : Un joueur donne une barre, il voit l'énergie monter progressivement jusqu'à +15 % en 2 h et l'estomac de 15 points.
-- [ ] **P3-C4** : Un joueur tente de manger avec l'estomac trop plein, il voit un refus avec le temps d'attente avant de pouvoir manger.
-- [ ] **P3-C5** : Un coureur atteint 0 % d'énergie, le joueur voit le statut « fringale » et le coureur arrêté sur la carte.
-- [ ] **P3-C6** : Un coureur en fringale atteint 30 % sans intervention, le joueur voit le coureur repartir seul.
-- [ ] **P3-C7** : Un joueur donne un gel pendant une fringale, il voit le coureur repartir immédiatement.
-- [ ] **P3-C8** : Un joueur achète un gel dans l'écran Ravito, il voit son stock augmenter de 1 et ses pignons baisser de 200.
-- [ ] **P3-C9** : Un joueur sans pignons suffisants tente un achat de ravito, il voit combien il lui en manque.
-- [ ] **P3-C10** : Un joueur passe sous 50 % d'énergie, il voit la vitesse de son coureur baisser.
+- [x] **P3-C1** : Un joueur regarde la Carte, il voit les jauges d'énergie et d'estomac de son coureur.
+- [x] **P3-C2** : Un joueur donne un gel, il voit l'énergie monter de 25 % immédiatement et l'estomac de 25 points.
+- [x] **P3-C3** : Un joueur donne une barre, il voit l'énergie monter progressivement jusqu'à +15 % en 2 h et l'estomac de 15 points.
+- [x] **P3-C4** : Un joueur tente de manger avec l'estomac trop plein, il voit un refus avec le temps d'attente avant de pouvoir manger.
+- [x] **P3-C5** : Un coureur atteint 0 % d'énergie, le joueur voit le statut « fringale » et le coureur arrêté sur la carte.
+- [x] **P3-C6** : Un coureur en fringale atteint 30 % sans intervention, le joueur voit le coureur repartir seul.
+- [x] **P3-C7** : Un joueur donne un gel pendant une fringale, il voit le coureur repartir immédiatement.
+- [x] **P3-C8** : Un joueur achète un gel dans l'écran Ravito, il voit son stock augmenter de 1 et ses pignons baisser de 200.
+- [x] **P3-C9** : Un joueur sans pignons suffisants tente un achat de ravito, il voit combien il lui en manque.
+- [x] **P3-C10** : Un joueur passe sous 50 % d'énergie, il voit la vitesse de son coureur baisser.
 
 ### Invariants
 
@@ -135,16 +135,16 @@ Le joueur règle son heure de coucher (20 h à 2 h, 8 h fixes, défaut 23 h). Le
 
 ### Critères d'acceptation
 
-- [ ] **P4-C1** : Un nouveau joueur ouvre l'écran Nuit, il voit le coucher réglé à 23 h et le réveil à 7 h.
-- [ ] **P4-C2** : Un joueur choisit un coucher à 21 h, il voit le réveil prévu à 5 h et la mention « appliqué à partir de la nuit suivante ».
-- [ ] **P4-C3** : Un joueur tente de régler un coucher hors de la plage 20 h – 2 h, il ne peut pas le sélectionner.
-- [ ] **P4-C4** : Un joueur tente un deuxième changement d'heure le même jour, il voit un message indiquant quand il pourra le refaire.
-- [ ] **P4-C5** : L'heure de coucher arrive, le joueur voit son coureur au statut « nuit », arrêté.
-- [ ] **P4-C6** : Le coureur se réveille après 8 h de nuit commencée à 0 %, le joueur voit l'énergie à 100 % et le bonus de forme affiché.
-- [ ] **P4-C7** : Un joueur réveille son coureur après 5 h de nuit, il voit le coureur repartir sans bonus de forme.
-- [ ] **P4-C8** : Un joueur tente de donner un gel pendant la nuit, il voit un refus.
-- [ ] **P4-C9** : Un joueur met son coureur en pause, il voit le coureur arrêté et l'énergie remonter lentement ; il appuie sur « reprendre », le coureur repart.
-- [ ] **P4-C10** : Le joueur change le fuseau horaire de son téléphone, il voit l'heure de coucher suivre l'heure locale.
+- [x] **P4-C1** : Un nouveau joueur ouvre l'écran Nuit, il voit le coucher réglé à 23 h et le réveil à 7 h.
+- [x] **P4-C2** : Un joueur choisit un coucher à 21 h, il voit le réveil prévu à 5 h et la mention « appliqué à partir de la nuit suivante ».
+- [x] **P4-C3** : Un joueur tente de régler un coucher hors de la plage 20 h – 2 h, il ne peut pas le sélectionner.
+- [x] **P4-C4** : Un joueur tente un deuxième changement d'heure le même jour, il voit un message indiquant quand il pourra le refaire.
+- [x] **P4-C5** : L'heure de coucher arrive, le joueur voit son coureur au statut « nuit », arrêté.
+- [x] **P4-C6** : Le coureur se réveille après 8 h de nuit commencée à 0 %, le joueur voit l'énergie à 100 % et le bonus de forme affiché.
+- [x] **P4-C7** : Un joueur réveille son coureur après 5 h de nuit, il voit le coureur repartir sans bonus de forme.
+- [x] **P4-C8** : Un joueur tente de donner un gel pendant la nuit, il voit un refus.
+- [x] **P4-C9** : Un joueur met son coureur en pause, il voit le coureur arrêté et l'énergie remonter lentement ; il appuie sur « reprendre », le coureur repart.
+- [x] **P4-C10** : Le joueur change le fuseau horaire de son téléphone, il voit l'heure de coucher suivre l'heure locale.
 
 ### Invariants
 

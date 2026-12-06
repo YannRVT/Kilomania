@@ -29,11 +29,15 @@ export interface Apercu {
   arriveePrevue: string | null;
 }
 
+export type Aliment = "gel" | "barre";
+
 export class ErreurServeur extends Error {
   constructor(
     readonly statut: number,
     readonly code: string,
     message: string,
+    readonly attenteMin?: number,
+    readonly manque?: number,
   ) {
     super(message);
   }
@@ -82,8 +86,9 @@ async function appel<T>(methode: "GET" | "POST", chemin: string, corps?: unknown
     if (e instanceof ErreurServeur) throw e;
     throw new ErreurServeur(0, "reseau", `Serveur injoignable (${SERVEUR}).`);
   }
-  const json = (await r.json().catch(() => ({}))) as { code?: string; message?: string };
-  if (!r.ok) throw new ErreurServeur(r.status, json.code ?? "inconnue", json.message ?? `Erreur ${r.status}`);
+  const json = (await r.json().catch(() => ({}))) as { code?: string; message?: string; attenteMin?: number; manque?: number };
+  if (!r.ok)
+    throw new ErreurServeur(r.status, json.code ?? "inconnue", json.message ?? `Erreur ${r.status}`, json.attenteMin, json.manque);
   return json as T;
 }
 
@@ -95,4 +100,11 @@ export const api = {
   apercu: (destination: { ville: string } | { lon: number; lat: number }) =>
     appel<Apercu>("POST", "/etapes/apercu", destination),
   valider: (id: string) => appel<VueEtat>("POST", `/etapes/${id}/valider`),
+  manger: (aliment: Aliment) => appel<VueEtat>("POST", "/actions", { type: "manger", aliment }),
+  acheter: (aliment: Aliment, quantite = 1) => appel<VueEtat>("POST", "/actions", { type: "acheterRavito", aliment, quantite }),
+  reglerCoucher: (minutes: number) => appel<VueEtat>("POST", "/actions", { type: "reglerCoucher", minutes }),
+  reglerFuseau: () => appel<VueEtat>("POST", "/actions", { type: "reglerFuseau", decalageMin: -new Date().getTimezoneOffset() }),
+  reveiller: () => appel<VueEtat>("POST", "/actions", { type: "reveiller" }),
+  pause: () => appel<VueEtat>("POST", "/actions", { type: "pause" }),
+  reprendre: () => appel<VueEtat>("POST", "/actions", { type: "reprendre" }),
 };

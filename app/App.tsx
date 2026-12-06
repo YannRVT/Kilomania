@@ -1,5 +1,5 @@
-// Kilomania — écran Carte (phase 2) : pseudo, choix d'étape, aperçu, coureur en direct.
-// Toutes les actions de la session sont sur cet écran (P2-C9) : panneau du bas, pas d'onglet.
+// Kilomania — écran Carte : pseudo, choix d'étape, aperçu, coureur en direct, jauges et ravito rapide.
+// Onglet Ravito (phase 3) : achat de gels et de barres en pignons.
 import { Camera, GeoJSONSource, Layer, Map, type CameraRef } from "@maplibre/maplibre-react-native";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -16,7 +16,9 @@ import {
   View,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { api, ErreurServeur, type Apercu, type Ville, type VueEtat } from "./src/api";
+import { api, ErreurServeur, type Aliment, type Apercu, type Ville, type VueEtat } from "./src/api";
+import { EcranNuit } from "./src/Nuit";
+import { EcranRavito, Jauges } from "./src/Ravito";
 import { Profil } from "./src/Profil";
 import { finChronologie, formatDuree, formatHeure, formatKm, instant, positionSurTrace, traceParcourue } from "./src/trace";
 
@@ -31,6 +33,7 @@ const STATUTS: Record<string, string> = {
 };
 
 type Panneau = "etat" | "villes" | "apercu";
+type Onglet = "carte" | "ravito" | "nuit";
 
 export default function App() {
   return (
@@ -54,12 +57,16 @@ function Jeu() {
   const [filtre, setFiltre] = useState("");
   const [apercu, setApercu] = useState<Apercu | null>(null);
   const [occupe, setOccupe] = useState(false);
+  const [onglet, setOnglet] = useState<Onglet>("carte");
   const [maintenant, setMaintenant] = useState(Date.now());
   const camera = useRef<CameraRef>(null);
 
   const rafraichir = useCallback(async () => {
     try {
-      setVue(await api.etat());
+      let v = await api.etat();
+      // Le téléphone a changé de fuseau : le coucher suit l'heure locale (au plus une fois par jour).
+      if (v.nuit.decalageHoraireMin !== -new Date().getTimezoneOffset()) v = await api.reglerFuseau().catch(() => v);
+      setVue(v);
       setSansJoueur(false);
       setErreur(null);
     } catch (e) {
@@ -93,6 +100,21 @@ function Jeu() {
     const inst = instant(vue, maintenant);
     return { pos: positionSurTrace(etape.points, inst.parcouruM), inst };
   }, [vue, maintenant]);
+
+  // Jauges animées entre deux réponses du serveur (énergie et estomac de la chronologie).
+  const jauges = useMemo(() => (vue ? instant(vue, maintenant) : null), [vue, maintenant]);
+
+  async function manger(aliment: Aliment) {
+    setErreur(null);
+    try {
+      setOccupe(true);
+      setVue(await api.manger(aliment));
+    } catch (e) {
+      setErreur(message(e));
+    } finally {
+      setOccupe(false);
+    }
+  }
 
   const arrive = !!vue?.etape && !!ici?.inst && ici.inst.parcouruM >= vue.etape.distanceM;
 
@@ -154,12 +176,30 @@ function Jeu() {
       </View>
     );
   if (sansJoueur) return <EcranPseudo onCree={(v) => (setVue(v), setSansJoueur(false))} />;
-  if (!vue || !ici)
+  if (!vue || !ici || !jauges)
     return (
       <SafeAreaView style={[styles.plein, styles.centre]}>
         <Text style={styles.erreur}>{erreur ?? "Chargement impossible."}</Text>
         <Bouton titre="Réessayer" onPress={() => void rafraichir()} />
       </SafeAreaView>
+    );
+
+  if (onglet === "nuit")
+    return (
+      <View style={styles.plein}>
+        <StatusBar style="dark" />
+        <EcranNuit vue={vue} onVue={setVue} />
+        <Onglets actif={onglet} onChange={setOnglet} />
+      </View>
+    );
+
+  if (onglet === "ravito")
+    return (
+      <View style={styles.plein}>
+        <StatusBar style="dark" />
+        <EcranRavito vue={vue} jauges={jauges} onVue={setVue} />
+        <Onglets actif={onglet} onChange={setOnglet} />
+      </View>
     );
 
   const etape = vue.etape;
@@ -228,6 +268,7 @@ function Jeu() {
           <Text style={styles.petit}>
             Niveau {vue.coureur.niveau} · {vue.coureur.pignons} pignons · {formatKm(vue.coureur.distanceTotaleM + (etape && ici.inst ? ici.inst.parcouruM - etape.parcouruM : 0))} au compteur
           </Text>
+          <Jauges energie={jauges.energie} estomac={jauges.estomac} capacite={vue.ravito.estomacCapacite} />
         </View>
       </SafeAreaView>
 
@@ -254,6 +295,21 @@ function Jeu() {
             ) : (
               <Text style={styles.titre}>Ton coureur attend sa prochaine étape.</Text>
             )}
+            <View style={styles.rangeeBoutons}>
+              {(["gel", "barre"] as const).map((a) => (
+                <Pressable
+                  key={a}
+                  accessibilityRole="button"
+                  disabled={occupe || vue.coureur.musette[a] === 0}
+                  onPress={() => void manger(a)}
+                  style={[styles.boutonAliment, (occupe || vue.coureur.musette[a] === 0) && { opacity: 0.45 }]}
+                >
+                  <Text style={styles.boutonAlimentTexte}>
+                    {a === "gel" ? "Gel" : "Barre"} ×{vue.coureur.musette[a]}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
             <Bouton titre={etape && !arrive ? "Changer d'étape" : "Choisir une étape"} onPress={() => void ouvrirVilles()} />
           </View>
         )}
@@ -310,6 +366,7 @@ function Jeu() {
             )}
           </ScrollView>
         )}
+        <Onglets actif={onglet} onChange={(o) => (setErreur(null), setOnglet(o))} />
       </SafeAreaView>
     </View>
   );
@@ -360,6 +417,18 @@ function Bouton({ titre, onPress, desactive }: { titre: string; onPress: () => v
   );
 }
 
+function Onglets({ actif, onChange }: { actif: Onglet; onChange: (o: Onglet) => void }) {
+  return (
+    <SafeAreaView edges={actif === "carte" ? [] : ["bottom"]} style={styles.onglets}>
+      {(["carte", "ravito", "nuit"] as const).map((o) => (
+        <Pressable key={o} accessibilityRole="tab" accessibilityState={{ selected: actif === o }} onPress={() => onChange(o)} style={styles.onglet}>
+          <Text style={[styles.ongletTexte, actif === o && styles.ongletActif]}>{{ carte: "Carte", ravito: "Ravito", nuit: "Nuit" }[o]}</Text>
+        </Pressable>
+      ))}
+    </SafeAreaView>
+  );
+}
+
 function Lien({ titre, onPress }: { titre: string; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="button" onPress={onPress} hitSlop={10}>
@@ -384,8 +453,15 @@ const styles = StyleSheet.create({
   petit: { fontSize: 13, color: "#59636e" },
   erreur: { fontSize: 14, color: "#d1242f", paddingHorizontal: 16, paddingBottom: 4 },
   champ: { borderWidth: 1, borderColor: "#d1d9e0", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, backgroundColor: "#fff" },
-  bouton: { backgroundColor: "#d1242f", borderRadius: 12, paddingVertical: 14, alignItems: "center", marginTop: 6 },
+  bouton: { backgroundColor: "#d1242f", borderRadius: 12, paddingVertical: 14, paddingHorizontal: 20, alignItems: "center", marginTop: 6 },
   boutonTexte: { color: "#fff", fontSize: 16, fontWeight: "700" },
   lien: { color: "#1f6feb", fontSize: 15, fontWeight: "600" },
+  rangeeBoutons: { flexDirection: "row", gap: 8, marginTop: 4 },
+  boutonAliment: { flex: 1, borderWidth: 1, borderColor: "#d1242f", borderRadius: 12, paddingVertical: 10, alignItems: "center" },
+  boutonAlimentTexte: { color: "#d1242f", fontSize: 15, fontWeight: "700" },
+  onglets: { flexDirection: "row", borderTopWidth: StyleSheet.hairlineWidth, borderColor: "#d1d9e0", backgroundColor: "#fff" },
+  onglet: { flex: 1, alignItems: "center", paddingVertical: 10 },
+  ongletTexte: { fontSize: 14, fontWeight: "600", color: "#59636e" },
+  ongletActif: { color: "#d1242f" },
   ville: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: "#d1d9e0" },
 });
