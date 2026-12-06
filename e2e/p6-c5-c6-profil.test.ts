@@ -2,7 +2,7 @@
 // P6-C6 : un nouveau joueur a un historique vide (l'app l'invite alors à choisir sa première étape).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { iso, joueurAvecApercu, nouveauCompte, pseudoUnique, T0, VERSAILLES } from "./aides.ts";
+import { inscription, iso, joueurAvecApercu, nouveauCompte, pseudoUnique, T0, VERSAILLES } from "./aides.ts";
 
 test("P6-C5 : après une étape, le Profil montre la progression et l'étape passée", async () => {
   const { j, apercu } = await joueurAvecApercu(VERSAILLES);
@@ -23,7 +23,7 @@ test("P6-C5 : après une étape, le Profil montre la progression et l'étape pas
 
 test("P6-C6 : un nouveau joueur a un historique vide", async () => {
   const j = await nouveauCompte();
-  await j.appel("POST", "/joueur", { pseudo: pseudoUnique(), decalageHoraireMin: 120 }, iso(T0));
+  await j.appel("POST", "/joueur", inscription({ pseudo: pseudoUnique(), decalageHoraireMin: 120 }), iso(T0));
   const r = await j.appel("GET", "/profil", undefined, iso(T0));
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   assert.deepEqual(r.corps.etapes, []);

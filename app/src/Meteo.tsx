@@ -66,7 +66,7 @@ export function AvertissementCols({ cols }: { cols: ColFermeApercu[] }) {
 }
 
 const styles = StyleSheet.create({
-  icone: { position: "absolute", top: 10, right: 10, alignItems: "center", backgroundColor: "#f6f8fa", borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4 },
+  icone: { alignItems: "center", backgroundColor: "#f6f8fa", borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4 },
   ciel: { fontSize: 18 },
   temp: { fontSize: 13, fontWeight: "600", color: "#1f2328" },
   fleche: { fontSize: 16, fontWeight: "700", color: "#0969da" },

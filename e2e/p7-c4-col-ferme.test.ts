@@ -4,7 +4,7 @@
 // le seuil d'altitude et force un hiver neigeux sur le Morvan (Arleuf → Château-Chinon, un col).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ARLEUF, CHATEAU_CHINON, demarrerServeur, iso, nouveauCompte, placerCoureurEnVille, pseudoUnique, T0 } from "./aides.ts";
+import { ARLEUF, CHATEAU_CHINON, demarrerServeur, inscription, iso, nouveauCompte, placerCoureurEnVille, pseudoUnique, T0 } from "./aides.ts";
 
 const HIVER = [
   "meteo.neigeAltitudeMinM=0",
@@ -17,7 +17,7 @@ const HIVER = [
 
 async function apercuMorvan(base?: string) {
   const j = await nouveauCompte(base);
-  const r = await j.appel("POST", "/joueur", { pseudo: pseudoUnique(), decalageHoraireMin: 120 }, iso(T0));
+  const r = await j.appel("POST", "/joueur", inscription({ pseudo: pseudoUnique(), decalageHoraireMin: 120 }), iso(T0));
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   await placerCoureurEnVille(j.id, ARLEUF);
   const a = await j.appel("POST", "/etapes/apercu", { ville: CHATEAU_CHINON }, iso(T0));

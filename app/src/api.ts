@@ -6,6 +6,9 @@ import "react-native-url-polyfill/auto";
 import type { ColFermeApercu, Gain, PrevisionHeure, VueEtat, VueMeteo, VueProfil } from "../../serveur/jeu.ts";
 import type { ColEtape, Point, PointTrace } from "../../serveur/routage.ts";
 import type { TypeNotif, vueNotifications } from "../../serveur/notifications.ts";
+import type { Cycliste, OptionsInscription, ResultatInscription } from "../../serveur/jeu.ts";
+
+export type { Cycliste, OptionsInscription, ResultatInscription };
 
 export type { TypeNotif };
 export type VueNotifications = Awaited<ReturnType<typeof vueNotifications>>;
@@ -61,6 +64,8 @@ export class ErreurServeur extends Error {
     message: string,
     readonly attenteMin?: number,
     readonly manque?: number,
+    /** Adresse masquée du parent (compte en attente de consentement). */
+    readonly emailParent?: string,
   ) {
     super(message);
   }
@@ -109,17 +114,19 @@ async function appel<T>(methode: "GET" | "POST", chemin: string, corps?: unknown
     if (e instanceof ErreurServeur) throw e;
     throw new ErreurServeur(0, "reseau", `Serveur injoignable (${SERVEUR}).`);
   }
-  const json = (await r.json().catch(() => ({}))) as { code?: string; message?: string; attenteMin?: number; manque?: number };
+  const json = (await r.json().catch(() => ({}))) as { code?: string; message?: string; attenteMin?: number; manque?: number; emailParent?: string };
   if (!r.ok)
-    throw new ErreurServeur(r.status, json.code ?? "inconnue", json.message ?? `Erreur ${r.status}`, json.attenteMin, json.manque);
+    throw new ErreurServeur(r.status, json.code ?? "inconnue", json.message ?? `Erreur ${r.status}`, json.attenteMin, json.manque, json.emailParent);
   return json as T;
 }
 
 export const api = {
   etat: () => appel<VueEtat>("GET", "/etat"),
   profil: () => appel<VueProfil>("GET", "/profil"),
-  creerJoueur: (pseudo: string) =>
-    appel<VueEtat>("POST", "/joueur", { pseudo, decalageHoraireMin: -new Date().getTimezoneOffset() }),
+  optionsInscription: () => appel<OptionsInscription>("GET", "/inscription"),
+  creerJoueur: (inscription: { pseudo: string; cycliste: Cycliste; trancheAge: string; emailParent?: string }) =>
+    appel<ResultatInscription>("POST", "/joueur", { ...inscription, decalageHoraireMin: -new Date().getTimezoneOffset() }),
+  renvoyerConsentement: () => appel<{ emailParent: string }>("POST", "/consentement/renvoyer"),
   villes: (mode: ModeEtape = "remplacer") => appel<{ depart: Point; villes: Ville[] }>("GET", `/villes?mode=${mode}`),
   apercu: (destination: { ville: string } | { lon: number; lat: number }, mode: ModeEtape = "remplacer") =>
     appel<Apercu>("POST", "/etapes/apercu", { ...destination, mode }),

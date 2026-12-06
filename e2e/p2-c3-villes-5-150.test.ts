@@ -1,11 +1,11 @@
 // P2-C3 : un joueur ouvre le choix d'étape, il voit uniquement des villes situées entre 5 et 150 km.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { distanceM, nouveauCompte, POINT_ZERO, pseudoUnique } from "./aides.ts";
+import { distanceM, inscription, nouveauCompte, POINT_ZERO, pseudoUnique } from "./aides.ts";
 
 test("P2-C3 : le choix d'étape ne propose que des villes entre 5 et 150 km", async () => {
   const j = await nouveauCompte();
-  await j.appel("POST", "/joueur", { pseudo: pseudoUnique() });
+  await j.appel("POST", "/joueur", inscription({ pseudo: pseudoUnique() }));
   const r = await j.appel("GET", "/villes");
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   const villes = r.corps.villes as { nom: string; lon: number; lat: number; distanceKm: number }[];

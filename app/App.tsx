@@ -6,8 +6,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -23,6 +21,7 @@ import { EcranRavito, Jauges } from "./src/Ravito";
 import { Profil } from "./src/Profil";
 import { EcranProfil } from "./src/ProfilCoureur";
 import { activerPush } from "./src/push";
+import { EcranAttente, EcranInscription, Tutoriel } from "./src/Inscription";
 import { EcranReglages } from "./src/Reglages";
 import { finChronologie, formatDuree, formatHeure, formatKm, instant, positionSurTrace, traceParcourue } from "./src/trace";
 
@@ -57,6 +56,10 @@ function message(e: unknown): string {
 function Jeu() {
   const [vue, setVue] = useState<VueEtat | null>(null);
   const [sansJoueur, setSansJoueur] = useState(false);
+  /** Moins de 15 ans sans accord parental : adresse masquée du parent (ou "" si inconnue). */
+  const [attente, setAttente] = useState<string | null>(null);
+  /** Juste après l'inscription : tutoriel, puis choix de la première étape. */
+  const [tutoriel, setTutoriel] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [chargement, setChargement] = useState(true);
   const [panneau, setPanneau] = useState<Panneau>("etat");
@@ -79,9 +82,11 @@ function Jeu() {
       if (v.nuit.decalageHoraireMin !== -new Date().getTimezoneOffset()) v = await api.reglerFuseau().catch(() => v);
       setVue(v);
       setSansJoueur(false);
+      setAttente(null);
       setErreur(null);
     } catch (e) {
       if (e instanceof ErreurServeur && e.code === "sans_joueur") setSansJoueur(true);
+      else if (e instanceof ErreurServeur && e.code === "attente_consentement") (setAttente(e.emailParent ?? ""), setSansJoueur(false));
       else setErreur(message(e));
     } finally {
       setChargement(false);
@@ -210,7 +215,19 @@ function Jeu() {
         <ActivityIndicator />
       </View>
     );
-  if (sansJoueur) return <EcranPseudo onCree={(v) => (setVue(v), setSansJoueur(false))} />;
+  if (sansJoueur)
+    return (
+      <EcranInscription
+        onFini={(r) => {
+          setSansJoueur(false);
+          if ("joueur" in r) (setVue(r), setTutoriel(true));
+          else setAttente(r.emailParent);
+        }}
+      />
+    );
+  if (attente !== null) return <EcranAttente emailParent={attente || null} onActif={() => (setAttente(null), setTutoriel(true), void rafraichir())} />;
+  if (tutoriel && vue)
+    return <Tutoriel onFini={() => (setTutoriel(false), setOnglet("carte"), void ouvrirVilles("remplacer"))} />;
   if (!vue || !ici || !jauges)
     return (
       <SafeAreaView style={[styles.plein, styles.centre]}>
@@ -323,15 +340,28 @@ function Jeu() {
           </GeoJSONSource>
         )}
         <GeoJSONSource id="coureur" data={{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: ici.pos } }}>
-          <Layer id="coureur-halo" type="circle" paint={{ "circle-radius": 14, "circle-color": "#d1242f", "circle-opacity": 0.2 }} />
-          <Layer id="coureur-point" type="circle" paint={{ "circle-radius": 7, "circle-color": "#d1242f", "circle-stroke-color": "#fff", "circle-stroke-width": 2 }} />
+          <Layer id="coureur-halo" type="circle" paint={{ "circle-radius": 14, "circle-color": vue.joueur.apparence.couleur, "circle-opacity": 0.25 }} />
+          <Layer
+            id="coureur-point"
+            type="circle"
+            paint={{ "circle-radius": 7, "circle-color": vue.joueur.apparence.couleur, "circle-stroke-color": "#1f2328", "circle-stroke-width": 2 }}
+          />
         </GeoJSONSource>
       </Map>
 
       <SafeAreaView edges={["top"]} style={styles.bandeau} pointerEvents="box-none">
         <View style={styles.carteInfo}>
-          <IconeMeteo meteo={vue.coureur.meteo} />
-          <Text style={styles.pseudo}>{vue.joueur.pseudo}</Text>
+          <View style={styles.carteTexte}>
+          <Text style={styles.pseudo}>
+            {vue.joueur.pseudo}
+            {vue.joueur.cycliste && (
+              <Text style={styles.petit}>
+                {" "}
+                · {vue.joueur.cycliste.prenom}
+                {vue.joueur.apparence.velo ? `, ${vue.joueur.apparence.velo.toLowerCase()}` : ""}
+              </Text>
+            )}
+          </Text>
           <Text style={styles.petit}>
             Niveau {vue.coureur.niveau} · {vue.coureur.pignons} pignons · {formatKm(vue.coureur.distanceTotaleM + (etape && ici.inst ? ici.inst.parcouruM - etape.parcouruM : 0))} au compteur
           </Text>
@@ -342,6 +372,8 @@ function Jeu() {
               {gainRecent.motif === "ville" ? " (nouvelle ville)" : ""}
             </Text>
           )}
+          </View>
+          <IconeMeteo meteo={vue.coureur.meteo} />
         </View>
       </SafeAreaView>
 
@@ -501,43 +533,6 @@ function Jeu() {
   );
 }
 
-function EcranPseudo({ onCree }: { onCree: (v: VueEtat) => void }) {
-  const [pseudo, setPseudo] = useState("");
-  const [erreur, setErreur] = useState<string | null>(null);
-  const [occupe, setOccupe] = useState(false);
-  async function creer() {
-    setErreur(null);
-    setOccupe(true);
-    try {
-      onCree(await api.creerJoueur(pseudo.trim()));
-    } catch (e) {
-      setErreur(message(e));
-    } finally {
-      setOccupe(false);
-    }
-  }
-  return (
-    <SafeAreaView style={[styles.plein, styles.centre, { padding: 24 }]}>
-      <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ width: "100%", gap: 12 }}>
-        <Text style={styles.logo}>Kilomania</Text>
-        <Text style={styles.ligne}>Choisis ton pseudo. Ton coureur partira du point zéro, devant Notre-Dame de Paris.</Text>
-        <TextInput
-          style={styles.champ}
-          placeholder="Pseudo"
-          value={pseudo}
-          onChangeText={setPseudo}
-          autoCapitalize="none"
-          autoCorrect={false}
-          maxLength={20}
-          onSubmitEditing={() => void creer()}
-        />
-        {erreur && <Text style={styles.erreur}>{erreur}</Text>}
-        <Bouton titre={occupe ? "Création…" : "C'est parti"} onPress={() => void creer()} desactive={occupe || pseudo.trim().length === 0} />
-      </KeyboardAvoidingView>
-    </SafeAreaView>
-  );
-}
-
 function Bouton({ titre, onPress, desactive }: { titre: string; onPress: () => void; desactive?: boolean }) {
   return (
     <Pressable accessibilityRole="button" disabled={desactive} onPress={onPress} style={[styles.bouton, desactive && { opacity: 0.5 }]}>
@@ -570,7 +565,9 @@ const styles = StyleSheet.create({
   plein: { flex: 1, backgroundColor: "#f6f8fa" },
   centre: { alignItems: "center", justifyContent: "center" },
   bandeau: { position: "absolute", top: 0, left: 0, right: 0, paddingHorizontal: 12 },
-  carteInfo: { backgroundColor: "rgba(255,255,255,0.94)", borderRadius: 12, padding: 10, marginTop: 6 },
+  // Opaque : les noms de la carte ne doivent pas transparaître sous le texte.
+  carteInfo: { flexDirection: "row", alignItems: "flex-start", gap: 10, backgroundColor: "#fff", borderRadius: 12, padding: 10, marginTop: 6 },
+  carteTexte: { flex: 1, minWidth: 0 },
   panneau: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "#fff", borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingTop: 8, shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 12, elevation: 8 },
   bloc: { paddingHorizontal: 16, paddingBottom: 12, gap: 6 },
   rangee: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },

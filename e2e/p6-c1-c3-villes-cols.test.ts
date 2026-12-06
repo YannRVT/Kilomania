@@ -5,13 +5,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { ARLEUF, CHATEAU_CHINON, etapeComplete, iso, nouveauCompte, placerCoureurEnVille, pseudoUnique, T0 } from "./aides.ts";
+import { ARLEUF, CHATEAU_CHINON, etapeComplete, inscription, iso, nouveauCompte, placerCoureurEnVille, pseudoUnique, T0 } from "./aides.ts";
 
 const p = JSON.parse(readFileSync(new URL("../config/parametres.json", import.meta.url), "utf8"));
 
 const scenario = (async () => {
   const j = await nouveauCompte();
-  const cree = await j.appel("POST", "/joueur", { pseudo: pseudoUnique(), decalageHoraireMin: 120 }, iso(T0));
+  const cree = await j.appel("POST", "/joueur", inscription({ pseudo: pseudoUnique(), decalageHoraireMin: 120 }), iso(T0));
   if (cree.statut !== 200) throw new Error(JSON.stringify(cree.corps));
   await placerCoureurEnVille(j.id, ARLEUF);
   const allers = [];

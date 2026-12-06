@@ -289,13 +289,13 @@ Le parcours d'inscription complet : choix homme ou femme, prénom, maillot et v�
 
 ### Critères d'acceptation
 
-- [ ] **P9-C1** : Un nouveau joueur choisit homme ou femme, prénom, maillot et vélo, il voit son coureur avec ces choix sur la carte.
+- [x] **P9-C1** : Un nouveau joueur choisit homme ou femme, prénom, maillot et vélo, il voit son coureur avec ces choix sur la carte.
 - [ ] **P9-C2** : Un nouveau joueur termine l'inscription, il voit un tutoriel de 3 écrans, puis le choix de sa première étape.
 - [ ] **P9-C3** : Un joueur passe le tutoriel, il arrive directement sur le choix de sa première étape.
-- [ ] **P9-C4** : Un joueur de 15 ans ou plus s'inscrit, il obtient un compte normal.
-- [ ] **P9-C5** : Un joueur de moins de 15 ans s'inscrit et saisit l'e-mail d'un parent, le parent reçoit un e-mail de demande de consentement.
-- [ ] **P9-C6** : Le parent valide le consentement, le joueur voit son compte « jeune » actif.
-- [ ] **P9-C7** : Un coureur homme et une coureuse femme de même niveau roulent sur le même itinéraire, les joueurs voient la même vitesse.
+- [x] **P9-C4** : Un joueur de 15 ans ou plus s'inscrit, il obtient un compte normal.
+- [x] **P9-C5** : Un joueur de moins de 15 ans s'inscrit et saisit l'e-mail d'un parent, le parent reçoit un e-mail de demande de consentement.
+- [x] **P9-C6** : Le parent valide le consentement, le joueur voit son compte « jeune » actif.
+- [x] **P9-C7** : Un coureur homme et une coureuse femme de même niveau roulent sur le même itinéraire, les joueurs voient la même vitesse.
 
 ### Invariants
 
