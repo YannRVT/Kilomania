@@ -6,9 +6,9 @@ import "react-native-url-polyfill/auto";
 import type { ColFermeApercu, Gain, PrevisionHeure, VueEtat, VueMeteo, VueProfil } from "../../serveur/jeu.ts";
 import type { ColEtape, Point, PointTrace } from "../../serveur/routage.ts";
 import type { TypeNotif, vueNotifications } from "../../serveur/notifications.ts";
-import type { Cycliste, CyclisteAnonyme, OptionsInscription, ResultatInscription, VuePeloton } from "../../serveur/jeu.ts";
+import type { Cycliste, CyclisteAnonyme, OptionsInscription, ResultatInscription, VuePalmares, VuePeloton } from "../../serveur/jeu.ts";
 
-export type { Cycliste, CyclisteAnonyme, OptionsInscription, ResultatInscription, VuePeloton };
+export type { Cycliste, CyclisteAnonyme, OptionsInscription, ResultatInscription, VuePalmares, VuePeloton };
 
 export type { TypeNotif };
 export type VueNotifications = Awaited<ReturnType<typeof vueNotifications>>;
@@ -124,6 +124,7 @@ async function appel<T>(methode: "GET" | "POST", chemin: string, corps?: unknown
 export const api = {
   etat: () => appel<VueEtat>("GET", "/etat"),
   /** Zone visible : ouest, sud, est, nord (degrés). */
+  palmares: () => appel<VuePalmares>("GET", "/palmares"),
   peloton: (zone: [number, number, number, number]) => appel<VuePeloton>("GET", `/peloton?zone=${zone.map((x) => x.toFixed(4)).join(",")}`),
   profil: () => appel<VueProfil>("GET", "/profil"),
   optionsInscription: () => appel<OptionsInscription>("GET", "/inscription"),

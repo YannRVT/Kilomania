@@ -22,6 +22,7 @@ import { Profil } from "./src/Profil";
 import { EcranProfil } from "./src/ProfilCoureur";
 import { activerPush } from "./src/push";
 import { EcranAttente, EcranInscription, Tutoriel } from "./src/Inscription";
+import { EcranPalmares } from "./src/Palmares";
 import { EcranReglages } from "./src/Reglages";
 import { finChronologie, formatDuree, formatHeure, formatKm, instant, messageHorsLigne, positionAnonyme, positionSurTrace, traceParcourue } from "./src/trace";
 
@@ -39,7 +40,7 @@ const STATUTS: Record<string, string> = {
 const GAIN_AFFICHE_MS = 60 * 60_000;
 
 type Panneau = "etat" | "villes" | "apercu";
-type Onglet = "carte" | "ravito" | "nuit" | "profil" | "reglages";
+type Onglet = "carte" | "ravito" | "nuit" | "profil" | "palmares" | "reglages";
 
 export default function App() {
   return (
@@ -276,6 +277,15 @@ function Jeu() {
       </View>
     );
 
+  if (onglet === "palmares")
+    return (
+      <View style={styles.plein}>
+        <StatusBar style="dark" />
+        <EcranPalmares />
+        <Onglets actif={onglet} onChange={setOnglet} />
+      </View>
+    );
+
   if (onglet === "reglages")
     return (
       <View style={styles.plein}>
@@ -411,7 +421,8 @@ function Jeu() {
           <Jauges energie={jauges.energie} estomac={jauges.estomac} capacite={vue.ravito.estomacCapacite} />
           {gainRecent && (
             <Text style={styles.gain}>
-              +{gainRecent.montant} pignons · {gainRecent.libelle ?? (gainRecent.motif === "col" ? "col" : "ville")}
+              +{gainRecent.montant} pignons · {gainRecent.motif === "badge" ? "badge " : ""}
+              {gainRecent.libelle ?? { col: "col", ville: "ville", badge: "" }[gainRecent.motif]}
               {gainRecent.motif === "ville" ? " (nouvelle ville)" : ""}
             </Text>
           )}
@@ -604,9 +615,11 @@ function Bouton({ titre, onPress, desactive }: { titre: string; onPress: () => v
 function Onglets({ actif, onChange }: { actif: Onglet; onChange: (o: Onglet) => void }) {
   return (
     <SafeAreaView edges={actif === "carte" ? [] : ["bottom"]} style={styles.onglets}>
-      {(["carte", "ravito", "nuit", "profil", "reglages"] as const).map((o) => (
+      {(["carte", "ravito", "nuit", "profil", "palmares", "reglages"] as const).map((o) => (
         <Pressable key={o} accessibilityRole="tab" accessibilityState={{ selected: actif === o }} onPress={() => onChange(o)} style={styles.onglet}>
-          <Text style={[styles.ongletTexte, actif === o && styles.ongletActif]}>{{ carte: "Carte", ravito: "Ravito", nuit: "Nuit", profil: "Profil", reglages: "Réglages" }[o]}</Text>
+          <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.ongletTexte, actif === o && styles.ongletActif]}>
+            {{ carte: "Carte", ravito: "Ravito", nuit: "Nuit", profil: "Profil", palmares: "Palmarès", reglages: "Réglages" }[o]}
+          </Text>
         </Pressable>
       ))}
     </SafeAreaView>
@@ -649,7 +662,7 @@ const styles = StyleSheet.create({
   boutonAlimentTexte: { color: "#d1242f", fontSize: 15, fontWeight: "700" },
   onglets: { flexDirection: "row", borderTopWidth: StyleSheet.hairlineWidth, borderColor: "#d1d9e0", backgroundColor: "#fff" },
   onglet: { flex: 1, alignItems: "center", paddingVertical: 10 },
-  ongletTexte: { fontSize: 14, fontWeight: "600", color: "#59636e" },
+  ongletTexte: { fontSize: 13, fontWeight: "600", color: "#59636e" },
   ongletActif: { color: "#d1242f" },
   gain: { fontSize: 13, fontWeight: "600", color: "#1a7f37", marginTop: 2 },
   ville: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: "#d1d9e0" },

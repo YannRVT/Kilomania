@@ -186,6 +186,61 @@
     "acheteur": { "pack": "Camion d'équipe", "stockMusette": 6 },
     "meteo": { "capsTestes": 16, "horizonH": 6, "margeChangement": 0.03 }
   },
+  "badges": {
+    "pignons": {
+      "col": { "4": 10, "3": 20, "2": 30, "1": 50, "HC": 100 },
+      "region": 100,
+      "regionOr": 300,
+      "massif": [100, 250, 500],
+      "mythique": 300,
+      "km": [50, 100, 200, 300, 500, 500],
+      "dplus": [200, 300, 400, 500],
+      "everesting": 500,
+      "hcSemaine": 300
+    },
+    "paliersKm": [100, 1000, 5000, 10000, 40075, 100000],
+    "paliersDplusM": [8849, 50000, 100000, 1000000],
+    "massifSeuilsCols": [1, 10, 25],
+    "everestingM": 8849,
+    "everestingFenetreH": 48,
+    "hcSemaineCols": 3,
+    "rayonMythiqueKm": 2,
+    "massifs": [
+      { "id": "corse", "nom": "Corse", "zone": [8.5, 41.3, 9.6, 43.1] },
+      { "id": "pyrenees", "nom": "Pyrénées", "zone": [-1.9, 42.3, 3.2, 43.3] },
+      { "id": "vosges", "nom": "Vosges", "zone": [6.4, 47.6, 7.5, 48.6] },
+      { "id": "jura", "nom": "Jura", "zone": [5.3, 46.2, 6.9, 47.4] },
+      { "id": "alpes", "nom": "Alpes", "zone": [5.0, 43.7, 7.8, 46.4] },
+      { "id": "massif-central", "nom": "Massif central", "zone": [1.5, 44.0, 4.6, 46.3] }
+    ],
+    "mythiques": [
+      { "id": "alpe-huez", "nom": "Alpe d'Huez", "col": [6.07, 45.092] },
+      { "id": "ventoux", "nom": "Mont Ventoux", "col": [5.279, 44.174] },
+      { "id": "tourmalet", "nom": "Col du Tourmalet", "col": [0.145, 42.908] },
+      { "id": "galibier", "nom": "Col du Galibier", "col": [6.408, 45.064] },
+      { "id": "izoard", "nom": "Col d'Izoard", "col": [6.735, 44.82] },
+      { "id": "aubisque", "nom": "Col d'Aubisque", "col": [-0.338, 42.977] },
+      { "id": "puy-de-dome", "nom": "Puy de Dôme", "col": [2.964, 45.772] },
+      { "id": "planche-belles-filles", "nom": "Planche des Belles Filles", "col": [6.776, 47.772] },
+      { "id": "champs-elysees", "nom": "Champs-Élysées", "ville": "75056" },
+      { "id": "roubaix", "nom": "Vélodrome de Roubaix", "ville": "59512" }
+    ],
+    "regions": {
+      "11": { "nom": "Île-de-France", "departements": ["75", "77", "78", "91", "92", "93", "94", "95"], "prefectures": ["75056", "77288", "78646", "91228", "92050", "93008", "94028", "95500"] },
+      "24": { "nom": "Centre-Val de Loire", "departements": ["18", "28", "36", "37", "41", "45"], "prefectures": ["18033", "28085", "36044", "37261", "41018", "45234"] },
+      "27": { "nom": "Bourgogne-Franche-Comté", "departements": ["21", "25", "39", "58", "70", "71", "89", "90"], "prefectures": ["21231", "25056", "39300", "58194", "70550", "71270", "89024", "90010"] },
+      "28": { "nom": "Normandie", "departements": ["14", "27", "50", "61", "76"], "prefectures": ["14118", "27229", "50502", "61001", "76540"] },
+      "32": { "nom": "Hauts-de-France", "departements": ["02", "59", "60", "62", "80"], "prefectures": ["02408", "59350", "60057", "62041", "80021"] },
+      "44": { "nom": "Grand Est", "departements": ["08", "10", "51", "52", "54", "55", "57", "67", "68", "88"], "prefectures": ["08105", "10387", "51108", "52121", "54395", "55029", "57463", "67482", "68066", "88160"] },
+      "52": { "nom": "Pays de la Loire", "departements": ["44", "49", "53", "72", "85"], "prefectures": ["44109", "49007", "53130", "72181", "85191"] },
+      "53": { "nom": "Bretagne", "departements": ["22", "29", "35", "56"], "prefectures": ["22278", "29232", "35238", "56260"] },
+      "75": { "nom": "Nouvelle-Aquitaine", "departements": ["16", "17", "19", "23", "24", "33", "40", "47", "64", "79", "86", "87"], "prefectures": ["16015", "17300", "19272", "23096", "24322", "33063", "40192", "47001", "64445", "79191", "86194", "87085"] },
+      "76": { "nom": "Occitanie", "departements": ["09", "11", "12", "30", "31", "32", "34", "46", "48", "65", "66", "81", "82"], "prefectures": ["09122", "11069", "12202", "30189", "31555", "32013", "34172", "46042", "48095", "65440", "66136", "81004", "82121"] },
+      "84": { "nom": "Auvergne-Rhône-Alpes", "departements": ["01", "03", "07", "15", "26", "38", "42", "43", "63", "69", "73", "74"], "prefectures": ["01053", "03190", "07186", "15014", "26362", "38185", "42218", "43157", "63113", "69123", "73065", "74010"] },
+      "93": { "nom": "Provence-Alpes-Côte d'Azur", "departements": ["04", "05", "06", "13", "83", "84"], "prefectures": ["04070", "05061", "06088", "13055", "83137", "84007"] },
+      "94": { "nom": "Corse", "departements": ["2A", "2B"], "prefectures": ["2A004", "2B033"] }
+    }
+  },
   "cibles": {
     "premierEquipementJoursMax": 7,
     "plafondSemaines": [12, 16],

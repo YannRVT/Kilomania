@@ -340,13 +340,13 @@ Les familles de badges (cols, régions, massifs, lieux mythiques, paliers de km 
 
 ### Critères d'acceptation
 
-- [ ] **P11-C1** : Un coureur franchit un col catégorisé pour la première fois, le joueur voit le badge de ce col débloqué et les pignons associés.
-- [ ] **P11-C2** : Un coureur atteint 100 km cumulés, le joueur voit le badge de palier 100 km.
-- [ ] **P11-C3** : Un joueur ouvre le Palmarès, il voit la carte de France avec les régions traversées colorées.
-- [ ] **P11-C4** : Un joueur ouvre le Palmarès, il voit son prochain badge et sa progression.
-- [ ] **P11-C5** : Un nouveau joueur ouvre le Palmarès, il voit une carte vierge et la liste des premiers badges à viser.
-- [ ] **P11-C6** : Un coureur cumule 8 849 m de D+ sur un même col en 48 h, le joueur voit le badge Everesting.
-- [ ] **P11-C7** : Un coureur repasse un col déjà badgé, le joueur ne reçoit pas le badge une deuxième fois.
+- [x] **P11-C1** : Un coureur franchit un col catégorisé pour la première fois, le joueur voit le badge de ce col débloqué et les pignons associés.
+- [x] **P11-C2** : Un coureur atteint 100 km cumulés, le joueur voit le badge de palier 100 km.
+- [x] **P11-C3** : Un joueur ouvre le Palmarès, il voit la carte de France avec les régions traversées colorées.
+- [x] **P11-C4** : Un joueur ouvre le Palmarès, il voit son prochain badge et sa progression.
+- [x] **P11-C5** : Un nouveau joueur ouvre le Palmarès, il voit une carte vierge et la liste des premiers badges à viser.
+- [x] **P11-C6** : Un coureur cumule 8 849 m de D+ sur un même col en 48 h, le joueur voit le badge Everesting.
+- [x] **P11-C7** : Un coureur repasse un col déjà badgé, le joueur ne reçoit pas le badge une deuxième fois.
 
 ### Invariants
 

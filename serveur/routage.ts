@@ -2,6 +2,7 @@
 // on découpe en segments de 100 m, on prend l'altitude à l'IGN (RGE ALTI) et on calcule
 // nous-mêmes pentes, D+ et montées classées. Tout est ensuite figé en base.
 import type { CategorieCol, Parametres } from "../moteur/parametres.ts";
+import { regionDe } from "./regions.ts";
 import type { Itineraire, Segment } from "../moteur/types.ts";
 
 export type LonLat = [number, number];
@@ -194,6 +195,12 @@ export function assembler(
     return seg;
   });
   if (villeArrivee !== null) segments[segments.length - 1].ville = villeArrivee;
+  let regionPrecedente: string | null = null;
+  segments.forEach((seg, i) => {
+    const reg = regionDe(points[i]);
+    if (reg && reg !== regionPrecedente) seg.region = reg;
+    if (reg) regionPrecedente = reg;
+  });
   let dplusM = 0;
   for (let i = 1; i < alt.length; i++) dplusM += Math.max(0, alt[i] - alt[i - 1]);
   return {
