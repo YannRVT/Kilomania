@@ -3,10 +3,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import Constants from "expo-constants";
 import "react-native-url-polyfill/auto";
-import type { Gain, VueEtat, VueProfil } from "../../serveur/jeu.ts";
+import type { ColFermeApercu, Gain, PrevisionHeure, VueEtat, VueMeteo, VueProfil } from "../../serveur/jeu.ts";
 import type { ColEtape, Point, PointTrace } from "../../serveur/routage.ts";
 
-export type { ColEtape, Gain, Point, PointTrace, VueEtat, VueProfil };
+export type { ColEtape, ColFermeApercu, Gain, Point, PointTrace, PrevisionHeure, VueEtat, VueMeteo, VueProfil };
 
 export interface Ville {
   code: string;
@@ -28,6 +28,8 @@ export interface Variante {
   cols: ColEtape[];
   dureeEstimeeMin: number | null;
   arriveePrevue: string | null;
+  prevision: PrevisionHeure[];
+  colsFermes: ColFermeApercu[];
 }
 
 export interface Apercu {
@@ -42,6 +44,8 @@ export interface Apercu {
   cols: ColEtape[];
   dureeEstimeeMin: number | null;
   arriveePrevue: string | null;
+  prevision: PrevisionHeure[];
+  colsFermes: ColFermeApercu[];
 }
 
 export type Aliment = "gel" | "barre";

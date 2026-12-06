@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { chargerParametres } from "../simulateur/parametres.ts";
 import { positionSurTrace } from "../serveur/jeu.ts";
-import { altitudes, assembler, combler, decouper, detecterMontees, distanceM, lambert93, type LonLat, type PointTrace } from "../serveur/routage.ts";
+import { assembler, combler, decouper, detecterMontees, distanceM, lambert93, type LonLat, type PointTrace } from "../serveur/routage.ts";
 
 const p = chargerParametres();
 
@@ -84,27 +84,4 @@ test("position : toujours sur le tracé, au départ à 0 m et à l'arrivée au-d
   assert.ok(Math.abs(milieu[0] - 2.355) < 1e-9 && milieu[1] === 48.85);
   const second = positionSurTrace(pts, 200);
   assert.ok(second[0] === 2.36 && Math.abs(second[1] - 48.855) < 1e-9);
-});
-
-test("altitudes : une erreur passagère de l'IGN (503) est réessayée ; une requête refusée (400) ne l'est pas", async () => {
-  const fetchReel = globalThis.fetch;
-  const statuts: number[] = [];
-  const repondre = (sequence: number[]) => {
-    globalThis.fetch = (async () => {
-      const statut = sequence.shift()!;
-      statuts.push(statut);
-      return new Response(JSON.stringify({ elevations: [120, 130] }), { status: statut });
-    }) as typeof fetch;
-  };
-  try {
-    repondre([503, 200]);
-    assert.deepEqual(await altitudes([[2.35, 48.85], [2.36, 48.85]]), [120, 130]);
-    assert.deepEqual(statuts, [503, 200]);
-    statuts.length = 0;
-    repondre([400, 200]);
-    await assert.rejects(altitudes([[2.35, 48.85], [2.36, 48.85]]), /indisponible \(400\)/);
-    assert.deepEqual(statuts, [400]);
-  } finally {
-    globalThis.fetch = fetchReel;
-  }
 });

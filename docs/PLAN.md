@@ -13,7 +13,7 @@ Décisions durables qui s'appliquent à toutes les phases :
   - *Pourquoi Expo plutôt que Flutter (2 décembre 2026)* : une seule langue, TypeScript, pour l'app, le moteur et les fonctions serveur (types de l'état et de la chronologie partagés) ; test sur iPhone sans passer par l'App Store pendant le développement. L'app ne contient toujours aucune formule de jeu : elle n'importe que les types du moteur.
   - MapLibre et RevenueCat sont des modules natifs, absents d'Expo Go : à partir de la phase 2, on teste avec un *development build* (voir le README, « Tester sur iPhone »).
   - *Serveur de jeu en Node plutôt qu'en fonctions Supabase (3 décembre 2026)* : un serveur HTTP TypeScript (`serveur/`) qui importe `moteur/` tel quel ; Supabase garde l'auth et la base (Postgres + PostGIS). Raison : le routeur GraphHopper est auto-hébergé, et des fonctions hébergées chez Supabase ne joignent pas un routeur local. En production, serveur et routeur se déploient ensemble sur la même machine.
-  - *Altitude par l'API altimétrie de l'IGN (3 décembre 2026)* : RGE ALTI interrogé à la création de l'aperçu, un point tous les 100 m ; pentes, D+ et côtes calculés par nous et figés avec l'étape (aucune donnée IGN à télécharger).
+  - *Altitude par la BD ALTI 25 m stockée sur le serveur (4 décembre 2026, remplace l'API altimétrie de l'IGN retenue le 3 décembre)* : dalles importées une fois (`npm run import-altitudes`, départements couverts par le routeur) et lues localement à la création de l'aperçu, un point tous les 100 m ; pentes, D+ et côtes calculés par nous et figés avec l'étape. Raison : l'API refuse au-delà de 5 requêtes par seconde et par adresse IP, et ses pannes passagères bloquaient la consultation d'étapes dès que plusieurs joueurs jouent en même temps. Le serveur ne dépend plus d'aucun service en ligne pour l'altitude.
 - **Frontières des services tiers** :
   - le routeur fournit uniquement la forme du tracé ;
   - l'altitude, les pentes, le D+ et les catégories de cols viennent de notre traitement (BD ALTI 25 m, segments de 100 m), figés en base ;
@@ -167,13 +167,13 @@ Le joueur choisit entre « le plus court » et « le plus montagneux » quand le
 
 ### Critères d'acceptation
 
-- [ ] **P5-C1** : Un joueur consulte une étape qui a deux variantes, il voit « le plus court » et « le plus montagneux » avec leurs distances et D+ respectifs.
-- [ ] **P5-C2** : Un joueur ajoute 3 étapes en file, il voit les 3 étapes listées dans l'ordre et enchaînées sur la carte.
-- [ ] **P5-C3** : Un joueur tente d'ajouter une 4e étape, il voit un message indiquant la limite de 3.
-- [ ] **P5-C4** : Un joueur change l'étape en cours, il voit le coureur suivre le nouvel itinéraire depuis sa position actuelle, sans perte de pignons.
-- [ ] **P5-C5** : Un joueur tente un nouveau changement moins de 10 minutes après le précédent, il voit le temps restant avant le prochain changement possible.
-- [ ] **P5-C6** : Un coureur arrive sans étape suivante, le joueur voit le statut « repos » et l'énergie remonter lentement.
-- [ ] **P5-C7** : Un joueur supprime une étape de la file, il voit la file mise à jour et la carte redessinée.
+- [x] **P5-C1** : Un joueur consulte une étape qui a deux variantes, il voit « le plus court » et « le plus montagneux » avec leurs distances et D+ respectifs.
+- [x] **P5-C2** : Un joueur ajoute 3 étapes en file, il voit les 3 étapes listées dans l'ordre et enchaînées sur la carte.
+- [x] **P5-C3** : Un joueur tente d'ajouter une 4e étape, il voit un message indiquant la limite de 3.
+- [x] **P5-C4** : Un joueur change l'étape en cours, il voit le coureur suivre le nouvel itinéraire depuis sa position actuelle, sans perte de pignons.
+- [x] **P5-C5** : Un joueur tente un nouveau changement moins de 10 minutes après le précédent, il voit le temps restant avant le prochain changement possible.
+- [x] **P5-C6** : Un coureur arrive sans étape suivante, le joueur voit le statut « repos » et l'énergie remonter lentement.
+- [x] **P5-C7** : Un joueur supprime une étape de la file, il voit la file mise à jour et la carte redessinée.
 
 ### Invariants
 
@@ -196,13 +196,13 @@ En roulant, le coureur gagne des pignons (km, D+, cols, nouvelles villes) et de 
 
 ### Critères d'acceptation
 
-- [ ] **P6-C1** : Un coureur atteint une ville pour la première fois, le joueur voit +20 pignons ; à la deuxième visite, aucun gain de ville.
-- [ ] **P6-C2** : Un coureur franchit un col pour la première fois, le joueur voit le gain plein tarif de sa catégorie ; à un passage suivant, 25 % de ce gain.
-- [ ] **P6-C3** : Un coureur monte un même col une 4e fois dans la journée, le joueur voit qu'aucun pignon de D+ n'est ajouté pour cette montée, alors que les km et l'XP le sont.
-- [ ] **P6-C4** : Un coureur dépasse le seuil d'XP d'un niveau, le joueur voit le nouveau niveau et la vitesse sur le plat augmentée.
-- [ ] **P6-C5** : Un joueur ouvre son Profil, il voit niveau, XP, km et D+ totaux et la liste de ses étapes passées.
-- [ ] **P6-C6** : Un nouveau joueur ouvre son Profil, il voit un historique vide avec une invitation à choisir sa première étape.
-- [ ] **P6-C7** : Un coureur niveau 50 gagne de l'XP, le joueur voit le niveau rester à 50.
+- [x] **P6-C1** : Un coureur atteint une ville pour la première fois, le joueur voit +20 pignons ; à la deuxième visite, aucun gain de ville.
+- [x] **P6-C2** : Un coureur franchit un col pour la première fois, le joueur voit le gain plein tarif de sa catégorie ; à un passage suivant, 25 % de ce gain.
+- [x] **P6-C3** : Un coureur monte un même col une 4e fois dans la journée, le joueur voit qu'aucun pignon de D+ n'est ajouté pour cette montée, alors que les km et l'XP le sont.
+- [x] **P6-C4** : Un coureur dépasse le seuil d'XP d'un niveau, le joueur voit le nouveau niveau et la vitesse sur le plat augmentée.
+- [x] **P6-C5** : Un joueur ouvre son Profil, il voit niveau, XP, km et D+ totaux et la liste de ses étapes passées.
+- [x] **P6-C6** : Un nouveau joueur ouvre son Profil, il voit un historique vide avec une invitation à choisir sa première étape.
+- [x] **P6-C7** : Un coureur niveau 50 gagne de l'XP, le joueur voit le niveau rester à 50.
 
 ### Invariants
 
@@ -226,12 +226,12 @@ La météo générée (fronts, vent, pluie, chaleur, neige en altitude) agit sur
 
 ### Critères d'acceptation
 
-- [ ] **P7-C1** : Un joueur regarde la Carte, il voit une icône indiquant la météo actuelle à la position du coureur (vent et direction, pluie, température).
-- [ ] **P7-C2** : Un joueur consulte une étape, il voit la prévision heure par heure sur les 6 prochaines heures le long de l'itinéraire.
-- [ ] **P7-C3** : Un coureur roule vent de face, le joueur voit une vitesse plus faible qu'au même endroit sans vent.
-- [ ] **P7-C4** : Un joueur consulte une étape qui passe par un col fermé par la neige, il voit un avertissement avant de valider.
-- [ ] **P7-C5** : Deux joueurs sont dans la même zone à la même heure, ils voient la même météo.
-- [ ] **P7-C6** : Le joueur compare la prévision à 6 h et la météo constatée 6 h plus tard, il voit les mêmes conditions.
+- [x] **P7-C1** : Un joueur regarde la Carte, il voit une icône indiquant la météo actuelle à la position du coureur (vent et direction, pluie, température).
+- [x] **P7-C2** : Un joueur consulte une étape, il voit la prévision heure par heure sur les 6 prochaines heures le long de l'itinéraire.
+- [x] **P7-C3** : Un coureur roule vent de face, le joueur voit une vitesse plus faible qu'au même endroit sans vent.
+- [x] **P7-C4** : Un joueur consulte une étape qui passe par un col fermé par la neige, il voit un avertissement avant de valider.
+- [x] **P7-C5** : Deux joueurs sont dans la même zone à la même heure, ils voient la même météo.
+- [x] **P7-C6** : Le joueur compare la prévision à 6 h et la météo constatée 6 h plus tard, il voit les mêmes conditions.
 
 ### Invariants
 

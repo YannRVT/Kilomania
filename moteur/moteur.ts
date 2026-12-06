@@ -3,7 +3,7 @@
 // - Chaque minute est une fonction pure de l'état : avancer de t0 à t2 donne exactement
 //   le même état qu'avancer de t0 à t1 puis de t1 à t2.
 // - appliquer(état, action) vérifie et applique une intention du joueur à l'instant état.t.
-import { facteurMeteo, type SourceMeteo } from "./meteo.ts";
+import { colFerme, facteurMeteo, type SourceMeteo } from "./meteo.ts";
 import { EMPLACEMENTS, type Emplacement, type Parametres } from "./parametres.ts";
 import {
   consoParMetre,
@@ -50,6 +50,7 @@ export function creerCoureur(t: Minute, p: Parametres, decalageHoraireMin = 0): 
     file: [],
     dernierChangementItineraire: null,
     monteeEnCours: null,
+    colFerme: null,
     xp: 0,
     niveau: 1,
     distanceM: 0,
@@ -119,6 +120,7 @@ function deriverStatut(e: EtatCoureur): Statut {
   if (e.debutNuit !== null && e.finNuitPrevue !== null && e.statut === "nuit") return "nuit";
   if (e.fringale) return "fringale";
   if (e.pause) return "pause";
+  if (e.colFerme) return "neige";
   return e.itineraire ? "roule" : "repos";
 }
 
@@ -218,7 +220,24 @@ function demarrerItineraire(e: EtatCoureur, it: Itineraire | null, p: Parametres
   e.segIndex = 0;
   e.segOffsetM = 0;
   e.monteeEnCours = null;
+  e.colFerme = null;
   entrerSegment(e, p);
+}
+
+/**
+ * Col fermé par la neige juste devant le coureur : il est au pied (début du premier segment
+ * de la montée) et le sommet est enneigé à cette minute. Renvoie l'identifiant du col.
+ */
+function colFermeDevant(e: EtatCoureur, ctx: Contexte): string | null {
+  const it = e.itineraire;
+  if (!it || e.segOffsetM !== 0) return null;
+  const seg = it.segments[e.segIndex];
+  const id = seg?.col?.id;
+  if (!id || it.segments[e.segIndex - 1]?.col?.id === id) return null;
+  const sommet = it.segments.slice(e.segIndex).find((s) => s.sommet && s.col?.id === id);
+  if (!sommet) return null;
+  const altitude = sommet.altitude + (sommet.longueurM * sommet.pente) / 100;
+  return colFerme(ctx.meteo, sommet.x, sommet.y, altitude, e.t, ctx.p) ? id : null;
 }
 
 function finirSegment(e: EtatCoureur, p: Parametres, s: Sortie) {
@@ -270,6 +289,12 @@ function rouler(e: EtatCoureur, secondes: number, ctx: Contexte, s: Sortie): { v
     if (e.segOffsetM >= seg.longueurM - 1e-9) {
       finirSegment(e, p, s);
       continue;
+    }
+    const ferme = colFermeDevant(e, ctx);
+    if (ferme) {
+      e.colFerme = ferme;
+      s.evenements.push({ t: e.t, type: "colFerme", id: ferme, itineraire: e.itineraire.id });
+      break;
     }
     const meteo = ctx.meteo(seg.x, seg.y, e.t);
     const fMeteo = facteurMeteo(meteo, seg.cap, p);
@@ -396,6 +421,8 @@ function minute(e: EtatCoureur, ctx: Contexte, s: Sortie) {
   e.barres = e.barres.filter((b) => b.restant > 1e-9);
 
   ravitoAuto(e, p, s);
+  // Au pied d'un col fermé, le coureur repart dès que le col rouvre.
+  if (e.colFerme && colFermeDevant(e, ctx) !== e.colFerme) e.colFerme = null;
   majStatut(e, s);
 
   let vitesseKmh = 0;
@@ -408,6 +435,7 @@ function minute(e: EtatCoureur, ctx: Contexte, s: Sortie) {
     case "fringale":
     case "pause":
     case "repos":
+    case "neige":
       e.energie += p.energie.recupJourParH / 60;
       break;
     case "roule": {

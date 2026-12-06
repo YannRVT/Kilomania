@@ -1,4 +1,4 @@
-// Outils des tests de bout en bout : la vraie pile (serveur de jeu, Supabase en ligne, GraphHopper, IGN).
+// Outils des tests de bout en bout : la vraie pile (serveur de jeu, Supabase en ligne, GraphHopper, altitudes BD ALTI locales).
 // Chaque test crée ses propres comptes et les supprime à la fin.
 import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
@@ -27,14 +27,18 @@ const admin = createClient(env("SUPABASE_URL"), env("SUPABASE_SECRET_KEY"), {
 
 const serveurs: Server[] = [];
 
-/** Serveur de jeu en mémoire, avec l'horloge de test ; routeur réel par défaut. */
-export async function demarrerServeur(urlRouteur = process.env.GRAPHHOPPER_URL ?? "http://localhost:8989"): Promise<string> {
+/**
+ * Serveur de jeu en mémoire, avec l'horloge de test ; routeur réel par défaut.
+ * `surcharges` (« chemin=valeur ») : paramètres de jeu propres à ce serveur (météo forcée, etc.).
+ */
+export async function demarrerServeur(urlRouteur = process.env.GRAPHHOPPER_URL ?? "http://localhost:8989", surcharges: string[] = []): Promise<string> {
   const s = creerServeur({
     supabaseUrl: env("SUPABASE_URL"),
     cleSecrete: env("SUPABASE_SECRET_KEY"),
     clePublique: env("SUPABASE_PUBLISHABLE_KEY"),
     urlRouteur,
     horlogeDeTest: true,
+    surcharges,
   });
   await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok));
   serveurs.push(s);
@@ -144,8 +148,8 @@ export const T0 = Date.parse("2027-04-06T07:00:00Z");
 export const iso = (ms: number) => new Date(ms).toISOString();
 
 /** Joueur créé à `t0` (T0 par défaut, heure de Paris) avec un aperçu vers une ville (code INSEE). */
-export async function joueurAvecApercu(codeVille: string, t0 = T0) {
-  const j = await nouveauCompte();
+export async function joueurAvecApercu(codeVille: string, t0 = T0, base?: string) {
+  const j = await nouveauCompte(base);
   const cree = await j.appel("POST", "/joueur", { pseudo: pseudoUnique(), decalageHoraireMin: 120 }, iso(t0));
   if (cree.statut !== 200) throw new Error(JSON.stringify(cree.corps));
   const apercu = await j.appel("POST", "/etapes/apercu", { ville: codeVille }, iso(t0));

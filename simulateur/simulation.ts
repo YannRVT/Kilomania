@@ -302,7 +302,7 @@ export function debutSimulation(p: Parametres): Minute {
 
 export function simulerProfil(profil: NomProfil, p: Parametres, o: OptionsSimulation): ResultatProfil {
   const t0 = debutSimulation(p);
-  const minutesParStatut: Record<Statut, number> = { roule: 0, fringale: 0, pause: 0, repos: 0, nuit: 0, ferry: 0 };
+  const minutesParStatut: Record<Statut, number> = { roule: 0, fringale: 0, pause: 0, repos: 0, nuit: 0, neige: 0, ferry: 0 };
   const ctx: Contexte = {
     p,
     meteo: creerMeteo(o.graine, p),

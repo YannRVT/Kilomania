@@ -3,6 +3,9 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
+import { join } from "node:path";
+import { creerMeteo } from "../moteur/meteo.ts";
+import { creerAltitudes } from "./altitudes.ts";
 import { chargerParametres } from "../simulateur/parametres.ts";
 import { agir, apercu, creerJoueur, ErreurJeu, profil, retirer, valider, villesProches, vue, type Jeu } from "./jeu.ts";
 
@@ -15,12 +18,23 @@ export interface Options {
   urlRouteur: string;
   /** Autorise l'en-tête x-kilomania-maintenant (tests de bout en bout uniquement). */
   horlogeDeTest: boolean;
+  /** Surcharges de paramètres « chemin=valeur » (tests de bout en bout uniquement). */
+  surcharges?: string[];
+  /** Dossier des dalles d'altitude (npm run import-altitudes). Par défaut : BDALTI_DOSSIER, sinon donnees/bdalti/dalles. */
+  dossierAltitudes?: string;
 }
 
 export function creerServeur(o: Options) {
   const db = createClient(o.supabaseUrl, o.cleSecrete, { auth: { persistSession: false, autoRefreshToken: false } });
-  const p = chargerParametres();
-  const jeu: Jeu = { db, p, urlRouteur: o.urlRouteur };
+  const p = chargerParametres({ surcharges: o.surcharges });
+  // Une seule météo pour tout le monde : même zone et même heure, même temps pour tous les joueurs.
+  const jeu: Jeu = {
+    db,
+    p,
+    urlRouteur: o.urlRouteur,
+    meteo: creerMeteo(p.meteo.graineServeur, p),
+    altitudes: creerAltitudes(o.dossierAltitudes ?? process.env.BDALTI_DOSSIER ?? join(RACINE, "donnees/bdalti/dalles")),
+  };
   const jetons = new Map<string, { id: string; expire: number }>();
 
   async function joueur(req: IncomingMessage): Promise<string> {
