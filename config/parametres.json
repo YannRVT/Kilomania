@@ -76,7 +76,11 @@
     "ecartAccrocheMaxM": 1500,
     "dureeEstimeeMaxH": 96,
     "chronologieH": 6,
-    "chronologiePasMin": 5
+    "chronologiePasMin": 5,
+    "variantesMax": 3,
+    "varianteDplusMinPct": 15,
+    "varianteDplusMinM": 50,
+    "bifurcationMin": 10
   },
   "cols": {
     "penteMinPct": 3,

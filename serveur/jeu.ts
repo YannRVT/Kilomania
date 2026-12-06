@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { SourceMeteo } from "../moteur/meteo.ts";
 import { appliquer, avancer, chronologie, nouveauCoureur, transactionsDeDepart, type Action, type Contexte, type Refus } from "../moteur/moteur.ts";
 import type { Parametres } from "../moteur/parametres.ts";
+import { fileMax } from "../moteur/regles.ts";
 import type { EtatCoureur, Evenement, Itineraire, Minute, Statut, Transaction } from "../moteur/types.ts";
 import {
   altitudes,
@@ -57,7 +58,12 @@ interface LigneCoureur {
 interface LigneEtape {
   id: string;
   coureur_id: string;
-  statut: "apercu" | "en_cours" | "terminee" | "abandonnee";
+  statut: "apercu" | "en_cours" | "en_file" | "terminee" | "abandonnee";
+  rang: number | null;
+  mode: "remplacer" | "file";
+  base_id: string | null;
+  pivot_m: number | null;
+  variante: string | null;
   depart_lon: number;
   depart_lat: number;
   arrivee_code: string | null;
@@ -128,6 +134,8 @@ interface Charge {
   pseudo: string;
   coureur: LigneCoureur;
   etape: LigneEtape | null;
+  /** Étapes en attente, dans l'ordre : chacune part de l'arrivée de la précédente. */
+  file: LigneEtape[];
 }
 
 async function lire(j: Jeu, joueurId: string): Promise<Charge> {
@@ -137,11 +145,21 @@ async function lire(j: Jeu, joueurId: string): Promise<Charge> {
   ) as { pseudo: string; coureurs: LigneCoureur | LigneCoureur[] | null } | null;
   const coureur = Array.isArray(joueur?.coureurs) ? joueur.coureurs[0] : joueur?.coureurs;
   if (!joueur || !coureur) throw new ErreurJeu(404, "sans_joueur", "Choisis d'abord un pseudo.");
-  const etape = verifier(
-    await j.db.from("etapes").select("*").eq("coureur_id", coureur.id).eq("statut", "en_cours").maybeSingle(),
-    "Lecture de l'étape",
-  ) as LigneEtape | null;
-  return { pseudo: joueur.pseudo, coureur, etape };
+  const lignes = verifier(
+    await j.db
+      .from("etapes")
+      .select("*")
+      .eq("coureur_id", coureur.id)
+      .in("statut", ["en_cours", "en_file"])
+      .order("rang", { ascending: true, nullsFirst: true }),
+    "Lecture des étapes",
+  ) as LigneEtape[];
+  return {
+    pseudo: joueur.pseudo,
+    coureur,
+    etape: lignes.find((l) => l.statut === "en_cours") ?? null,
+    file: lignes.filter((l) => l.statut === "en_file"),
+  };
 }
 
 /** Avance le coureur jusqu'à t et persiste (verrou optimiste, une seconde tentative si conflit). */
@@ -166,10 +184,16 @@ async function persister(
 ): Promise<Charge | null> {
   let { lon, lat } = c.coureur;
   let etape = c.etape;
-  const arrivee = etape && evenements.some((e) => e.type === "arrivee" && e.itineraire === etape!.id);
-  if (etape && arrivee) {
+  const file = [...c.file];
+  // Arrivées pendant l'intervalle : l'étape se termine, la suivante de la file démarre là.
+  const passages: { fin: LigneEtape; suivante: LigneEtape | null; distanceM: number; t: Minute }[] = [];
+  for (const ev of evenements) {
+    if (ev.type !== "arrivee" || !etape || ev.itineraire !== etape.id) continue;
+    const suivante = file.shift() ?? null;
+    passages.push({ fin: etape, suivante, distanceM: ev.distanceM, t: ev.t });
     // Arrêté au bout du tracé (le point routier le plus proche de la ville) : toujours sur le tracé.
     [lon, lat] = etape.points.at(-1)!;
+    etape = suivante && { ...suivante, statut: "en_cours", rang: null, debut_distance_m: ev.distanceM };
   }
   const maj = verifier(
     await j.db
@@ -182,11 +206,18 @@ async function persister(
   );
   if (!maj?.length) return null;
   await enregistrerTransactions(j, c.coureur.id, transactions);
-  if (etape && arrivee) {
-    verifier(await j.db.from("etapes").update({ statut: "terminee" }).eq("id", etape.id), "Clôture de l'étape");
-    etape = null;
+  for (const p of passages) {
+    verifier(await j.db.from("etapes").update({ statut: "terminee" }).eq("id", p.fin.id), "Clôture de l'étape");
+    if (p.suivante)
+      verifier(
+        await j.db
+          .from("etapes")
+          .update({ statut: "en_cours", rang: null, debut_distance_m: p.distanceM, valide_le: iso(p.t) })
+          .eq("id", p.suivante.id),
+        "Départ de l'étape suivante",
+      );
   }
-  return { pseudo: c.pseudo, coureur: { ...c.coureur, etat, version: c.coureur.version + 1, lon, lat }, etape };
+  return { pseudo: c.pseudo, coureur: { ...c.coureur, etat, version: c.coureur.version + 1, lon, lat }, etape, file };
 }
 
 /**
@@ -224,15 +255,20 @@ function parcouruSurEtape(etape: LigneEtape, etat: EtatCoureur): number {
 
 /** Simule jusqu'à l'arrivée de l'itinéraire `id` ; renvoie la minute d'arrivée ou null au-delà de l'horizon. */
 function arriveePrevue(j: Jeu, etat: EtatCoureur, id: string): Minute | null {
+  return arriveesPrevues(j, etat, [id]).get(id) ?? null;
+}
+
+/** Une seule simulation pour toutes les étapes demandées (étape en cours et file) : minute d'arrivée de chacune. */
+function arriveesPrevues(j: Jeu, etat: EtatCoureur, ids: string[]): Map<string, Minute> {
   const horizon = etat.t + j.p.etapes.dureeEstimeeMaxH * 60;
-  let arrivee: Minute | null = null;
+  const res = new Map<string, Minute>();
   let e = etat;
-  while (arrivee === null && e.t < horizon) {
+  while (res.size < ids.length && e.t < horizon) {
     const r = avancer(e, Math.min(horizon, e.t + 360), ctx(j));
-    arrivee = r.evenements.find((x) => x.type === "arrivee" && x.itineraire === id)?.t ?? null;
+    for (const x of r.evenements) if (x.type === "arrivee" && ids.includes(x.itineraire)) res.set(x.itineraire, x.t);
     e = r.etat;
   }
-  return arrivee;
+  return res;
 }
 
 export interface VueEtat {
@@ -261,6 +297,17 @@ export interface VueEtat {
     cols: ColEtape[];
     arriveePrevue: string | null;
   };
+  /** Étapes en file, dans l'ordre ; chacune part de l'arrivée de la précédente. */
+  file: {
+    id: string;
+    arrivee: { code: string | null; nom: string; lon: number; lat: number };
+    distanceM: number;
+    dplusM: number;
+    points: PointTrace[];
+    arriveePrevue: string | null;
+  }[];
+  /** Taille maximale de la file et attente avant le prochain changement d'itinéraire (0 : possible). */
+  itineraire: { fileMax: number; prochainChangementDansMin: number };
   /** Points tous les 5 min : l'app interpole la distance sur le tracé, sans formule de jeu. */
   chronologie: { t: string; parcouruM: number; energie: number; estomac: number; vitesseKmh: number; statut: Statut }[];
   /** Nuit et pause : heures locales en minutes depuis minuit (heure du téléphone). */
@@ -307,7 +354,10 @@ function construireVue(j: Jeu, c: Charge): VueEtat {
     vitesseKmh: Math.round(x.vitesseKmh * 10) / 10,
     statut: x.statut,
   }));
-  const prevue = etape ? arriveePrevue(j, etat, etape.id) : null;
+  const arrivees = arriveesPrevues(j, etat, [...(etape ? [etape.id] : []), ...c.file.map((f) => f.id)]);
+  const prevue = etape ? (arrivees.get(etape.id) ?? null) : null;
+  const d = etat.dernierChangementItineraire;
+  const attente = d === null ? 0 : Math.max(0, j.p.itineraire.delaiChangementMin - (etat.t - d));
   return {
     maintenant: iso(etat.t),
     joueur: { pseudo: c.pseudo },
@@ -333,6 +383,15 @@ function construireVue(j: Jeu, c: Charge): VueEtat {
       cols: etape.cols,
       arriveePrevue: prevue === null ? null : iso(prevue),
     },
+    file: c.file.map((f) => ({
+      id: f.id,
+      arrivee: { code: f.arrivee_code, nom: f.arrivee_nom, lon: f.arrivee_lon, lat: f.arrivee_lat },
+      distanceM: f.distance_m,
+      dplusM: Math.round(f.dplus_m),
+      points: f.points,
+      arriveePrevue: arrivees.has(f.id) ? iso(arrivees.get(f.id)!) : null,
+    })),
+    itineraire: { fileMax: fileMax(etat.villesVisitees.length, j.p), prochainChangementDansMin: attente },
     chronologie: chrono,
     nuit: infosNuit(j, etat),
     ravito: { estomacCapacite: j.p.estomac.capacite, digestionParH: j.p.estomac.digestionParH, gel: { ...j.p.ravito.gel }, barre: { ...j.p.ravito.barre } },
@@ -346,9 +405,9 @@ export async function vue(j: Jeu, joueurId: string, t: Minute): Promise<VueEtat>
 // ---------------------------------------------------------------------------
 // Choix d'étape
 
-export async function villesProches(j: Jeu, joueurId: string, t: Minute) {
+export async function villesProches(j: Jeu, joueurId: string, t: Minute, mode: Mode = "remplacer") {
   const c = await charger(j, joueurId, t);
-  const ici = position(c);
+  const ici = branchement(j, c, mode).depart;
   const { distanceMinKm, distanceMaxKm, villePopulationMin } = j.p.etapes;
   const villes = verifier(
     await j.db.rpc("villes_autour", {
@@ -383,10 +442,18 @@ function lireDestination(corps: unknown): Destination {
   throw new ErreurJeu(400, "destination", "Indique une ville (code) ou un point (lon, lat).");
 }
 
+function lireMode(corps: unknown, c: Charge): Mode {
+  const m = (corps as { mode?: unknown } | null)?.mode;
+  if (m === undefined) return "remplacer";
+  if (m === "remplacer" || m === "file") return m;
+  throw new ErreurJeu(400, "mode", "Mode inconnu : « remplacer » ou « file ».");
+}
+
 export async function apercu(j: Jeu, joueurId: string, corps: unknown, t: Minute) {
   const dest = lireDestination(corps);
   const c = await charger(j, joueurId, t);
-  const depart = position(c);
+  const mode = lireMode(corps, c);
+  const { depart, base, pivotM } = branchement(j, c, mode);
   let arrivee: { code: string | null; nom: string; lon: number; lat: number };
   if ("ville" in dest) {
     const v = verifier(
@@ -408,50 +475,68 @@ export async function apercu(j: Jeu, joueurId: string, corps: unknown, t: Minute
       `Une étape va de ${distanceMinKm} à ${distanceMaxKm} km à vol d'oiseau (ici ${Math.round(volOiseau / 1000)} km).`,
     );
 
-  const calcul = await calculerEtape(j, depart, arrivee);
-  // Durée estimée : on rejoue le moteur sur une copie de l'état avec cette étape.
-  const id = crypto.randomUUID();
-  calcul.itineraire.id = id;
-  const essai = appliquer(c.coureur.etat, { type: "choisirEtape", itineraire: calcul.itineraire }, ctx(j));
-  if (essai.refus) throw new ErreurJeu(409, essai.refus.code, essai.refus.message);
-  const fin = arriveePrevue(j, essai.etat, id);
+  const variantes = await calculerVariantes(j, depart, arrivee);
   const etat = c.coureur.etat;
-  const dureeMin = fin === null ? j.p.etapes.dureeEstimeeMaxH * 60 : fin - etat.t;
-
+  // Pour l'estimation, on ignore la limite de changement (elle est vérifiée à la validation).
+  const libre: EtatCoureur = { ...etat, dernierChangementItineraire: null };
   const ancien = new Date(Date.now() - 3600_000).toISOString();
   await j.db.from("etapes").delete().eq("coureur_id", c.coureur.id).eq("statut", "apercu").lt("cree_le", ancien);
-  verifier(
-    await j.db.from("etapes").insert({
+
+  const reponses = [];
+  for (const brut of variantes) {
+    const id = crypto.randomUUID();
+    brut.itineraire.id = id;
+    const calcul = (mode === "remplacer" && base && pivotM !== null ? raccorder(etat, base, pivotM, brut) : null) ?? brut;
+    // Durée estimée : on rejoue le moteur sur une copie de l'état avec cette étape.
+    const action: Action =
+      mode === "file" && base ? { type: "mettreEnFile", itineraire: calcul.itineraire } : { type: "choisirEtape", itineraire: calcul.itineraire, file: [] };
+    const essai = appliquer(libre, action, ctx(j));
+    if (essai.refus) throw refusVersErreur(essai.refus);
+    const fin = arriveePrevue(j, essai.etat, id);
+    // En file, la durée court depuis l'arrivée de l'étape précédente.
+    const debut = mode === "file" && base ? (arriveesPrevues(j, etat, [base.id]).get(base.id) ?? etat.t) : etat.t;
+    const dureeMin = fin === null ? j.p.etapes.dureeEstimeeMaxH * 60 : fin - debut;
+    verifier(
+      await j.db.from("etapes").insert({
+        id,
+        coureur_id: c.coureur.id,
+        statut: "apercu",
+        mode,
+        base_id: base?.id ?? null,
+        pivot_m: mode === "remplacer" ? pivotM : null,
+        variante: brut.variante,
+        depart_lon: depart.lon,
+        depart_lat: depart.lat,
+        arrivee_code: arrivee.code,
+        arrivee_nom: arrivee.nom,
+        arrivee_lon: arrivee.lon,
+        arrivee_lat: arrivee.lat,
+        // La route seule ; le raccord éventuel est recalculé à la validation, depuis la position du moment.
+        distance_m: brut.distanceM,
+        dplus_m: brut.dplusM,
+        points: brut.points,
+        itineraire: brut.itineraire,
+        cols: brut.cols,
+        duree_estimee_min: dureeMin,
+        trace: `SRID=4326;LINESTRING(${brut.points.map((q) => `${q[0]} ${q[1]}`).join(",")})`,
+      }),
+      "Enregistrement de l'aperçu",
+    );
+    reponses.push({
       id,
-      coureur_id: c.coureur.id,
-      statut: "apercu",
-      depart_lon: depart.lon,
-      depart_lat: depart.lat,
-      arrivee_code: arrivee.code,
-      arrivee_nom: arrivee.nom,
-      arrivee_lon: arrivee.lon,
-      arrivee_lat: arrivee.lat,
-      distance_m: calcul.distanceM,
-      dplus_m: calcul.dplusM,
+      variante: brut.variante,
+      depart,
+      arrivee,
+      distanceM: calcul.distanceM,
+      dplusM: Math.round(calcul.dplusM),
       points: calcul.points,
-      itineraire: calcul.itineraire,
       cols: calcul.cols,
-      duree_estimee_min: dureeMin,
-      trace: `SRID=4326;LINESTRING(${calcul.points.map((q) => `${q[0]} ${q[1]}`).join(",")})`,
-    }),
-    "Enregistrement de l'aperçu",
-  );
-  return {
-    id,
-    depart,
-    arrivee,
-    distanceM: calcul.distanceM,
-    dplusM: Math.round(calcul.dplusM),
-    points: calcul.points,
-    cols: calcul.cols,
-    dureeEstimeeMin: dureeMin,
-    arriveePrevue: fin === null ? null : iso(fin),
-  };
+      dureeEstimeeMin: dureeMin,
+      arriveePrevue: fin === null ? null : iso(fin),
+    });
+  }
+  // La première variante (la plus courte) au premier niveau, comme avant les variantes.
+  return { ...reponses[0], mode, variantes: reponses };
 }
 
 async function coordVille(j: Jeu, code: string): Promise<Point> {
@@ -460,28 +545,44 @@ async function coordVille(j: Jeu, code: string): Promise<Point> {
   return r[0];
 }
 
-async function calculerEtape(
+/** Calcule les variantes d'une étape : « le plus court », et « le plus montagneux » s'il grimpe nettement plus. */
+async function calculerVariantes(
   j: Jeu,
   depart: Point,
   arrivee: { code: string | null; lon: number; lat: number },
-): Promise<CalculEtape> {
-  let trace;
+): Promise<(CalculEtape & { variante: string })[]> {
+  let traces;
   try {
-    trace = await tracer(j.urlRouteur, depart, arrivee);
+    traces = await tracer(j.urlRouteur, depart, arrivee, j.p.etapes.variantesMax);
   } catch (e) {
     if (e instanceof Inaccessible) throw new ErreurJeu(422, "inaccessible", "Cette destination est inaccessible à vélo.");
     throw new ErreurJeu(503, "routeur", "Le calcul d'itinéraire est indisponible. Réessaie dans un instant.");
   }
-  if (trace.accroches[1] > j.p.etapes.ecartAccrocheMaxM)
+  if (traces[0].accroches[1] > j.p.etapes.ecartAccrocheMaxM)
     throw new ErreurJeu(422, "inaccessible", "Cette destination est inaccessible à vélo : aucune route cyclable à proximité.");
-  const { points, longueurs } = decouper(trace.coordonnees, j.p.etapes.segmentM);
+  const calculs = await Promise.all(traces.map((tr) => calculerEtape(j, tr.coordonnees, arrivee.code)));
+  const court = calculs.reduce((a, b) => (b.distanceM < a.distanceM ? b : a));
+  const montagneux = calculs.reduce((a, b) => (b.dplusM > a.dplusM ? b : a));
+  const { varianteDplusMinPct, varianteDplusMinM } = j.p.etapes;
+  const variantes = [{ ...court, variante: "le plus court" }];
+  if (
+    montagneux !== court &&
+    montagneux.dplusM >= court.dplusM * (1 + varianteDplusMinPct / 100) &&
+    montagneux.dplusM - court.dplusM >= varianteDplusMinM
+  )
+    variantes.push({ ...montagneux, variante: "le plus montagneux" });
+  return variantes;
+}
+
+async function calculerEtape(j: Jeu, coordonnees: LonLat[], codeArrivee: string | null): Promise<CalculEtape> {
+  const { points, longueurs } = decouper(coordonnees, j.p.etapes.segmentM);
   let alt: number[];
   try {
     alt = await altitudes(points);
   } catch {
     throw new ErreurJeu(503, "altitude", "Le service d'altitude de l'IGN est indisponible. Réessaie dans un instant.");
   }
-  const brouillon = assembler("brouillon", points, longueurs, alt, arrivee.code ?? "point", [], j.p);
+  const brouillon = assembler("brouillon", points, longueurs, alt, codeArrivee ?? "point", [], j.p);
   const noms = await Promise.all(
     brouillon.cols.map(async (col) => {
       const [lat, lon] = col.id.slice(4).split(",").map(Number);
@@ -489,7 +590,71 @@ async function calculerEtape(
       return v[0] ? `Côte de ${v[0].nom}` : "Côte";
     }),
   );
-  return assembler("brouillon", points, longueurs, alt, arrivee.code ?? "point", noms, j.p);
+  return assembler("brouillon", points, longueurs, alt, codeArrivee ?? "point", noms, j.p);
+}
+
+// ---------------------------------------------------------------------------
+// Branchement : d'où part une nouvelle étape
+
+type Mode = "remplacer" | "file";
+
+interface Branchement {
+  depart: Point;
+  /** Étape sur laquelle on se branche : l'étape en cours (remplacer) ou la dernière de la file. */
+  base: LigneEtape | null;
+  /** Remplacer en roulant : distance sur l'étape en cours où le nouvel itinéraire bifurque. */
+  pivotM: number | null;
+}
+
+function branchement(j: Jeu, c: Charge, mode: Mode): Branchement {
+  const etat = c.coureur.etat;
+  if (mode === "file") {
+    const base = c.file.at(-1) ?? c.etape;
+    if (!base) return { depart: position(c), base: null, pivotM: null };
+    const max = fileMax(etat.villesVisitees.length, j.p);
+    if (c.etape && c.file.length >= max)
+      throw new ErreurJeu(409, "file", `File pleine : ${max} étapes au maximum. Retire une étape pour en ajouter une autre.`);
+    const [lon, lat] = base.points.at(-1)!;
+    return { depart: { lon, lat }, base, pivotM: null };
+  }
+  if (!c.etape) return { depart: position(c), base: null, pivotM: null };
+  // Le coureur roule pendant que le joueur regarde l'aperçu : on bifurque un peu plus loin sur sa route,
+  // au premier point du tracé qu'il n'aura pas dépassé dans `bifurcationMin` minutes.
+  const dans = avancer(etat, etat.t + j.p.etapes.bifurcationMin, ctx(j)).etat;
+  const plusLoin = Math.min(c.etape.distance_m, dans.distanceM - (c.etape.debut_distance_m ?? etat.distanceM));
+  const pts = c.etape.points;
+  const k = Math.max(etat.segIndex + 1, pts.findIndex((q) => q[3] >= plusLoin - 1e-6));
+  const q = pts[Math.min(k, pts.length - 1)];
+  return { depart: { lon: q[0], lat: q[1] }, base: c.etape, pivotM: q[3] };
+}
+
+/**
+ * Itinéraire complet d'une étape qui remplace l'étape en cours en roulant : le morceau de route actuelle
+ * entre le coureur et la bifurcation, puis la nouvelle route. Null si le coureur a dépassé la bifurcation.
+ */
+function raccorder(etat: EtatCoureur, base: LigneEtape, pivotM: number, calcul: CalculEtape): CalculEtape | null {
+  const pts = base.points;
+  const k = pts.findIndex((q) => Math.abs(q[3] - pivotM) < 1e-6);
+  if (k < 0 || etat.itineraire?.id !== base.id || etat.segIndex >= k) return null;
+  const segs = base.itineraire.segments.slice(etat.segIndex, k).map((sg) => ({ ...sg }));
+  segs[0].longueurM -= etat.segOffsetM;
+  const debut = pts[etat.segIndex][3] + etat.segOffsetM;
+  const [lon0, lat0] = positionSurTrace(pts, debut);
+  const raccord: PointTrace[] = [[lon0, lat0, pts[etat.segIndex][2], 0]];
+  for (let i = etat.segIndex + 1; i <= k; i++) raccord.push([pts[i][0], pts[i][1], pts[i][2], pts[i][3] - debut]);
+  // Longueur exacte du raccord = somme des segments du moteur (distance annoncée = distance parcourue).
+  const l = segs.reduce((a, sg) => a + sg.longueurM, 0);
+  raccord[raccord.length - 1][3] = l;
+  let dplus = 0;
+  for (let i = 1; i < raccord.length; i++) dplus += Math.max(0, raccord[i][2] - raccord[i - 1][2]);
+  return {
+    ...calcul,
+    points: [...raccord, ...calcul.points.slice(1).map((q): PointTrace => [q[0], q[1], q[2], q[3] + l])],
+    distanceM: l + calcul.distanceM,
+    dplusM: dplus + calcul.dplusM,
+    itineraire: { id: calcul.itineraire.id, segments: [...segs, ...calcul.itineraire.segments] },
+    cols: calcul.cols.map((col) => ({ ...col, sommetM: col.sommetM + Math.round(l) })),
+  };
 }
 
 export async function valider(j: Jeu, joueurId: string, etapeId: string, t: Minute) {
@@ -500,20 +665,79 @@ export async function valider(j: Jeu, joueurId: string, etapeId: string, t: Minu
   ) as LigneEtape | null;
   if (!e) throw new ErreurJeu(404, "etape_inconnue", "Étape introuvable.");
   if (e.statut !== "apercu") throw new ErreurJeu(409, "deja_validee", "Cette étape a déjà été validée.");
+  const etat = c.coureur.etat;
+  const perime = () => new ErreurJeu(409, "apercu_perime", "Ton coureur a avancé depuis l'aperçu : recalcule l'étape.");
+  const brut: CalculEtape = {
+    points: e.points,
+    distanceM: e.distance_m,
+    dplusM: e.dplus_m,
+    itineraire: e.itineraire,
+    cols: e.cols,
+  };
   const ici = position(c);
-  if (distanceM([ici.lon, ici.lat], [e.depart_lon, e.depart_lat]) > 200)
-    throw new ErreurJeu(409, "apercu_perime", "Ton coureur a avancé depuis l'aperçu : recalcule l'étape.");
-  const r = appliquer(c.coureur.etat, { type: "choisirEtape", itineraire: e.itineraire }, ctx(j));
+
+  if (e.mode === "file" && e.base_id) {
+    // L'étape doit toujours partir de la fin de la chaîne : rien n'a changé dans la file entre-temps.
+    const base = c.file.at(-1) ?? c.etape;
+    if (base?.id !== e.base_id) throw perime();
+    const r = appliquer(etat, { type: "mettreEnFile", itineraire: e.itineraire }, ctx(j));
+    if (r.refus) throw refusVersErreur(r.refus);
+    await ecrireCoureur(j, c, r.etat, ici, r.transactions);
+    const rang = (c.file.at(-1)?.rang ?? 0) + 1;
+    verifier(await j.db.from("etapes").update({ statut: "en_file", rang }).eq("id", e.id), "Mise en file");
+    return vue(j, joueurId, t);
+  }
+
+  let calcul = brut;
+  if (e.base_id) {
+    if (c.etape?.id !== e.base_id || e.pivot_m === null) throw perime();
+    calcul = raccorder(etat, c.etape, Number(e.pivot_m), brut) ?? (() => { throw perime(); })();
+  } else if (distanceM([ici.lon, ici.lat], [e.depart_lon, e.depart_lat]) > 200) throw perime();
+
+  // Changer l'étape en cours vide la file : les étapes suivantes partaient de l'ancienne arrivée.
+  const r = appliquer(etat, { type: "choisirEtape", itineraire: calcul.itineraire, file: [] }, ctx(j));
   if (r.refus) throw refusVersErreur(r.refus);
   await ecrireCoureur(j, c, r.etat, ici, r.transactions);
-  if (c.etape)
-    verifier(await j.db.from("etapes").update({ statut: "abandonnee" }).eq("id", c.etape.id), "Abandon de l'étape");
+  const abandon = [...(c.etape ? [c.etape.id] : []), ...c.file.map((f) => f.id)];
+  if (abandon.length)
+    verifier(await j.db.from("etapes").update({ statut: "abandonnee", rang: null }).in("id", abandon), "Abandon des étapes");
   verifier(
     await j.db
       .from("etapes")
-      .update({ statut: "en_cours", debut_distance_m: c.coureur.etat.distanceM, valide_le: new Date(t * 60_000).toISOString() })
+      .update({
+        statut: "en_cours",
+        debut_distance_m: etat.distanceM,
+        valide_le: iso(t),
+        distance_m: calcul.distanceM,
+        dplus_m: calcul.dplusM,
+        points: calcul.points,
+        itineraire: calcul.itineraire,
+        cols: calcul.cols,
+        depart_lon: ici.lon,
+        depart_lat: ici.lat,
+      })
       .eq("id", e.id),
     "Validation de l'étape",
+  );
+  return vue(j, joueurId, t);
+}
+
+/** Retire une étape de la file, et celles qui la suivent (elles partaient de son arrivée). */
+export async function retirer(j: Jeu, joueurId: string, etapeId: string, t: Minute) {
+  const c = await charger(j, joueurId, t);
+  const i = c.file.findIndex((f) => f.id === etapeId);
+  if (i < 0) {
+    if (c.etape?.id === etapeId)
+      throw new ErreurJeu(409, "etape_en_cours", "C'est l'étape en cours : choisis plutôt une autre étape pour la remplacer.");
+    throw new ErreurJeu(404, "etape_inconnue", "Cette étape n'est pas dans ta file.");
+  }
+  const garde = c.file.slice(0, i);
+  const r = appliquer(c.coureur.etat, { type: "remplacerFile", file: garde.map((f) => f.itineraire) }, ctx(j));
+  if (r.refus) throw refusVersErreur(r.refus);
+  await ecrireCoureur(j, c, r.etat, position(c), r.transactions);
+  verifier(
+    await j.db.from("etapes").update({ statut: "abandonnee", rang: null }).in("id", c.file.slice(i).map((f) => f.id)),
+    "Retrait de la file",
   );
   return vue(j, joueurId, t);
 }

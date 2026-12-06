@@ -178,3 +178,28 @@ export const action = (j: Joueur, corps: unknown, t: number) => j.appel("POST", 
 
 /** Heure de Paris (UTC+2 en avril 2027) → instant UTC en ms, le jour de T0 (+ `jours`). */
 export const heureParis = (h: number, min = 0, jours = 0) => Date.parse("2027-04-06T00:00:00Z") + ((h - 2) * 60 + min) * 60_000 + jours * 86_400_000;
+
+/** Ajoute une étape en file vers une ville ; renvoie l'aperçu (validé si `valider`). */
+export async function enFile(j: Joueur, ville: string, t: number) {
+  const a = await j.appel("POST", "/etapes/apercu", { ville, mode: "file" }, iso(t));
+  if (a.statut !== 200) return a;
+  return j.appel("POST", `/etapes/${a.corps.id}/valider`, undefined, iso(t));
+}
+
+export const VERSAILLES = "78646";
+export const RAMBOUILLET = "78517";
+export const CHARTRES = "28085";
+export const DREUX = "28134";
+export const EVREUX = "27229";
+
+/** Coureur parti vers Versailles à T0, avec une file vers Rambouillet, Chartres et Dreux. */
+export async function coureurAvecFile() {
+  const { j, apercu } = await joueurAvecApercu(VERSAILLES);
+  if (apercu.statut !== 200) throw new Error(JSON.stringify(apercu.corps));
+  await j.appel("POST", `/etapes/${apercu.corps.id}/valider`, undefined, iso(T0));
+  for (const v of [RAMBOUILLET, CHARTRES, DREUX]) {
+    const r = await enFile(j, v, T0);
+    if (r.statut !== 200) throw new Error(`${v} : ${JSON.stringify(r.corps)}`);
+  }
+  return j;
+}
