@@ -9,8 +9,9 @@ Décisions durables qui s'appliquent à toutes les phases :
 - **Autorité serveur** : l'app n'envoie que des intentions (choisir une étape, mettre en file, changer d'itinéraire, manger, mettre en pause, reprendre, régler le coucher, réveiller). Le serveur vérifie, calcule et renvoie l'état du coureur et une **chronologie** d'environ 6 h (heure, position, énergie, vitesse, statut) que l'app anime. L'app ne contient aucune formule de jeu. L'horloge de référence est celle du serveur.
 - **Simulation paresseuse** : l'état est avancé jusqu'à « maintenant » seulement à la demande (ouverture, action, classement, notification). Aucune boucle par joueur.
 - **Moteur unique** : un seul moteur de jeu en TypeScript, utilisé par le simulateur d'équilibrage et par les fonctions serveur. Déterministe : même état de départ + même graine météo = même chronologie.
-- **Stack** : app React Native avec Expo (Android, iOS), en TypeScript, avec carte MapLibre ; Supabase (auth, Postgres + PostGIS) et un serveur de jeu Node en TypeScript ; routeur vélo auto-hébergé (GraphHopper par défaut) ; RevenueCat pour les achats ; Firebase Cloud Messaging pour le push.
+- **Stack** : app React Native avec Expo (Android, iOS), en TypeScript, avec carte MapLibre ; Supabase (auth, Postgres + PostGIS) et un serveur de jeu Node en TypeScript ; routeur vélo auto-hébergé (GraphHopper par défaut) ; RevenueCat pour les achats ; service push d'Expo pour les notifications.
   - *Pourquoi Expo plutôt que Flutter (2 décembre 2026)* : une seule langue, TypeScript, pour l'app, le moteur et les fonctions serveur (types de l'état et de la chronologie partagés) ; test sur iPhone sans passer par l'App Store pendant le développement. L'app ne contient toujours aucune formule de jeu : elle n'importe que les types du moteur.
+  - *Push Expo plutôt que Firebase Cloud Messaging en direct (5 décembre 2026)* : le serveur poste à l'API push d'Expo, qui passe par FCM sur Android et par APNs sur iPhone. Un seul format de jeton pour les deux plateformes, sans compte de service Firebase sur le serveur ; il faut un projet EAS (identifiant dans `EXPO_PUBLIC_EAS_PROJECT_ID`).
   - MapLibre et RevenueCat sont des modules natifs, absents d'Expo Go : à partir de la phase 2, on teste avec un *development build* (voir le README, « Tester sur iPhone »).
   - *Serveur de jeu en Node plutôt qu'en fonctions Supabase (3 décembre 2026)* : un serveur HTTP TypeScript (`serveur/`) qui importe `moteur/` tel quel ; Supabase garde l'auth et la base (Postgres + PostGIS). Raison : le routeur GraphHopper est auto-hébergé, et des fonctions hébergées chez Supabase ne joignent pas un routeur local. En production, serveur et routeur se déploient ensemble sur la même machine.
   - *Altitude par la BD ALTI 25 m stockée sur le serveur (4 décembre 2026, remplace l'API altimétrie de l'IGN retenue le 3 décembre)* : dalles importées une fois (`npm run import-altitudes`, départements couverts par le routeur) et lues localement à la création de l'aperçu, un point tous les 100 m ; pentes, D+ et côtes calculés par nous et figés avec l'étape. Raison : l'API refuse au-delà de 5 requêtes par seconde et par adresse IP, et ses pannes passagères bloquaient la consultation d'étapes dès que plusieurs joueurs jouent en même temps. Le serveur ne dépend plus d'aucun service en ligne pour l'altitude.
@@ -255,15 +256,15 @@ Le serveur programme les notifications à partir de la chronologie, avec trois n
 
 ### Critères d'acceptation
 
-- [ ] **P8-C1** : Le coureur passe sous 30 % d'énergie, le joueur reçoit une notification « énergie basse ».
-- [ ] **P8-C2** : Le coureur tombe en fringale, le joueur reçoit une notification, même s'il en a déjà reçu 6 de fierté dans la journée.
-- [ ] **P8-C3** : Le coureur arrive sans étape suivante, le joueur reçoit une notification.
-- [ ] **P8-C4** : Le coureur franchit un col HC, le joueur reçoit une notification de fierté ; au-delà de 6 dans la journée, il n'en reçoit plus.
-- [ ] **P8-C5** : Le coureur passe 3 cols mineurs et 2 villes, le joueur reçoit un seul résumé (« 3 cols et 2 villes depuis… »).
-- [ ] **P8-C6** : Un événement survient pendant la nuit du joueur, il ne reçoit rien la nuit et voit un résumé au réveil.
-- [ ] **P8-C7** : Deux événements du même type surviennent à 20 minutes d'écart, le joueur ne reçoit qu'une notification.
-- [ ] **P8-C8** : Un joueur désactive les notifications de col, il n'en reçoit plus.
-- [ ] **P8-C9** : Le joueur mange un gel avant le passage sous 30 %, il ne reçoit pas la notification « énergie basse » prévue.
+- [x] **P8-C1** : Le coureur passe sous 30 % d'énergie, le joueur reçoit une notification « énergie basse ».
+- [x] **P8-C2** : Le coureur tombe en fringale, le joueur reçoit une notification, même s'il en a déjà reçu 6 de fierté dans la journée.
+- [x] **P8-C3** : Le coureur arrive sans étape suivante, le joueur reçoit une notification.
+- [x] **P8-C4** : Le coureur franchit un col HC, le joueur reçoit une notification de fierté ; au-delà de 6 dans la journée, il n'en reçoit plus.
+- [x] **P8-C5** : Le coureur passe 3 cols mineurs et 2 villes, le joueur reçoit un seul résumé (« 3 cols et 2 villes depuis… »).
+- [x] **P8-C6** : Un événement survient pendant la nuit du joueur, il ne reçoit rien la nuit et voit un résumé au réveil.
+- [x] **P8-C7** : Deux événements du même type surviennent à 20 minutes d'écart, le joueur ne reçoit qu'une notification.
+- [x] **P8-C8** : Un joueur désactive les notifications de col, il n'en reçoit plus.
+- [x] **P8-C9** : Le joueur mange un gel avant le passage sous 30 %, il ne reçoit pas la notification « énergie basse » prévue.
 
 ### Invariants
 

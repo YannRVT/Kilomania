@@ -46,6 +46,8 @@ Une fois pour toutes :
 2. `npm run serveur` : le serveur de jeu sur le port 8787 (il réutilise `moteur/` tel quel).
 3. `cd app && npx expo start` : l'app trouve le serveur sur le Mac qui sert Metro (même Wi-Fi), ou via `EXPO_PUBLIC_SERVEUR_URL`.
 
+Notifications push : le serveur les programme et les envoie chaque minute par le service push d'Expo. Pour les recevoir sur un téléphone, il faut un development build (pas Expo Go), une autorisation donnée au premier lancement et l'identifiant du projet EAS dans `app/.env` : `EXPO_PUBLIC_EAS_PROJECT_ID=<uuid>` (`eas init` le crée). Sans cet identifiant, l'app joue normalement sans push ; l'onglet Réglages montre quand même les notifications reçues et à venir.
+
 L'altitude vient de la BD ALTI 25 m de l'IGN, lue sur le disque du serveur (aucun service en ligne pendant le jeu) : pentes, D+ et côtes sont calculés par le serveur et figés avec l'étape.
 
 ## Tester sur iPhone (à partir de la phase 2)
