@@ -31,8 +31,13 @@ const serveurs: Server[] = [];
  * Serveur de jeu en mémoire, avec l'horloge de test ; routeur réel par défaut.
  * `surcharges` (« chemin=valeur ») : paramètres de jeu propres à ce serveur (météo forcée, etc.).
  */
-export async function demarrerServeur(urlRouteur = process.env.GRAPHHOPPER_URL ?? "http://localhost:8989", surcharges: string[] = []): Promise<string> {
+export async function demarrerServeur(
+  urlRouteur = process.env.GRAPHHOPPER_URL ?? "http://localhost:8989",
+  surcharges: string[] = [],
+  urlPush?: string,
+): Promise<string> {
   const s = creerServeur({
+    urlPush,
     supabaseUrl: env("SUPABASE_URL"),
     cleSecrete: env("SUPABASE_SECRET_KEY"),
     clePublique: env("SUPABASE_PUBLISHABLE_KEY"),
@@ -244,3 +249,96 @@ export async function modifierEtat(joueurId: string, f: (etat: any) => any) {
   const maj = await admin.from("coureurs").update({ etat: f(data.etat), version: data.version + 1 }).eq("joueur_id", joueurId);
   if (maj.error) throw maj.error;
 }
+
+// ---------------------------------------------------------------------------
+// Notifications push
+
+export interface MessagePush {
+  to: string;
+  title: string;
+  body: string;
+  data: { type: string; envoi: string };
+}
+
+/** Faux service push d'Expo : garde les messages reçus, répond comme Expo (un ticket « ok » par message). */
+export async function fauxPush() {
+  const recus: MessagePush[] = [];
+  const s = createServer((req, res) => {
+    let brut = "";
+    req.on("data", (c) => (brut += c));
+    req.on("end", () => {
+      const lot = JSON.parse(brut) as MessagePush[];
+      recus.push(...lot);
+      res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify({ data: lot.map(() => ({ status: "ok", id: randomUUID() })) }));
+    });
+  });
+  await new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok));
+  serveurs.push(s);
+  return { url: `http://127.0.0.1:${(s.address() as AddressInfo).port}`, recus };
+}
+
+/** Serveur de jeu branché sur un faux service push. */
+export async function serveurAvecPush(surcharges: string[] = []) {
+  const push = await fauxPush();
+  const base = await demarrerServeur(undefined, surcharges, push.url);
+  return { base, push };
+}
+
+/** Joueur inscrit à `t0` (heure de Paris) dont l'appareil est enregistré pour le push. */
+export async function joueurAvecPush(base: string, t0 = T0) {
+  const j = await nouveauCompte(base);
+  const cree = await j.appel("POST", "/joueur", { pseudo: pseudoUnique(), decalageHoraireMin: 120 }, iso(t0));
+  if (cree.statut !== 200) throw new Error(JSON.stringify(cree.corps));
+  const jeton = `ExponentPushToken[${randomUUID()}]`;
+  const r = await j.appel("POST", "/appareils", { jeton });
+  if (r.statut !== 200) throw new Error(JSON.stringify(r.corps));
+  return { j, jeton };
+}
+
+/**
+ * Fait tourner le distributeur de `depuis` à `jusqua`, toutes les `pasMin` minutes, comme la tâche
+ * minute du serveur ; renvoie les messages reçus par l'appareil, avec l'heure de la distribution.
+ */
+export async function distribuerJusqua(
+  j: Joueur,
+  push: { recus: MessagePush[] },
+  jeton: string,
+  depuis: number,
+  jusqua: number,
+  pasMin = 5,
+  /** Arrête la distribution dès qu'un message de ce type est reçu (l'état du coureur reste à cet instant). */
+  jusquAuType?: string,
+) {
+  const recus: (MessagePush & { recuA: number })[] = [];
+  for (let t = depuis; t <= jusqua; t += pasMin * 60_000) {
+    const avant = push.recus.length;
+    const r = await j.appel("POST", "/test/distribuer", undefined, iso(t));
+    if (r.statut !== 200) throw new Error(JSON.stringify(r.corps));
+    for (const m of push.recus.slice(avant)) if (m.to === jeton) recus.push({ ...m, recuA: t });
+    if (jusquAuType && recus.some((m) => m.data.type === jusquAuType)) break;
+  }
+  return recus;
+}
+
+/** Préparation de test : notifications déjà envoyées au joueur (par exemple 6 de fierté ce jour-là). */
+export async function notificationsDejaEnvoyees(joueurId: string, envois: { t: number; type: string; niveau: string }[]) {
+  const { data: c, error } = await admin.from("coureurs").select("id").eq("joueur_id", joueurId).single();
+  if (error) throw error;
+  const minute = (ms: number) => Math.floor(ms / 60_000);
+  const r = await admin.from("notifications").insert(
+    envois.map((e) => ({
+      coureur_id: c!.id,
+      envoi_t: minute(e.t),
+      envoyee_t: minute(e.t),
+      type: e.type,
+      niveau: e.niveau,
+      titre: "Déjà envoyée",
+      texte: "Préparation de test",
+      faits: [],
+    })),
+  );
+  if (r.error) throw r.error;
+}
+
+export const MONTSAUCHE = "58180";
+export const SAULIEU = "21584";

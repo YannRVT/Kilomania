@@ -5,6 +5,10 @@ import Constants from "expo-constants";
 import "react-native-url-polyfill/auto";
 import type { ColFermeApercu, Gain, PrevisionHeure, VueEtat, VueMeteo, VueProfil } from "../../serveur/jeu.ts";
 import type { ColEtape, Point, PointTrace } from "../../serveur/routage.ts";
+import type { TypeNotif, vueNotifications } from "../../serveur/notifications.ts";
+
+export type { TypeNotif };
+export type VueNotifications = Awaited<ReturnType<typeof vueNotifications>>;
 
 export type { ColEtape, ColFermeApercu, Gain, Point, PointTrace, PrevisionHeure, VueEtat, VueMeteo, VueProfil };
 
@@ -128,4 +132,8 @@ export const api = {
   reveiller: () => appel<VueEtat>("POST", "/actions", { type: "reveiller" }),
   pause: () => appel<VueEtat>("POST", "/actions", { type: "pause" }),
   reprendre: () => appel<VueEtat>("POST", "/actions", { type: "reprendre" }),
+  notifications: () => appel<VueNotifications>("GET", "/notifications"),
+  reglerNotifications: (types: Partial<Record<TypeNotif, boolean>>) =>
+    appel<VueNotifications>("POST", "/notifications/reglages", { types }),
+  enregistrerAppareil: (jeton: string) => appel<{ ok: true }>("POST", "/appareils", { jeton }),
 };

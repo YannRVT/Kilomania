@@ -28,6 +28,15 @@
     "repriseFringale": 30,
     "ventSurConsommation": 1.5
   },
+  "notifications": {
+    "energieBassePct": 30,
+    "categoriesFierte": ["HC", "1"],
+    "fierteParJour": 6,
+    "antiSpamMin": 60,
+    "resumeApresMin": 180,
+    "horizonH": 6,
+    "margeReprogrammationMin": 60
+  },
   "estomac": { "capacite": 50, "digestionParH": 5 },
   "ravito": {
     "gel": { "prix": 200, "energie": 25, "estomac": 25 },

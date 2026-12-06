@@ -82,10 +82,10 @@ interface LigneEtape {
   cree_le: string;
 }
 
-const ctx = (j: Jeu): Contexte => ({ p: j.p, meteo: j.meteo });
-const iso = (t: Minute) => new Date(t * 60_000).toISOString();
+export const ctx = (j: Jeu): Contexte => ({ p: j.p, meteo: j.meteo });
+export const iso = (t: Minute) => new Date(t * 60_000).toISOString();
 
-function verifier<T>(r: { data: T; error: { message: string; code?: string } | null }, quoi: string): T {
+export function verifier<T>(r: { data: T; error: { message: string; code?: string } | null }, quoi: string): T {
   if (r.error) throw new Error(`${quoi} : ${r.error.message}`);
   return r.data;
 }
@@ -120,7 +120,7 @@ export async function creerJoueur(j: Jeu, joueurId: string, pseudoBrut: unknown,
 }
 
 /** Nom affiché des gains de col et de ville, tiré des étapes du coureur (en cours et en file). */
-function libelles(c: Charge): Map<string, string> {
+export function libelles(c: Charge): Map<string, string> {
   const m = new Map<string, string>();
   for (const e of [c.etape, ...c.file]) {
     if (!e) continue;
@@ -150,7 +150,7 @@ async function enregistrerTransactions(j: Jeu, coureurId: string, tx: Transactio
 // ---------------------------------------------------------------------------
 // Coureur : chargement paresseux jusqu'à « maintenant »
 
-interface Charge {
+export interface Charge {
   pseudo: string;
   coureur: LigneCoureur;
   etape: LigneEtape | null;
@@ -183,7 +183,7 @@ async function lire(j: Jeu, joueurId: string): Promise<Charge> {
 }
 
 /** Avance le coureur jusqu'à t et persiste (verrou optimiste, une seconde tentative si conflit). */
-async function charger(j: Jeu, joueurId: string, t: Minute): Promise<Charge> {
+export async function charger(j: Jeu, joueurId: string, t: Minute): Promise<Charge> {
   for (let essai = 0; essai < 3; essai++) {
     const c = await lire(j, joueurId);
     if (t <= c.coureur.etat.t) return c;

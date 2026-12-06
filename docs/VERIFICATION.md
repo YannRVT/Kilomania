@@ -97,6 +97,15 @@
 | P7-C4 | Col fermé par la neige : avertissement avant validation ; validé, arrêt au pied | e2e/p7-c4-col-ferme.test.ts |
 | P7-C5 | Deux joueurs, même zone, même heure : même météo | e2e/p7-c1-c5-meteo-carte.test.ts |
 | P7-C6 | Prévision à 6 h = météo constatée 6 h plus tard | e2e/p7-c2-c6-prevision.test.ts |
+| P8-C1 | Passage sous 30 % d'énergie : notification « énergie basse » | e2e/p8-c1-c2-c9-energie.test.ts (faux service push Expo, distribution déclenchée par `POST /test/distribuer`) |
+| P8-C2 | Fringale : notification, même après 6 de fierté dans la journée | e2e/p8-c1-c2-c9-energie.test.ts |
+| P8-C3 | Arrivée sans étape suivante : notification | e2e/p8-c3-arrivee.test.ts |
+| P8-C4 | Col HC : notification de fierté ; plus rien au-delà de 6 dans la journée | e2e/p8-c4-c7-c8-cols.test.ts (col de Château-Chinon classé HC par surcharge du seuil) |
+| P8-C5 | 3 cols mineurs et 2 villes : un seul résumé | e2e/p8-c5-c6-resume.test.ts |
+| P8-C6 | Événement pendant la nuit : rien la nuit, résumé au réveil | e2e/p8-c5-c6-resume.test.ts |
+| P8-C7 | Deux événements du même type à 20 min : une seule notification | e2e/p8-c4-c7-c8-cols.test.ts |
+| P8-C8 | Type désactivé : plus aucune notification de ce type | e2e/p8-c4-c7-c8-cols.test.ts |
+| P8-C9 | Gel avalé avant le seuil : « énergie basse » prévue annulée | e2e/p8-c1-c2-c9-energie.test.ts |
 | Invariants P7 | Même zone et même heure, même météo ; constatée = prévue | tests/meteo.test.ts, e2e/p7-c2-c6-prevision.test.ts |
 | P8-C1 … P8-C9 | Phase 8 : Notifications push (9 critères) | pas encore de test |
 | P9-C1 … P9-C7 | Phase 9 : Inscription complète et comptes « jeune » (7 critères) | pas encore de test |
@@ -116,7 +125,7 @@
 | P23-C1 … P23-C6 | Phase 23 : Options en pignons et partage d'étape (6 critères) | pas encore de test |
 | P24-C1 … P24-C4 | Phase 24 : Réglages et compte (4 critères) | pas encore de test |
 
-Couverture : 56/156 parcours (phases 1 à 7 ; P2-C9 vérifié à la main sur simulateur iPhone).
+Couverture : 65/156 parcours (phases 1 à 8 ; P2-C9 vérifié à la main sur simulateur iPhone).
 
 ## Parcours
 

@@ -8,6 +8,15 @@ import { creerMeteo } from "../moteur/meteo.ts";
 import { creerAltitudes } from "./altitudes.ts";
 import { chargerParametres } from "../simulateur/parametres.ts";
 import { agir, apercu, creerJoueur, ErreurJeu, profil, retirer, valider, villesProches, vue, type Jeu } from "./jeu.ts";
+import {
+  distribuer,
+  enregistrerAppareil,
+  pousserExpo,
+  reglerNotifications,
+  reprogrammer,
+  vueNotifications,
+  type Pousser,
+} from "./notifications.ts";
 
 const RACINE = fileURLToPath(new URL("..", import.meta.url));
 
@@ -22,7 +31,11 @@ export interface Options {
   surcharges?: string[];
   /** Dossier des dalles d'altitude (npm run import-altitudes). Par défaut : BDALTI_DOSSIER, sinon donnees/bdalti/dalles. */
   dossierAltitudes?: string;
+  /** Service push (API d'Expo par défaut ; un faux service dans les tests de bout en bout). */
+  urlPush?: string;
 }
+
+const URL_PUSH_EXPO = "https://exp.host/--/api/v2/push/send";
 
 export function creerServeur(o: Options) {
   const db = createClient(o.supabaseUrl, o.cleSecrete, { auth: { persistSession: false, autoRefreshToken: false } });
@@ -36,6 +49,7 @@ export function creerServeur(o: Options) {
     altitudes: creerAltitudes(o.dossierAltitudes ?? process.env.BDALTI_DOSSIER ?? join(RACINE, "donnees/bdalti/dalles")),
   };
   const jetons = new Map<string, { id: string; expire: number }>();
+  const pousser: Pousser = pousserExpo(o.urlPush ?? URL_PUSH_EXPO);
 
   async function joueur(req: IncomingMessage): Promise<string> {
     const jeton = /^Bearer (.+)$/.exec(req.headers.authorization ?? "")?.[1];
@@ -72,6 +86,16 @@ export function creerServeur(o: Options) {
     }
   }
 
+  /**
+   * Après tout ce qui fait avancer ou modifie le coureur, on recalcule ses notifications à venir
+   * (un gel avalé annule « énergie basse »). Un échec ici ne doit pas faire échouer l'action du joueur.
+   */
+  async function programmeAJour<T>(id: string, t: number, action: Promise<T>): Promise<T> {
+    const resultat = await action;
+    await reprogrammer(jeu, id, t).catch((e) => console.error("Notifications :", e));
+    return resultat;
+  }
+
   async function router(req: IncomingMessage): Promise<unknown> {
     const url = new URL(req.url ?? "/", "http://serveur");
     const route = `${req.method} ${url.pathname}`;
@@ -82,21 +106,26 @@ export function creerServeur(o: Options) {
     if (route === "POST /joueur") {
       const b = (await corps(req)) as { pseudo?: unknown; decalageHoraireMin?: unknown };
       const decalage = typeof b.decalageHoraireMin === "number" && Math.abs(b.decalageHoraireMin) <= 14 * 60 ? b.decalageHoraireMin : 60;
-      return creerJoueur(jeu, id, b.pseudo, Math.round(decalage), t);
+      return programmeAJour(id, t, creerJoueur(jeu, id, b.pseudo, Math.round(decalage), t));
     }
-    if (route === "GET /etat") return vue(jeu, id, t);
+    if (route === "GET /etat") return programmeAJour(id, t, vue(jeu, id, t));
     if (route === "GET /profil") return profil(jeu, id, t);
     if (route === "GET /villes") return villesProches(jeu, id, t, url.searchParams.get("mode") === "file" ? "file" : "remplacer");
     if (route === "POST /etapes/apercu") return apercu(jeu, id, await corps(req), t);
-    if (route === "POST /actions") return agir(jeu, id, await corps(req), t);
+    if (route === "POST /actions") return programmeAJour(id, t, agir(jeu, id, await corps(req), t));
+    if (route === "GET /notifications") return vueNotifications(jeu, id, t);
+    if (route === "POST /notifications/reglages") return reglerNotifications(jeu, id, await corps(req), t);
+    if (route === "POST /appareils") return enregistrerAppareil(jeu, id, await corps(req));
+    // Tests de bout en bout : distribue à l'heure forcée, pour ce seul joueur.
+    if (route === "POST /test/distribuer" && o.horlogeDeTest) return { envoyees: await distribuer(jeu, t, pousser, id) };
     const v = /^POST \/etapes\/([0-9a-f-]{36})\/valider$/.exec(route);
-    if (v) return valider(jeu, id, v[1], t);
+    if (v) return programmeAJour(id, t, valider(jeu, id, v[1], t));
     const r = /^POST \/etapes\/([0-9a-f-]{36})\/retirer$/.exec(route);
-    if (r) return retirer(jeu, id, r[1], t);
+    if (r) return programmeAJour(id, t, retirer(jeu, id, r[1], t));
     throw new ErreurJeu(404, "route", `Route inconnue : ${route}`);
   }
 
-  return createServer(async (req: IncomingMessage, res: ServerResponse) => {
+  const serveur = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     res.setHeader("access-control-allow-origin", "*");
     res.setHeader("access-control-allow-headers", "authorization, content-type, x-kilomania-maintenant");
     if (req.method === "OPTIONS") return void res.writeHead(204).end();
@@ -115,6 +144,25 @@ export function creerServeur(o: Options) {
       if (process.env.KILOMANIA_JOURNAL) console.log(`${req.method} ${req.url} ${res.statusCode} ${Date.now() - debut} ms`);
     }
   });
+
+  // Distribution des notifications chaque minute, à l'heure réelle. Avec l'horloge de test, les tests
+  // la déclenchent eux-mêmes (POST /test/distribuer) : à l'heure réelle, elle ferait avancer leurs coureurs.
+  if (!o.horlogeDeTest) {
+    let enCours = false;
+    const minuterie = setInterval(async () => {
+      if (enCours) return;
+      enCours = true;
+      try {
+        await distribuer(jeu, Math.floor(Date.now() / 60_000), pousser);
+      } catch (e) {
+        console.error("Distribution des notifications :", e);
+      } finally {
+        enCours = false;
+      }
+    }, 60_000);
+    serveur.on("close", () => clearInterval(minuterie));
+  }
+  return serveur;
 }
 
 if (import.meta.main) {

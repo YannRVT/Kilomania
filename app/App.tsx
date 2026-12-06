@@ -22,6 +22,8 @@ import { EcranNuit } from "./src/Nuit";
 import { EcranRavito, Jauges } from "./src/Ravito";
 import { Profil } from "./src/Profil";
 import { EcranProfil } from "./src/ProfilCoureur";
+import { activerPush } from "./src/push";
+import { EcranReglages } from "./src/Reglages";
 import { finChronologie, formatDuree, formatHeure, formatKm, instant, positionSurTrace, traceParcourue } from "./src/trace";
 
 const STYLE_CARTE = "https://tiles.openfreemap.org/styles/liberty";
@@ -38,7 +40,7 @@ const STATUTS: Record<string, string> = {
 const GAIN_AFFICHE_MS = 60 * 60_000;
 
 type Panneau = "etat" | "villes" | "apercu";
-type Onglet = "carte" | "ravito" | "nuit" | "profil";
+type Onglet = "carte" | "ravito" | "nuit" | "profil" | "reglages";
 
 export default function App() {
   return (
@@ -89,6 +91,12 @@ function Jeu() {
   useEffect(() => {
     void rafraichir();
   }, [rafraichir]);
+
+  // Une fois le joueur connu, on enregistre l'appareil pour le push (une fois par lancement).
+  const joueurConnu = vue !== null;
+  useEffect(() => {
+    if (joueurConnu) void activerPush();
+  }, [joueurConnu]);
 
   // Horloge d'animation (1 s) ; nouvel état demandé chaque minute ou en fin de chronologie.
   useEffect(() => {
@@ -225,6 +233,15 @@ function Jeu() {
       <View style={styles.plein}>
         <StatusBar style="dark" />
         <EcranProfil onChoisirEtape={() => (setOnglet("carte"), void ouvrirVilles("remplacer"))} />
+        <Onglets actif={onglet} onChange={setOnglet} />
+      </View>
+    );
+
+  if (onglet === "reglages")
+    return (
+      <View style={styles.plein}>
+        <StatusBar style="dark" />
+        <EcranReglages />
         <Onglets actif={onglet} onChange={setOnglet} />
       </View>
     );
@@ -532,9 +549,9 @@ function Bouton({ titre, onPress, desactive }: { titre: string; onPress: () => v
 function Onglets({ actif, onChange }: { actif: Onglet; onChange: (o: Onglet) => void }) {
   return (
     <SafeAreaView edges={actif === "carte" ? [] : ["bottom"]} style={styles.onglets}>
-      {(["carte", "ravito", "nuit", "profil"] as const).map((o) => (
+      {(["carte", "ravito", "nuit", "profil", "reglages"] as const).map((o) => (
         <Pressable key={o} accessibilityRole="tab" accessibilityState={{ selected: actif === o }} onPress={() => onChange(o)} style={styles.onglet}>
-          <Text style={[styles.ongletTexte, actif === o && styles.ongletActif]}>{{ carte: "Carte", ravito: "Ravito", nuit: "Nuit", profil: "Profil" }[o]}</Text>
+          <Text style={[styles.ongletTexte, actif === o && styles.ongletActif]}>{{ carte: "Carte", ravito: "Ravito", nuit: "Nuit", profil: "Profil", reglages: "Réglages" }[o]}</Text>
         </Pressable>
       ))}
     </SafeAreaView>
