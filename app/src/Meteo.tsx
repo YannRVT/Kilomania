@@ -1,6 +1,6 @@
 // Météo affichée telle que le serveur la renvoie : l'app ne calcule rien.
 import { StyleSheet, Text, View } from "react-native";
-import type { ColFermeApercu, PrevisionHeure, VueMeteo } from "./api";
+import type { ColFermeApercu, PrevisionHeure, VueAlerte, VueMeteo } from "./api";
 
 const POINTS_CARDINAUX = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
 
@@ -59,6 +59,20 @@ export function AvertissementCols({ cols }: { cols: ColFermeApercu[] }) {
       {cols.map((c) => (
         <Text key={c.id} style={styles.alerteTexte}>
           ❄️ {c.nom} fermé par la neige : ton coureur s'arrêtera au pied vers {heure(c.arretPrevu)} et attendra sa réouverture.
+        </Text>
+      ))}
+    </View>
+  );
+}
+
+/** Tempête ou canicule prévue sur l'étape (avant validation et pendant l'étape). */
+export function AvertissementMeteo({ alertes }: { alertes: VueAlerte[] }) {
+  if (!alertes.length) return null;
+  return (
+    <View style={styles.alerte} accessibilityRole="alert">
+      {alertes.map((a) => (
+        <Text key={`${a.type}-${a.t}`} style={styles.alerteTexte}>
+          {a.type === "tempete" ? "🌪️" : "🥵"} {a.texte}. {a.type === "tempete" ? "Vent violent : pense à une pause ou à un autre itinéraire." : "Chaleur extrême : pense au ravito et aux pauses."}
         </Text>
       ))}
     </View>

@@ -178,4 +178,6 @@ export interface Instantane {
   vitesseKmh: number;
   pente: number;
   distanceM: number;
+  /** Lieu du coureur (segment en cours, Lambert-93 en km) quand il roule : météo de l'itinéraire. */
+  lieu?: { x: number; y: number; itineraire: string };
 }

@@ -154,6 +154,12 @@
 | P16-C2 | Carte : les membres du groupe de ligue avec pseudo | e2e/p16-c1-c4-carte-amis.test.ts |
 | P16-C3 | Choisir un ami : carte centrée sur lui, même à 500 km | e2e/p16-c1-c4-carte-amis.test.ts (position de l'ami lointain) ; centrage : contrôle sur iPhone |
 | P16-C4 | Un compte « jeune » non ami reste un point anonyme | e2e/p16-c1-c4-carte-amis.test.ts |
+| P17-C1 | Calque météo : vent et pluie, jusqu'à 48 h | e2e/p17-c1-c6-meteo.test.ts ; affichage et défilement : contrôle sur iPhone |
+| P17-C2 | À +12 h : une fourchette | e2e/p17-c1-c6-meteo.test.ts ; tests/prevision.test.ts |
+| P17-C3 | À +36 h : une tendance | e2e/p17-c1-c6-meteo.test.ts ; tests/prevision.test.ts |
+| P17-C4 | En faisant défiler le temps, les fronts se déplacent | e2e/p17-c1-c6-meteo.test.ts (champ qui change) ; animation : contrôle sur iPhone |
+| P17-C5 | Tempête sur l'itinéraire : alerte sur la carte et notification « il faut agir » | e2e/p17-c1-c6-meteo.test.ts |
+| P17-C6 | Météo constatée dans la fourchette annoncée | e2e/p17-c1-c6-meteo.test.ts ; tests/prevision.test.ts (invariant, 4 000 tirages) |
 | Invariants P7 | Même zone et même heure, même météo ; constatée = prévue | tests/meteo.test.ts, e2e/p7-c2-c6-prevision.test.ts |
 | P8-C1 … P8-C9 | Phase 8 : Notifications push (9 critères) | pas encore de test |
 | P9-C1 … P9-C7 | Phase 9 : Inscription complète et comptes « jeune » (7 critères) | pas encore de test |
@@ -173,7 +179,7 @@
 | P23-C1 … P23-C6 | Phase 23 : Options en pignons et partage d'étape (6 critères) | pas encore de test |
 | P24-C1 … P24-C4 | Phase 24 : Réglages et compte (4 critères) | pas encore de test |
 
-Couverture : 113/156 parcours (phases 1 à 16) : 110 par tests automatiques ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
+Couverture : 119/156 parcours (phases 1 à 17) : 116 par tests automatiques ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
 
 ## Parcours
 

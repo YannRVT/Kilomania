@@ -5,6 +5,7 @@
 // - appliquer(état, action) vérifie et applique une intention du joueur à l'instant état.t.
 import { avancerDefis, intituleDefi, tirerDefis } from "./defis.ts";
 import { semaineDe } from "./semaine.ts";
+import { evenementRare, type EvenementRare } from "./prevision.ts";
 import { noterDenivele, noterHC, nouveauxBadges, palierFranchi } from "./badges.ts";
 import { colFerme, facteurMeteo, type SourceMeteo } from "./meteo.ts";
 import { EMPLACEMENTS, type Emplacement, type Parametres } from "./parametres.ts";
@@ -24,6 +25,7 @@ import type {
   Minute,
   Motif,
   Resultat,
+  Segment,
   Statut,
   Transaction,
 } from "./types.ts";
@@ -500,6 +502,10 @@ function minute(e: EtatCoureur, ctx: Contexte, s: Sortie) {
     vitesseKmh,
     pente,
     distanceM: e.distanceM,
+    lieu:
+      e.statut === "roule" && e.itineraire
+        ? { ...lieuSegment(e.itineraire.segments[Math.min(e.segIndex, e.itineraire.segments.length - 1)]), itineraire: e.itineraire.id }
+        : undefined,
   });
   e.t++;
   // L'état est daté de e.t : son statut doit déjà refléter la nuit à cette minute.
@@ -507,6 +513,37 @@ function minute(e: EtatCoureur, ctx: Contexte, s: Sortie) {
 }
 
 /** Avance l'état minute par minute jusqu'à tFin (exclu : l'état final est daté de tFin). */
+const lieuSegment = (s: Segment) => ({ x: s.x, y: s.y });
+
+/** Tempête ou canicule rencontrée sur un itinéraire : première minute, distance totale du coureur à ce moment. */
+export interface AlerteMeteo {
+  type: EvenementRare;
+  t: Minute;
+  itineraire: string;
+  distanceM: number;
+}
+
+/**
+ * Événements rares (tempête, canicule) que le coureur traversera en roulant dans les `dureeMin`
+ * prochaines minutes si le joueur ne fait rien : la première minute de chacun. Annoncés sur la carte,
+ * avant la validation d'une étape et par une notification « il faut agir ».
+ */
+export function alertesMeteo(etat: EtatCoureur, dureeMin: number, ctx: Contexte): AlerteMeteo[] {
+  const alertes: AlerteMeteo[] = [];
+  avancer(etat, etat.t + dureeMin, {
+    ...ctx,
+    observateur: (i) => {
+      ctx.observateur?.(i);
+      const lieu = i.lieu;
+      if (!lieu) return;
+      const type = evenementRare(ctx.meteo(lieu.x, lieu.y, i.t), ctx.p);
+      if (type && !alertes.some((a) => a.type === type && a.itineraire === lieu.itineraire))
+        alertes.push({ type, t: i.t, itineraire: lieu.itineraire, distanceM: i.distanceM });
+    },
+  });
+  return alertes;
+}
+
 /** Nouvelle semaine de ligue : le score de la semaine finie passe dans l'historique (les plus récentes). */
 function changerSemaine(e: EtatCoureur, p: Parametres) {
   const finie: EtatCoureur["ligue"] = e.ligue;

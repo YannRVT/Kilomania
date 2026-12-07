@@ -2,7 +2,7 @@
 // avec le moteur (simulation paresseuse), persiste l'état et renvoie la chronologie à animer.
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { neigeA, type Meteo, type SourceMeteo } from "../moteur/meteo.ts";
-import { appliquer, avancer, chronologie, nouveauCoureur, transactionsDeDepart, type Action, type Contexte, type Refus } from "../moteur/moteur.ts";
+import { alertesMeteo, appliquer, avancer, chronologie, nouveauCoureur, transactionsDeDepart, type Action, type AlerteMeteo, type Contexte, type Refus } from "../moteur/moteur.ts";
 import type { Parametres } from "../moteur/parametres.ts";
 import { DIFFICULTES, intituleDefi, type TypeDefi } from "../moteur/defis.ts";
 import { nomBadge, type Famille, type Progression as ProgressionBadge } from "../moteur/badges.ts";
@@ -524,6 +524,35 @@ function arriveesPrevues(j: Jeu, etat: EtatCoureur, ids: string[]): Map<string, 
   return res;
 }
 
+/** Événement rare annoncé sur une étape (phase 17). */
+export interface VueAlerte {
+  type: "tempete" | "canicule";
+  /** Début prévu sur l'étape. */
+  t: string;
+  /** Distance parcourue sur l'étape à ce moment ; null si l'étape n'a pas encore commencé (en file). */
+  parcouruM: number | null;
+  texte: string;
+}
+
+/** « Tempête prévue sur ta route vers 15 h 20 » : heure locale du joueur. */
+export function texteAlerte(type: VueAlerte["type"], t: Minute, decalageHoraireMin: number): string {
+  const local = new Date((t + decalageHoraireMin) * 60_000);
+  const heure = `${local.getUTCHours()} h ${String(local.getUTCMinutes()).padStart(2, "0")}`;
+  return `${type === "tempete" ? "Tempête" : "Canicule"} prévue sur ta route vers ${heure}`;
+}
+
+/** Alertes d'un itinéraire, distances ramenées au début de l'étape (`parcouruAuDebut` : déjà parcouru sur elle à etat.t). */
+function vuesAlertes(etat: EtatCoureur, alertes: AlerteMeteo[], id: string, parcouruAuDebut: number | null): VueAlerte[] {
+  return alertes
+    .filter((a) => a.itineraire === id)
+    .map((a) => ({
+      type: a.type,
+      t: iso(a.t),
+      parcouruM: parcouruAuDebut === null ? null : Math.round(parcouruAuDebut + a.distanceM - etat.distanceM),
+      texte: texteAlerte(a.type, a.t, etat.decalageHoraireMin),
+    }));
+}
+
 export interface VueEtat {
   maintenant: string;
   joueur: VueJoueur;
@@ -544,6 +573,8 @@ export interface VueEtat {
     /** Col fermé par la neige devant lequel le coureur attend (statut « neige »). */
     colFerme: { id: string; nom: string } | null;
   };
+  /** Tempête ou canicule sur l'étape en cours dans les prochaines heures, si le joueur ne fait rien. */
+  alertes: VueAlerte[];
   etape: null | {
     id: string;
     arrivee: { code: string | null; nom: string; lon: number; lat: number };
@@ -722,6 +753,7 @@ function construireVue(j: Jeu, c: Charge, gains: Gain[]): VueEtat {
       meteo: meteoDuCoureur(j, etat, [ici.lon, ici.lat]),
       colFerme: etat.colFerme ? { id: etat.colFerme, nom: etape?.cols.find((x) => x.id === etat.colFerme)?.nom ?? "Col" } : null,
     },
+    alertes: etape ? vuesAlertes(etat, alertesMeteo(etat, j.p.evenements.alerteHorizonH * 60, ctx(j)), etape.id, parcouruSurEtape(etape, etat)) : [],
     etape: etape && {
       id: etape.id,
       arrivee: { code: etape.arrivee_code, nom: etape.arrivee_nom, lon: etape.arrivee_lon, lat: etape.arrivee_lat },
@@ -954,6 +986,13 @@ export async function apercu(j: Jeu, joueurId: string, corps: unknown, t: Minute
       prevision,
       /** Cols que le coureur trouvera fermés par la neige : il s'arrêtera au pied jusqu'à leur réouverture. */
       colsFermes,
+      /** Tempête ou canicule sur l'étape, annoncées avant de la valider. */
+      alertes: vuesAlertes(
+        essai.etat,
+        alertesMeteo(essai.etat, j.p.etapes.dureeEstimeeMaxH * 60, ctx(j)),
+        calcul.itineraire.id,
+        essai.etat.itineraire?.id === calcul.itineraire.id ? parcouruSur(essai.etat, calcul.itineraire.id) : null,
+      ),
     });
   }
   // La première variante (la plus courte) au premier niveau, comme avant les variantes.
