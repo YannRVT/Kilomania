@@ -169,8 +169,21 @@ export interface CyclisteAnonyme {
   trace: { t: string; lon: number; lat: number }[];
 }
 
+/** Ami ou membre du groupe de ligue : montré avec son pseudo et son maillot (phase 16). */
+export interface CyclisteConnu extends CyclisteAnonyme {
+  pseudo: string;
+  /** Couleur du maillot. */
+  couleur: string;
+  lien: "ami" | "ligue";
+}
+
 export interface VuePeloton {
   cyclistes: CyclisteAnonyme[];
+}
+
+/** GET /connus : amis (où qu'ils soient) et membres du groupe de ligue ; jamais un compte « jeune » qui n'est pas un ami. */
+export interface VueConnus {
+  connus: CyclisteConnu[];
 }
 
 /** Palmarès (GET /palmares, voir palmares.ts). */
@@ -199,7 +212,7 @@ export type ResultatInscription = VueEtat | { compte: "attente_consentement"; em
 
 const COULEUR_PAR_DEFAUT = "#d1242f";
 
-function apparence(j: Jeu, c: Cycliste | null): VueJoueur["apparence"] {
+export function apparence(j: Jeu, c: Cycliste | null): VueJoueur["apparence"] {
   const { maillots, velos } = j.p.inscription;
   return {
     couleur: maillots.find((m) => m.id === c?.maillot)?.couleur ?? COULEUR_PAR_DEFAUT,

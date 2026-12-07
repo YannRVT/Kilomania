@@ -15,7 +15,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { api, ErreurServeur, type Aliment, type Apercu, type CyclisteAnonyme, type ModeEtape, type Ville, type VueEtat, type VueMisesEnAvant } from "./src/api";
+import { api, ErreurServeur, type Aliment, type Apercu, type CyclisteAnonyme, type CyclisteConnu, type ModeEtape, type Ville, type VueEtat, type VueMisesEnAvant } from "./src/api";
 import { AvertissementCols, IconeMeteo, Prevision } from "./src/Meteo";
 import { EcranNuit } from "./src/Nuit";
 import { EcranRavito, Jauges } from "./src/Ravito";
@@ -99,7 +99,11 @@ function Jeu() {
   /** Zone visible de la carte (ouest, sud, est, nord) et cyclistes anonymes qui y roulent. */
   const [zone, setZone] = useState<[number, number, number, number] | null>(null);
   const [peloton, setPeloton] = useState<CyclisteAnonyme[]>([]);
-  const [cycliste, setCycliste] = useState<CyclisteAnonyme | null>(null);
+  /** Amis (où qu'ils soient) et membres du groupe de ligue, avec pseudo et maillot. */
+  const [connus, setConnus] = useState<CyclisteConnu[]>([]);
+  const [cycliste, setCycliste] = useState<CyclisteAnonyme | CyclisteConnu | null>(null);
+  /** Pseudo de l'ami sur lequel centrer la carte à son prochain affichage (volet Amis). */
+  const [centrage, setCentrage] = useState<string | null>(null);
   const camera = useRef<CameraRef>(null);
 
   const rafraichir = useCallback(async () => {
@@ -139,6 +143,30 @@ function Jeu() {
       annule = true;
     };
   }, [zone, vue]);
+
+  // Amis et rivaux : à chaque nouvel état (≈ 1 min), où qu'ils soient. Une erreur garde les derniers connus.
+  useEffect(() => {
+    if (!vue) return;
+    let annule = false;
+    api
+      .connus()
+      .then((r) => !annule && setConnus(r.connus))
+      .catch(() => {});
+    return () => {
+      annule = true;
+    };
+  }, [vue]);
+
+  // Retour sur la carte après « Sur la carte » (volet Amis) : centrée sur l'ami, même loin, sa fiche ouverte.
+  useEffect(() => {
+    if (onglet !== "carte" || !centrage) return;
+    const ami = connus.find((c) => c.pseudo === centrage);
+    setCentrage(null);
+    if (!ami) return;
+    const [lon, lat] = positionAnonyme(ami.trace, Date.now());
+    camera.current?.fitBounds([lon - 0.04, lat - 0.03, lon + 0.04, lat + 0.03], { duration: 0 });
+    setCycliste(ami);
+  }, [onglet, centrage, connus]);
 
   // Une fois le joueur connu, on enregistre l'appareil pour le push (une fois par lancement).
   const joueurConnu = vue !== null;
@@ -326,7 +354,14 @@ function Jeu() {
           {volet === "coureur" && <EcranProfil onChoisirEtape={() => (setOnglet("carte"), void ouvrirVilles("remplacer"))} />}
           {volet === "classements" && <EcranClassements />}
           {volet === "palmares" && <EcranPalmares />}
-          {volet === "amis" && <EcranAmis codeInvitation={codeInvitation} onFermerInvitation={oublierInvitation} />}
+          {volet === "amis" && (
+            <EcranAmis
+              codeInvitation={codeInvitation}
+              onFermerInvitation={oublierInvitation}
+              surLaCarte={new Set(connus.filter((c) => c.lien === "ami").map((c) => c.pseudo))}
+              onVoirSurCarte={(pseudo) => (setCentrage(pseudo), setOnglet("carte"))}
+            />
+          )}
         </SafeAreaView>
         <Onglets actif={onglet} onChange={setOnglet} />
       </View>
@@ -357,6 +392,9 @@ function Jeu() {
   const parcourue = etape && ici.inst ? traceParcourue(etape.points, ici.inst.parcouruM) : null;
   const villesFiltrees = (villes ?? []).filter((v) => v.nom.toLowerCase().includes(filtre.trim().toLowerCase()));
 
+  // Centrage demandé depuis le volet Amis : la carte s'ouvre sur l'ami, sa fiche ouverte.
+  const amiCentre = centrage ? connus.find((c) => c.pseudo === centrage) : undefined;
+
   return (
     <View style={styles.plein}>
       <StatusBar style="dark" />
@@ -371,7 +409,7 @@ function Jeu() {
           if (panneau === "villes" || panneau === "apercu") void demanderApercu({ lon: e.nativeEvent.lngLat[0], lat: e.nativeEvent.lngLat[1] });
         }}
       >
-        <Camera ref={camera} initialViewState={{ center: ici.pos, zoom: 11 }} />
+        <Camera ref={camera} initialViewState={{ center: amiCentre ? positionAnonyme(amiCentre.trace, maintenant) : ici.pos, zoom: 11 }} />
         {panneau === "villes" && villes && (
           <GeoJSONSource
             id="villes"
@@ -423,7 +461,7 @@ function Jeu() {
           id="peloton"
           data={{
             type: "FeatureCollection",
-            features: peloton.map((c) => ({
+            features: peloton.filter((c) => !connus.some((x) => x.cle === c.cle)).map((c) => ({
               type: "Feature",
               properties: { cle: c.cle },
               geometry: { type: "Point", coordinates: positionAnonyme(c.trace, maintenant) },
@@ -437,6 +475,40 @@ function Jeu() {
           }}
         >
           <Layer id="peloton-point" type="circle" paint={{ "circle-radius": 6, "circle-color": "#8c959f", "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 }} />
+        </GeoJSONSource>
+        <GeoJSONSource
+          id="connus"
+          data={{
+            type: "FeatureCollection",
+            features: connus.map((c) => ({
+              type: "Feature",
+              properties: { cle: c.cle, pseudo: c.pseudo, couleur: c.couleur, ami: c.lien === "ami" },
+              geometry: { type: "Point", coordinates: positionAnonyme(c.trace, maintenant) },
+            })),
+          }}
+          onPress={(e) => {
+            e.stopPropagation();
+            const cle = e.nativeEvent.features[0]?.properties?.cle;
+            setCycliste(connus.find((c) => c.cle === cle) ?? null);
+          }}
+        >
+          <Layer
+            id="connus-point"
+            type="circle"
+            paint={{
+              "circle-radius": 7,
+              "circle-color": ["get", "couleur"],
+              // Amis : contour sombre ; rivaux de ligue : contour blanc.
+              "circle-stroke-color": ["case", ["get", "ami"], "#1f2328", "#ffffff"],
+              "circle-stroke-width": 2,
+            }}
+          />
+          <Layer
+            id="connus-pseudo"
+            type="symbol"
+            layout={{ "text-field": ["get", "pseudo"], "text-font": ["Noto Sans Regular"], "text-size": 12, "text-offset": [0, 1.1], "text-anchor": "top", "text-allow-overlap": true }}
+            paint={{ "text-color": "#1f2328", "text-halo-color": "#ffffff", "text-halo-width": 1.5 }}
+          />
         </GeoJSONSource>
         <GeoJSONSource id="coureur" data={{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: ici.pos } }}>
           <Layer id="coureur-halo" type="circle" paint={{ "circle-radius": 14, "circle-color": vue.joueur.apparence.couleur, "circle-opacity": 0.25 }} />
@@ -484,7 +556,9 @@ function Jeu() {
         {cycliste && (
           <View style={styles.anonyme}>
             <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-              <Text style={styles.titre}>Cycliste · niveau {cycliste.niveau}</Text>
+              <Text style={styles.titre}>
+                {"pseudo" in cycliste ? `${cycliste.pseudo} · ${cycliste.lien === "ami" ? "ami" : "ta ligue"}` : "Cycliste"} · niveau {cycliste.niveau}
+              </Text>
               <Lien titre="Fermer" onPress={() => setCycliste(null)} />
             </View>
             <Text style={styles.ligne}>

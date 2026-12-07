@@ -474,10 +474,10 @@ Les amis (toujours, quelle que soit la distance) et les membres du groupe de lig
 
 ### Critères d'acceptation
 
-- [ ] **P16-C1** : Un joueur regarde la carte, il voit ses amis avec leur pseudo et leur maillot.
-- [ ] **P16-C2** : Un joueur regarde la carte, il voit les membres de son groupe de ligue avec leur pseudo.
-- [ ] **P16-C3** : Un joueur choisit un ami dans la liste, il voit la carte centrée sur cet ami, même à 500 km.
-- [ ] **P16-C4** : Un joueur croise un compte « jeune » qui n'est pas son ami, il le voit comme un point anonyme.
+- [x] **P16-C1** : Un joueur regarde la carte, il voit ses amis avec leur pseudo et leur maillot.
+- [x] **P16-C2** : Un joueur regarde la carte, il voit les membres de son groupe de ligue avec leur pseudo.
+- [x] **P16-C3** : Un joueur choisit un ami dans la liste, il voit la carte centrée sur cet ami, même à 500 km.
+- [x] **P16-C4** : Un joueur croise un compte « jeune » qui n'est pas son ami, il le voit comme un point anonyme.
 
 ## Bloquée par
 
