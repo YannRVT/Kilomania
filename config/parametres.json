@@ -202,6 +202,11 @@
       "diamant": [600, 2000]
     }
   },
+  "classements": {
+    "top": 100,
+    "fraicheurMin": 60,
+    "parMinute": 100
+  },
   "premiereSemaine": {
     "objectifsJours": 7,
     "objectifs": [

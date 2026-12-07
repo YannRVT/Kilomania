@@ -19,6 +19,8 @@ interface Inscription {
   cycliste: Cycliste;
   tranche: Tranche;
   emailParent: string | null;
+  /** Pays (ISO 3166-1 alpha-2) d'après la région du téléphone ; France à défaut. */
+  pays: string;
 }
 
 /** Ce que l'écran d'inscription propose : le serveur décide de la liste. */
@@ -49,7 +51,8 @@ function lireInscription(j: Jeu, corps: unknown): Inscription {
     if (!FORMAT_EMAIL.test(emailParent))
       throw new ErreurJeu(400, "email_parent", "Indique l'adresse e-mail d'un parent : il recevra une demande d'accord.");
   }
-  return { pseudo, cycliste: { genre: c.genre, prenom, maillot: c.maillot as string, velo: c.velo as string }, tranche, emailParent };
+  const pays = /^[A-Z]{2}$/.test(texte(b.pays).toUpperCase()) ? texte(b.pays).toUpperCase() : "FR";
+  return { pseudo, cycliste: { genre: c.genre, prenom, maillot: c.maillot as string, velo: c.velo as string }, tranche, emailParent, pays };
 }
 
 export async function creerJoueur(
@@ -72,6 +75,7 @@ export async function creerJoueur(
       compte: jeune ? "attente_consentement" : "normal",
       tranche_age: ins.tranche,
       cycliste: ins.cycliste,
+      pays: ins.pays,
     });
   let r = await inserer();
   // Code ami tiré au hasard par la base : en cas de collision (rarissime), un autre tirage.

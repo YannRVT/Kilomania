@@ -3,6 +3,16 @@
 import { useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+/** Pays de la région du téléphone (« fr-FR » → « FR ») ; le serveur retient la France à défaut. */
+function paysDuTelephone(): string | undefined {
+  try {
+    // Hermes n'a pas Intl.Locale : on lit la sous-étiquette de région (« fr-FR », « en-Latn-US »).
+    return /-([A-Z]{2})(?:-|$)/.exec(Intl.DateTimeFormat().resolvedOptions().locale)?.[1];
+  } catch {
+    return undefined;
+  }
+}
 import { api, ErreurServeur, type OptionsInscription, type ResultatInscription } from "./api";
 
 type Tranche = OptionsInscription["tranches"][number];
@@ -48,6 +58,7 @@ export function EcranInscription({ onFini }: { onFini: (r: ResultatInscription) 
           pseudo: pseudo.trim(),
           cycliste: { genre: genre!, prenom: prenom.trim(), maillot: maillot!, velo: velo! },
           trancheAge: tranche!,
+          pays: paysDuTelephone(),
           ...(tranche === "moins15" ? { emailParent: emailParent.trim() } : {}),
         }),
       );

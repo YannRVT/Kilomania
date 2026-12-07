@@ -25,7 +25,7 @@ import { activerPush } from "./src/push";
 import { EcranAttente, EcranInscription, Tutoriel } from "./src/Inscription";
 import { Defis, MisesEnAvant } from "./src/PremiereSemaine";
 import { EcranAmis } from "./src/Amis";
-import { EcranLigue } from "./src/Ligue";
+import { EcranClassements } from "./src/Classements";
 import { EcranPalmares } from "./src/Palmares";
 import { EcranReglages } from "./src/Reglages";
 import { finChronologie, formatDuree, formatHeure, formatKm, instant, messageHorsLigne, positionAnonyme, positionSurTrace, traceParcourue } from "./src/trace";
@@ -45,7 +45,7 @@ const GAIN_AFFICHE_MS = 60 * 60_000;
 
 type Panneau = "etat" | "villes" | "apercu";
 type Onglet = "carte" | "ravito" | "nuit" | "profil" | "reglages";
-type VoletProfil = "coureur" | "ligue" | "palmares" | "amis";
+type VoletProfil = "coureur" | "classements" | "palmares" | "amis";
 
 export default function App() {
   return (
@@ -311,7 +311,7 @@ function Jeu() {
         <StatusBar style="dark" />
         <SafeAreaView edges={["top"]} style={styles.plein}>
           <View accessibilityRole="tablist" style={styles.volets}>
-            {(["coureur", "ligue", "palmares", "amis"] as const).map((v) => (
+            {(["coureur", "classements", "palmares", "amis"] as const).map((v) => (
               <Pressable
                 key={v}
                 accessibilityRole="tab"
@@ -319,12 +319,12 @@ function Jeu() {
                 onPress={() => setVolet(v)}
                 style={[styles.volet, volet === v && styles.voletActif]}
               >
-                <Text style={[styles.voletTexte, volet === v && styles.voletTexteActif]}>{{ coureur: "Coureur", ligue: "Ligue", palmares: "Palmarès", amis: "Amis" }[v]}</Text>
+                <Text style={[styles.voletTexte, volet === v && styles.voletTexteActif]}>{{ coureur: "Coureur", classements: "Classements", palmares: "Palmarès", amis: "Amis" }[v]}</Text>
               </Pressable>
             ))}
           </View>
           {volet === "coureur" && <EcranProfil onChoisirEtape={() => (setOnglet("carte"), void ouvrirVilles("remplacer"))} />}
-          {volet === "ligue" && <EcranLigue />}
+          {volet === "classements" && <EcranClassements />}
           {volet === "palmares" && <EcranPalmares />}
           {volet === "amis" && <EcranAmis codeInvitation={codeInvitation} onFermerInvitation={oublierInvitation} />}
         </SafeAreaView>

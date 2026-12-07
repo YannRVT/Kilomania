@@ -9,6 +9,7 @@ import { nomBadge, type Famille, type Progression as ProgressionBadge } from "..
 import { fileMax, vitessePlat, xpCumulee } from "../moteur/regles.ts";
 import type { EtatCoureur, Evenement, Itineraire, Minute, Statut, Transaction } from "../moteur/types.ts";
 import { regionDe } from "./regions.ts";
+import { noterSemaines } from "./classements.ts";
 import { misesEnAvant } from "./premiere-semaine.ts";
 import {
   assembler,
@@ -294,6 +295,38 @@ interface Passage {
  * Charge après avoir avancé le coureur jusqu'à `etat`, en mémoire : aux arrivées de l'intervalle,
  * l'étape se termine et la suivante de la file démarre là. Rien n'est écrit.
  */
+/** Joueur fictif : `apresAvance` le recopie sans le lire (calculs sur les coureurs des autres). */
+const SANS_JOUEUR: Charge["joueur"] = { pseudo: "", compte: "normal", cycliste: null, apparence: { couleur: "", velo: null }, direction: null };
+
+/**
+ * Avance en mémoire, sans rien écrire, des coureurs d'autres joueurs jusqu'à `tFin` (étapes et file comprises) :
+ * ligues et classements calculent ce qu'ils ont roulé même si leur joueur n'a pas ouvert l'app.
+ */
+export async function avancerCoureurs(j: Jeu, coureurs: LigneCoureur[], tFin: Minute): Promise<Map<string, EtatCoureur>> {
+  const etats = new Map<string, EtatCoureur>();
+  if (!coureurs.length) return etats;
+  const etapes = verifier(
+    await j.db.from("etapes").select("*").in("coureur_id", coureurs.map((c) => c.id)).in("statut", ["en_cours", "en_file"]),
+    "Étapes des coureurs",
+  ) as LigneEtape[];
+  for (const coureur of coureurs) {
+    const siennes = etapes.filter((e) => e.coureur_id === coureur.id);
+    let c: Charge = {
+      joueur: SANS_JOUEUR,
+      coureur,
+      etape: siennes.find((e) => e.statut === "en_cours") ?? null,
+      file: siennes.filter((e) => e.statut === "en_file").sort((a, b) => (a.rang ?? 0) - (b.rang ?? 0)),
+    };
+    // Pas d'une heure : assez court pour enchaîner les étapes de la file.
+    while (c.coureur.etat.t < tFin) {
+      const r = avancer(c.coureur.etat, Math.min(tFin, c.coureur.etat.t + 60), ctx(j));
+      c = apresAvance(c, r.etat, r.evenements).charge;
+    }
+    etats.set(coureur.joueur_id, c.coureur.etat);
+  }
+  return etats;
+}
+
 export function apresAvance(c: Charge, etat: EtatCoureur, evenements: Evenement[]): { charge: Charge; passages: Passage[] } {
   let { lon, lat } = c.coureur;
   let etape = c.etape;
@@ -330,6 +363,7 @@ async function persister(
   );
   if (!maj?.length) return null;
   await enregistrerTransactions(j, c.coureur.id, transactions, libelles(c));
+  await noterSemaines(j, c.coureur.joueur_id, c.coureur.id, etat);
   for (const p of passages) {
     verifier(await j.db.from("etapes").update({ statut: "terminee", terminee_le: iso(p.t) }).eq("id", p.fin.id), "Clôture de l'étape");
     if (p.suivante)
@@ -1134,6 +1168,7 @@ export async function ecrireCoureur(j: Jeu, c: Charge, etat: EtatCoureur, ici: P
   );
   if (!maj?.length) throw new ErreurJeu(409, "conflit", "Le coureur a été modifié en même temps. Réessaie.");
   await enregistrerTransactions(j, c.coureur.id, transactions, libelles(c));
+  await noterSemaines(j, c.coureur.joueur_id, c.coureur.id, etat);
 }
 
 function refusVersErreur(r: Refus): ErreurJeu {

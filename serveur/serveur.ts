@@ -11,6 +11,7 @@ import { envoyeurResend, URL_RESEND, type EnvoyerEmail } from "./email.ts";
 import { ajouterAmi, invitation, pageInvitation, retirerAmi, vueAmis } from "./amis.ts";
 import { choisirDirection } from "./premiere-semaine.ts";
 import { vueLigue } from "./ligues.ts";
+import { rafraichirClassements, vueClassement } from "./classements.ts";
 import { palmares } from "./palmares.ts";
 import { peloton } from "./peloton.ts";
 import { creerJoueur, optionsInscription, pageConsentement, renvoyerConsentement, validerConsentement } from "./inscription.ts";
@@ -160,6 +161,7 @@ export function creerServeur(o: Options) {
     if (route === "POST /amis") return ajouterAmi(jeu, id, await corps(req), urlPublique(req), t);
     if (route === "POST /amis/retirer") return retirerAmi(jeu, id, await corps(req), urlPublique(req));
     if (route === "GET /ligue") return vueLigue(jeu, id, t);
+    if (route === "GET /classements") return vueClassement(jeu, id, url.searchParams, t);
     if (route === "GET /palmares") return palmares(jeu, id, t);
     if (route === "GET /peloton") return peloton(jeu, id, url.searchParams.get("zone"), t);
     if (route === "GET /villes") return villesProches(jeu, id, t, url.searchParams.get("mode") === "file" ? "file" : "remplacer");
@@ -212,6 +214,11 @@ export function creerServeur(o: Options) {
         await distribuer(jeu, Math.floor(Date.now() / 60_000), pousser);
       } catch (e) {
         console.error("Distribution des notifications :", e);
+      }
+      try {
+        await rafraichirClassements(jeu, Math.floor(Date.now() / 60_000), jeu.p.classements.parMinute);
+      } catch (e) {
+        console.error("Classements :", e);
       } finally {
         enCours = false;
       }

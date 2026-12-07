@@ -39,7 +39,7 @@ async function parCode(j: Jeu, brut: unknown): Promise<{ id: string; pseudo: str
   return trouve as { id: string; pseudo: string; code_ami: string };
 }
 
-async function idsAmis(j: Jeu, joueurId: string): Promise<{ id: string; depuis: string }[]> {
+export async function idsAmis(j: Jeu, joueurId: string): Promise<{ id: string; depuis: string }[]> {
   const lignes = verifier(
     await j.db.from("amities").select("joueur_a, joueur_b, cree_le").or(`joueur_a.eq.${joueurId},joueur_b.eq.${joueurId}`),
     "Liste des amis",
