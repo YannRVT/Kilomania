@@ -138,6 +138,12 @@
 | P13-C4 | Sans ami : invitation à partager son lien | e2e/p13-c1-c6-amis.test.ts (API) ; écran : contrôle sur iPhone |
 | P13-C5 | Un ami franchit un col : « <pseudo> a passé le col … » dans le fil | e2e/p13-c1-c6-amis.test.ts |
 | P13-C6 | Ami retiré : plus son activité | e2e/p13-c1-c6-amis.test.ts |
+| P14-C1 | Nouveau joueur : groupe Bronze, 30 joueurs au plus | e2e/p14-c1-c6-ligues.test.ts |
+| P14-C2 | En roulant, le score de ligue monte (km + D+/50 m) | e2e/p14-c1-c6-ligues.test.ts ; tests/ligues.test.ts |
+| P14-C3 | Rang, zone de montée, zone de descente | e2e/p14-c1-c6-ligues.test.ts ; tests/ligues.test.ts ; affichage : contrôle sur iPhone |
+| P14-C4 | Fin de semaine, dans les premiers : palier supérieur et pignons | e2e/p14-c1-c6-ligues.test.ts |
+| P14-C5 | Fin de semaine, dans les derniers : palier inférieur | e2e/p14-c1-c6-ligues.test.ts |
+| P14-C6 | Bronze dernier reste Bronze ; Diamant premier reste Diamant | e2e/p14-c1-c6-ligues.test.ts (Bronze) ; tests/ligues.test.ts (les deux) |
 | Invariants P7 | Même zone et même heure, même météo ; constatée = prévue | tests/meteo.test.ts, e2e/p7-c2-c6-prevision.test.ts |
 | P8-C1 … P8-C9 | Phase 8 : Notifications push (9 critères) | pas encore de test |
 | P9-C1 … P9-C7 | Phase 9 : Inscription complète et comptes « jeune » (7 critères) | pas encore de test |
@@ -157,7 +163,7 @@
 | P23-C1 … P23-C6 | Phase 23 : Options en pignons et partage d'étape (6 critères) | pas encore de test |
 | P24-C1 … P24-C4 | Phase 24 : Réglages et compte (4 critères) | pas encore de test |
 
-Couverture : 97/156 parcours (phases 1 à 13) : 94 par tests automatiques ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
+Couverture : 103/156 parcours (phases 1 à 14) : 100 par tests automatiques ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
 
 ## Parcours
 

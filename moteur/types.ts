@@ -100,6 +100,15 @@ export interface EtatCoureur {
 
   /** Badges débloqués : identifiant → minute du déblocage. Absent des états d'avant la phase 11. */
   badges?: Record<string, Minute>;
+  /** Score de ligue de la semaine de Paris en cours (km + D+/50 m) et des semaines précédentes. */
+  ligue?: {
+    debut: Minute;
+    fin: Minute;
+    score: number;
+    historique: [Minute, number][];
+    /** Semaines (par leur début) dont la récompense est versée : jamais deux fois. */
+    versees?: Minute[];
+  };
   /** Création du coureur (première semaine des défis). Absent des états d'avant la phase 12. */
   debut?: Minute;
   /** Défis du jour local. Absent jusqu'à la première minute simulée après la phase 12. */
@@ -126,7 +135,8 @@ export type Motif =
   | "ravito-auto"
   | "depart"
   | "badge"
-  | "defi";
+  | "defi"
+  | "ligue";
 
 export interface Transaction {
   t: Minute;

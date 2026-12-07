@@ -1122,7 +1122,7 @@ export async function retirer(j: Jeu, joueurId: string, etapeId: string, t: Minu
 // Ravito : manger et acheter
 
 /** Écrit l'état du coureur si personne ne l'a modifié entre-temps, puis ses transactions. */
-async function ecrireCoureur(j: Jeu, c: Charge, etat: EtatCoureur, ici: Point, transactions: Transaction[]) {
+export async function ecrireCoureur(j: Jeu, c: Charge, etat: EtatCoureur, ici: Point, transactions: Transaction[]) {
   const maj = verifier(
     await j.db
       .from("coureurs")

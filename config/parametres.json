@@ -70,7 +70,7 @@
   },
   "xp": { "parKm": 1, "metresDplusParXp": 50, "base": 100, "exposant": 1.6, "niveauMax": 50 },
   "pignons": {
-    "parKm": 4.2,
+    "parKm": 4,
     "par100mDplus": 10,
     "monteesRentablesParJour": 3,
     "cols": { "4": 20, "3": 30, "2": 40, "1": 50, "HC": 100 },
@@ -185,6 +185,22 @@
     },
     "acheteur": { "pack": "Camion d'équipe", "stockMusette": 6 },
     "meteo": { "capsTestes": 16, "horizonH": 6, "margeChangement": 0.03 }
+  },
+  "ligues": {
+    "paliers": ["bronze", "argent", "or", "platine", "diamant"],
+    "groupeMax": 30,
+    "zone": 5,
+    "metresDplusParPoint": 50,
+    "ecartNiveauMin": 2,
+    "ecartNiveauPct": 50,
+    "historiqueSemaines": 4,
+    "recompenses": {
+      "bronze": [200, 600],
+      "argent": [300, 900],
+      "or": [400, 1200],
+      "platine": [500, 1600],
+      "diamant": [600, 2000]
+    }
   },
   "premiereSemaine": {
     "objectifsJours": 7,

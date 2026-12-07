@@ -10,6 +10,8 @@ import type { Cycliste, CyclisteAnonyme, OptionsInscription, ResultatInscription
 
 import type { Invitation, VueAmis } from "../../serveur/amis.ts";
 export type { Invitation, VueAmis };
+import type { VueLigue } from "../../serveur/ligues.ts";
+export type { VueLigue };
 export type { Cycliste, CyclisteAnonyme, OptionsInscription, ResultatInscription, VueDefis, VueMisesEnAvant, VuePalmares, VuePeloton };
 
 export type { TypeNotif };
@@ -128,6 +130,7 @@ export const api = {
   /** Zone visible : ouest, sud, est, nord (degrés). */
   palmares: () => appel<VuePalmares>("GET", "/palmares"),
   amis: () => appel<VueAmis>("GET", "/amis"),
+  ligue: () => appel<VueLigue>("GET", "/ligue"),
   invitation: (code: string) => appel<Invitation>("GET", `/amis/invitation?code=${encodeURIComponent(code)}`),
   ajouterAmi: (code: string) => appel<VueAmis>("POST", "/amis", { code }),
   retirerAmi: (code: string) => appel<VueAmis>("POST", "/amis/retirer", { code }),
