@@ -16,7 +16,7 @@ import { palmares } from "./palmares.ts";
 import { connus, peloton } from "./peloton.ts";
 import { calqueMeteo } from "./calque-meteo.ts";
 import { creerJoueur, optionsInscription, pageConsentement, renvoyerConsentement, validerConsentement } from "./inscription.ts";
-import { agir, apercu, ErreurJeu, profil, retirer, valider, villesProches, vue, type Jeu } from "./jeu.ts";
+import { agir, apercu, choisirMaillot, ErreurJeu, profil, retirer, valider, villesProches, vue, type Jeu } from "./jeu.ts";
 import {
   distribuer,
   enregistrerAppareil,
@@ -156,6 +156,7 @@ export function creerServeur(o: Options) {
     if (route === "POST /consentement/renvoyer") return renvoyerConsentement(jeu, envoyer, id, t, urlPublique(req));
     if (route === "GET /etat") return programmeAJour(id, t, vue(jeu, id, t));
     if (route === "GET /profil") return profil(jeu, id, t);
+    if (route === "POST /maillot") return choisirMaillot(jeu, id, await corps(req), t);
     if (route === "POST /direction") return choisirDirection(jeu, id, await corps(req), t);
     if (route === "GET /amis") return vueAmis(jeu, id, urlPublique(req));
     if (route === "GET /amis/invitation") return invitation(jeu, id, url.searchParams.get("code"));

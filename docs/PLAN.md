@@ -524,12 +524,12 @@ Les trois profils se débloquent en jouant, chacun en trois paliers, avec leur e
 
 ### Critères d'acceptation
 
-- [ ] **P18-C1** : Un coureur franchit son 10e col, le joueur voit le profil Grimpeur palier 1, son badge et son maillot.
-- [ ] **P18-C2** : Un joueur Grimpeur palier 1 monte un col, il voit une vitesse en montée plus élevée qu'avant le palier.
-- [ ] **P18-C3** : Un coureur atteint 1 000 km, le joueur voit le profil Baroudeur palier 1.
-- [ ] **P18-C4** : Un coureur découvre sa 25e nouvelle ville, le joueur voit le profil Aventurier palier 1 et peut mettre 4 étapes en file.
-- [ ] **P18-C5** : Un joueur ouvre la boutique, il ne voit aucun profil à vendre.
-- [ ] **P18-C6** : Un joueur ouvre son Profil, il voit sa progression vers le palier suivant de chaque profil.
+- [x] **P18-C1** : Un coureur franchit son 10e col, le joueur voit le profil Grimpeur palier 1, son badge et son maillot.
+- [x] **P18-C2** : Un joueur Grimpeur palier 1 monte un col, il voit une vitesse en montée plus élevée qu'avant le palier.
+- [x] **P18-C3** : Un coureur atteint 1 000 km, le joueur voit le profil Baroudeur palier 1.
+- [x] **P18-C4** : Un coureur découvre sa 25e nouvelle ville, le joueur voit le profil Aventurier palier 1 et peut mettre 4 étapes en file.
+- [x] **P18-C5** : Un joueur ouvre la boutique, il ne voit aucun profil à vendre.
+- [x] **P18-C6** : Un joueur ouvre son Profil, il voit sa progression vers le palier suivant de chaque profil.
 
 ### Invariants
 
