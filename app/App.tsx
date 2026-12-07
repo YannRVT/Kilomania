@@ -15,7 +15,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { api, ErreurServeur, type Aliment, type Apercu, type CyclisteAnonyme, type CyclisteConnu, type ModeEtape, type Ville, type VueEtat, type VueMisesEnAvant } from "./src/api";
+import { api, ErreurServeur, type Aliment, type Apercu, type CyclisteAnonyme, type CyclisteConnu, type DestinationFerry, type ModeEtape, type Ville, type VueEtat, type VueMisesEnAvant } from "./src/api";
 import { AvertissementCols, AvertissementMeteo, IconeMeteo, Prevision } from "./src/Meteo";
 import { CommandesMeteo, CouchesMeteo, useCalqueMeteo } from "./src/CalqueMeteo";
 import { EcranNuit } from "./src/Nuit";
@@ -73,6 +73,8 @@ function Jeu() {
   const [villes, setVilles] = useState<Ville[] | null>(null);
   const [filtre, setFiltre] = useState("");
   const [mises, setMises] = useState<VueMisesEnAvant | null>(null);
+  /** Dans un port relié : les ports de l'autre rive (Corse ou continent). */
+  const [ferry, setFerry] = useState<DestinationFerry[]>([]);
   const [defisOuverts, setDefisOuverts] = useState(false);
   const [apercu, setApercu] = useState<Apercu | null>(null);
   /** Variante choisie dans l'aperçu (index dans apercu.variantes). */
@@ -229,6 +231,7 @@ function Jeu() {
       const r = await api.villes(m);
       setVilles(r.villes);
       setMises(r.misesEnAvant);
+      setFerry(r.ferry);
     } catch (e) {
       setErreur(message(e));
     } finally {
@@ -244,6 +247,7 @@ function Jeu() {
       const r = await api.villes(mode);
       setVilles(r.villes);
       setMises(r.misesEnAvant);
+      setFerry(r.ferry);
     } catch (e) {
       setErreur(message(e));
     } finally {
@@ -632,6 +636,11 @@ function Jeu() {
                 <Text style={styles.titre}>
                   {arrive ? `Arrivé à ${etape.arrivee.nom}` : `Vers ${etape.arrivee.nom}`}
                 </Text>
+                {etape.ferry && (
+                  <Text style={styles.petit}>
+                    ⛴ Ferry {etape.ferry.depart} → {etape.ferry.arrivee}, traversée faite
+                  </Text>
+                )}
                 {!arrive && (
                   <Text style={styles.ligne}>
                     {Math.round(ici.inst.vitesseKmh)} km/h · {STATUTS[ici.inst.statut] ?? ici.inst.statut} · reste {formatKm(etape.distanceM - ici.inst.parcouruM)}
@@ -708,14 +717,30 @@ function Jeu() {
             ) : (
               <FlatList
                 ListHeaderComponent={
-                  mises && !filtre ? (
-                    <MisesEnAvant
-                      m={mises}
-                      villes={villes ?? []}
-                      occupe={occupe}
-                      onDestination={(d) => void demanderApercu(d)}
-                      onDirection={(id) => void choisirDirection(id)}
-                    />
+                  !filtre && (mises || ferry.length) ? (
+                    <View>
+                      {ferry.length > 0 && (
+                        <View style={styles.bloc}>
+                          <Text style={styles.ligne}>⛴ En ferry depuis {ferry[0].depuis}</Text>
+                          <Text style={styles.petit}>Traversée instantanée, sans km : ton coureur repart du port d'arrivée.</Text>
+                          {ferry.map((v) => (
+                            <Pressable key={v.code} accessibilityRole="button" style={styles.ville} onPress={() => void demanderApercu({ ville: v.code })} disabled={occupe}>
+                              <Text style={styles.ligne}>{v.nom}</Text>
+                              <Text style={styles.petit}>ferry</Text>
+                            </Pressable>
+                          ))}
+                        </View>
+                      )}
+                      {mises && (
+                        <MisesEnAvant
+                          m={mises}
+                          villes={villes ?? []}
+                          occupe={occupe}
+                          onDestination={(d) => void demanderApercu(d)}
+                          onDirection={(id) => void choisirDirection(id)}
+                        />
+                      )}
+                    </View>
                   ) : undefined
                 }
                 data={villesFiltrees}
@@ -764,6 +789,11 @@ function Jeu() {
                   {variante.dureeEstimeeMin !== null ? ` · environ ${formatDuree(variante.dureeEstimeeMin)}` : ""}
                 </Text>
                 {variante.arriveePrevue && <Text style={styles.petit}>Arrivée prévue {formatHeure(variante.arriveePrevue)}</Text>}
+                {variante.ferry && (
+                  <Text style={styles.ligne}>
+                    ⛴ Ferry {variante.ferry.depart} → {variante.ferry.arrivee} · traversée instantanée, sans km
+                  </Text>
+                )}
                 <AvertissementCols cols={variante.colsFermes} />
                 <AvertissementMeteo alertes={variante.alertes} />
                 {apercu.mode === "file" && <Text style={styles.petit}>Départ à l'arrivée de l'étape précédente.</Text>}

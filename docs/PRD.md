@@ -43,7 +43,7 @@ Public secondaire : des adolescents fans de vélo, accueillis avec des protectio
 11. US-11 : En tant que joueur, je veux changer gratuitement l'étape en cours ou la file, afin de réagir à la météo.
 12. US-12 : En tant que joueur qui change trop souvent d'itinéraire, je veux voir le temps restant avant le prochain changement possible, afin de comprendre pourquoi c'est bloqué.
 13. US-13 : En tant que joueur, je veux voir mon coureur s'arrêter et se reposer quand il arrive sans étape suivante, et être prévenu, afin de choisir la suite.
-14. US-14 : En tant que joueur, je veux rejoindre la Corse par ferry (temps de traversée, sans kilomètres), afin d'explorer toute la France métropolitaine.
+14. US-14 : En tant que joueur, je veux rejoindre la Corse par ferry (traversée instantanée, sans kilomètres), afin d'explorer toute la France métropolitaine.
 15. US-15 : En tant que joueur, je veux être prévenu avant de valider si un col de mon itinéraire est fermé par la neige, afin de choisir une autre route.
 
 **Carte et suivi**

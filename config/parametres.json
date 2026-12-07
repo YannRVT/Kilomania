@@ -219,6 +219,14 @@
     "fraicheurMin": 60,
     "parMinute": 100
   },
+  "ferry": {
+    "rayonPortM": 3000,
+    "liaisons": [
+      { "port": "13055", "vers": ["2A004", "2B033", "2A249", "2A247", "2B134"] },
+      { "port": "83137", "vers": ["2A004", "2B033", "2B134"] },
+      { "port": "06088", "vers": ["2B033", "2B050", "2B134", "2A004"] }
+    ]
+  },
   "calqueMeteo": {
     "colonnes": 8,
     "lignes": 10

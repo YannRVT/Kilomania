@@ -17,7 +17,7 @@ const RACINE = fileURLToPath(new URL("..", import.meta.url));
 const DOSSIER = process.env.BDALTI_DOSSIER ?? join(RACINE, "donnees/bdalti/dalles");
 const FLUX = "https://data.geopf.fr/telechargement/resource/BDALTI";
 
-/** Régions de routeur/lancer.sh : Île-de-France, Picardie, Haute-Normandie, Centre, Champagne-Ardenne, Bourgogne. */
+/** Régions de routeur/lancer.sh : Île-de-France, Picardie, Haute-Normandie, Centre, Champagne-Ardenne, Bourgogne, Corse. */
 const DEPARTEMENTS_ROUTEUR = [
   "075", "077", "078", "091", "092", "093", "094", "095",
   "002", "060", "080",
@@ -25,13 +25,15 @@ const DEPARTEMENTS_ROUTEUR = [
   "018", "028", "036", "037", "041", "045",
   "008", "010", "051", "052",
   "021", "058", "071", "089",
+  "02A", "02B",
 ].map((d) => `D${d}`);
 
 /** Nom de la livraison 25 m ASC Lambert-93 la plus récente du département. */
 async function livraison(dep: string): Promise<string> {
   const r = await fetch(`${FLUX}?zone=${dep}`);
   if (!r.ok) throw new Error(`Flux IGN ${dep} : ${r.status}`);
-  const noms = [...(await r.text()).matchAll(new RegExp(`<title>(BDALTIV2_2-0_25M_ASC_LAMB93-IGN69_${dep}_\\d{4}-\\d{2}-\\d{2})</title>`, "g"))]
+  // Altitudes du continent en IGN69, de la Corse en IGN78C (référence de la Corse) : même grille Lambert-93.
+  const noms = [...(await r.text()).matchAll(new RegExp(`<title>(BDALTIV2_2-0_25M_ASC_LAMB93-IGN(?:69|78C)_${dep}_\\d{4}-\\d{2}-\\d{2})</title>`, "g"))]
     .map((m) => m[1])
     .sort();
   if (!noms.length) throw new Error(`Pas de BD ALTI 25 m ASC Lambert-93 pour ${dep}.`);

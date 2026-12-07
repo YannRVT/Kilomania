@@ -26,6 +26,8 @@ export interface Segment {
   ville?: string;
   /** Région (code INSEE) où commence le segment : sur le premier segment et à chaque changement de région. */
   region?: string;
+  /** Traversée en ferry : segment de longueur nulle (aucun km), franchi aussitôt (phase 19). */
+  ferry?: { depart: string; arrivee: string };
 }
 
 export interface Itineraire {

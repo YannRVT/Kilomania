@@ -47,6 +47,8 @@ export interface Variante {
   colsFermes: ColFermeApercu[];
   /** Tempête ou canicule sur l'étape (phase 17). */
   alertes: VueAlerte[];
+  /** Traversée en ferry en tête d'étape (instantanée, sans km) ; null sinon. */
+  ferry: { depart: string; arrivee: string } | null;
 }
 
 export interface Apercu {
@@ -65,9 +67,20 @@ export interface Apercu {
   colsFermes: ColFermeApercu[];
   /** Tempête ou canicule sur l'étape (phase 17). */
   alertes: VueAlerte[];
+  /** Traversée en ferry en tête d'étape (instantanée, sans km) ; null sinon. */
+  ferry: { depart: string; arrivee: string } | null;
 }
 
 export type Aliment = "gel" | "barre";
+
+/** Port de l'autre rive, depuis le port où se trouve le coureur (phase 19). */
+export interface DestinationFerry {
+  code: string;
+  nom: string;
+  lon: number;
+  lat: number;
+  depuis: string;
+}
 
 export class ErreurServeur extends Error {
   constructor(
@@ -153,7 +166,8 @@ export const api = {
   creerJoueur: (inscription: { pseudo: string; cycliste: Cycliste; trancheAge: string; pays?: string; emailParent?: string }) =>
     appel<ResultatInscription>("POST", "/joueur", { ...inscription, decalageHoraireMin: -new Date().getTimezoneOffset() }),
   renvoyerConsentement: () => appel<{ emailParent: string }>("POST", "/consentement/renvoyer"),
-  villes: (mode: ModeEtape = "remplacer") => appel<{ depart: Point; villes: Ville[]; misesEnAvant: VueMisesEnAvant }>("GET", `/villes?mode=${mode}`),
+  villes: (mode: ModeEtape = "remplacer") =>
+    appel<{ depart: Point; villes: Ville[]; misesEnAvant: VueMisesEnAvant; ferry: DestinationFerry[] }>("GET", `/villes?mode=${mode}`),
   choisirDirection: (direction: string) => appel<{ direction: string }>("POST", "/direction", { direction }),
   apercu: (destination: { ville: string } | { lon: number; lat: number } | { objectif: string }, mode: ModeEtape = "remplacer") =>
     appel<Apercu>("POST", "/etapes/apercu", { ...destination, mode }),

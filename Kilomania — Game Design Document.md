@@ -138,7 +138,7 @@ Chaque niveau donne +0,5 km/h sur le plat et −0,5 % de consommation. Tous les 
 - Ville atteinte pour la première fois : +20 pignons. Ville déjà visitée : 0.
 - **Changer d'itinéraire est gratuit**, pour l'étape en cours comme pour la file, avec une limite d'un changement toutes les 10 minutes. C'est le cœur de la stratégie météo.
 - **Anti-farm :** au-delà de 3 montées d'un même col dans une journée, ce col ne rapporte plus de pignons de D+ (km et XP restent comptés). L'astuce devient un défi assumé avec le badge « Everesting » (voir 6.2).
-- Frontières et littoral : la carte est limitée à la France métropolitaine au lancement ; la Corse arrive avec une liaison ferry (temps de traversée, sans km).
+- Frontières et littoral : la carte est limitée à la France métropolitaine au lancement ; la Corse arrive avec une liaison ferry (traversée instantanée, sans km), depuis Marseille, Toulon ou Nice.
 
 **Départ commun (validé) :** tous les coureurs partent de Paris, au point zéro des routes de France devant Notre-Dame. Tout le monde commence au même endroit, ce qui rend les premières comparaisons entre amis lisibles.
 
