@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
+  Linking,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -23,6 +24,7 @@ import { EcranProfil } from "./src/ProfilCoureur";
 import { activerPush } from "./src/push";
 import { EcranAttente, EcranInscription, Tutoriel } from "./src/Inscription";
 import { Defis, MisesEnAvant } from "./src/PremiereSemaine";
+import { EcranAmis } from "./src/Amis";
 import { EcranPalmares } from "./src/Palmares";
 import { EcranReglages } from "./src/Reglages";
 import { finChronologie, formatDuree, formatHeure, formatKm, instant, messageHorsLigne, positionAnonyme, positionSurTrace, traceParcourue } from "./src/trace";
@@ -41,7 +43,8 @@ const STATUTS: Record<string, string> = {
 const GAIN_AFFICHE_MS = 60 * 60_000;
 
 type Panneau = "etat" | "villes" | "apercu";
-type Onglet = "carte" | "ravito" | "nuit" | "profil" | "palmares" | "reglages";
+type Onglet = "carte" | "ravito" | "nuit" | "profil" | "reglages";
+type VoletProfil = "coureur" | "palmares" | "amis";
 
 export default function App() {
   return (
@@ -76,6 +79,19 @@ function Jeu() {
   const [mode, setMode] = useState<ModeEtape>("remplacer");
   const [occupe, setOccupe] = useState(false);
   const [onglet, setOnglet] = useState<Onglet>("carte");
+  const [volet, setVolet] = useState<VoletProfil>("coureur");
+  // Code reçu par un lien de partage (kilomania://ami/CODE) : l'onglet Amis présente l'invitation.
+  const [codeInvitation, setCodeInvitation] = useState<string | null>(null);
+  const oublierInvitation = useCallback(() => setCodeInvitation(null), []);
+  useEffect(() => {
+    const ouvrir = (url: string | null | undefined) => {
+      const code = url && /^kilomania:\/\/ami\/([A-Za-z0-9]+)/.exec(url)?.[1];
+      if (code) (setCodeInvitation(code), setOnglet("profil"), setVolet("amis"));
+    };
+    void Linking.getInitialURL().then(ouvrir);
+    const abonnement = Linking.addEventListener("url", (e) => ouvrir(e.url));
+    return () => abonnement.remove();
+  }, []);
   const [maintenant, setMaintenant] = useState(Date.now());
   /** Dernière demande au serveur échouée faute de réseau : on anime la dernière chronologie reçue. */
   const [horsLigne, setHorsLigne] = useState(false);
@@ -292,16 +308,24 @@ function Jeu() {
     return (
       <View style={styles.plein}>
         <StatusBar style="dark" />
-        <EcranProfil onChoisirEtape={() => (setOnglet("carte"), void ouvrirVilles("remplacer"))} />
-        <Onglets actif={onglet} onChange={setOnglet} />
-      </View>
-    );
-
-  if (onglet === "palmares")
-    return (
-      <View style={styles.plein}>
-        <StatusBar style="dark" />
-        <EcranPalmares />
+        <SafeAreaView edges={["top"]} style={styles.plein}>
+          <View accessibilityRole="tablist" style={styles.volets}>
+            {(["coureur", "palmares", "amis"] as const).map((v) => (
+              <Pressable
+                key={v}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: volet === v }}
+                onPress={() => setVolet(v)}
+                style={[styles.volet, volet === v && styles.voletActif]}
+              >
+                <Text style={[styles.voletTexte, volet === v && styles.voletTexteActif]}>{{ coureur: "Coureur", palmares: "Palmarès", amis: "Amis" }[v]}</Text>
+              </Pressable>
+            ))}
+          </View>
+          {volet === "coureur" && <EcranProfil onChoisirEtape={() => (setOnglet("carte"), void ouvrirVilles("remplacer"))} />}
+          {volet === "palmares" && <EcranPalmares />}
+          {volet === "amis" && <EcranAmis codeInvitation={codeInvitation} onFermerInvitation={oublierInvitation} />}
+        </SafeAreaView>
         <Onglets actif={onglet} onChange={setOnglet} />
       </View>
     );
@@ -664,10 +688,10 @@ function Bouton({ titre, onPress, desactive }: { titre: string; onPress: () => v
 function Onglets({ actif, onChange }: { actif: Onglet; onChange: (o: Onglet) => void }) {
   return (
     <SafeAreaView edges={actif === "carte" ? [] : ["bottom"]} style={styles.onglets}>
-      {(["carte", "ravito", "nuit", "profil", "palmares", "reglages"] as const).map((o) => (
+      {(["carte", "ravito", "nuit", "profil", "reglages"] as const).map((o) => (
         <Pressable key={o} accessibilityRole="tab" accessibilityState={{ selected: actif === o }} onPress={() => onChange(o)} style={styles.onglet}>
           <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.ongletTexte, actif === o && styles.ongletActif]}>
-            {{ carte: "Carte", ravito: "Ravito", nuit: "Nuit", profil: "Profil", palmares: "Palmarès", reglages: "Réglages" }[o]}
+            {{ carte: "Carte", ravito: "Ravito", nuit: "Nuit", profil: "Profil", reglages: "Réglages" }[o]}
           </Text>
         </Pressable>
       ))}
@@ -711,7 +735,12 @@ const styles = StyleSheet.create({
   boutonAlimentTexte: { color: "#d1242f", fontSize: 15, fontWeight: "700" },
   onglets: { flexDirection: "row", borderTopWidth: StyleSheet.hairlineWidth, borderColor: "#d1d9e0", backgroundColor: "#fff" },
   onglet: { flex: 1, alignItems: "center", paddingVertical: 10 },
-  ongletTexte: { fontSize: 13, fontWeight: "600", color: "#59636e" },
+  volets: { flexDirection: "row", marginHorizontal: 16, marginTop: 8, marginBottom: 4, padding: 3, borderRadius: 10, backgroundColor: "#e6eaef" },
+  volet: { flex: 1, alignItems: "center", paddingVertical: 7, borderRadius: 8 },
+  voletActif: { backgroundColor: "#fff", shadowColor: "#000", shadowOpacity: 0.08, shadowRadius: 3, elevation: 1 },
+  voletTexte: { fontSize: 14, fontWeight: "600", color: "#59636e" },
+  voletTexteActif: { color: "#1f2328" },
+  ongletTexte: { fontSize: 14, fontWeight: "600", color: "#59636e" },
   ongletActif: { color: "#d1242f" },
   gain: { fontSize: 13, fontWeight: "600", color: "#1a7f37", marginTop: 2 },
   ville: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: "#d1d9e0" },

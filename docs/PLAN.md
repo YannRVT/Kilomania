@@ -395,12 +395,12 @@ Chaque joueur a un code ami et un lien de partage. L'ajout d'un ami passe par l'
 
 ### Critères d'acceptation
 
-- [ ] **P13-C1** : Un joueur saisit le code ami d'un autre joueur, il voit ce joueur dans sa liste d'amis.
-- [ ] **P13-C2** : Un joueur ouvre un lien de partage reçu, il voit l'invitation et peut ajouter l'ami.
-- [ ] **P13-C3** : Un joueur saisit un code ami invalide, il voit un message d'erreur.
-- [ ] **P13-C4** : Un joueur sans ami ouvre l'onglet social, il voit une invitation à partager son lien.
-- [ ] **P13-C5** : Un ami franchit le Tourmalet, le joueur voit « <pseudo> a passé le Tourmalet » dans son fil.
-- [ ] **P13-C6** : Un joueur supprime un ami, il ne voit plus son activité.
+- [x] **P13-C1** : Un joueur saisit le code ami d'un autre joueur, il voit ce joueur dans sa liste d'amis.
+- [x] **P13-C2** : Un joueur ouvre un lien de partage reçu, il voit l'invitation et peut ajouter l'ami.
+- [x] **P13-C3** : Un joueur saisit un code ami invalide, il voit un message d'erreur.
+- [x] **P13-C4** : Un joueur sans ami ouvre l'onglet social, il voit une invitation à partager son lien.
+- [x] **P13-C5** : Un ami franchit le Tourmalet, le joueur voit « <pseudo> a passé le Tourmalet » dans son fil.
+- [x] **P13-C6** : Un joueur supprime un ami, il ne voit plus son activité.
 
 ### Invariants
 

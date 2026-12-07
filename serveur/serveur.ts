@@ -8,6 +8,7 @@ import { creerMeteo } from "../moteur/meteo.ts";
 import { creerAltitudes } from "./altitudes.ts";
 import { chargerParametres } from "../simulateur/parametres.ts";
 import { envoyeurResend, URL_RESEND, type EnvoyerEmail } from "./email.ts";
+import { ajouterAmi, invitation, pageInvitation, retirerAmi, vueAmis } from "./amis.ts";
 import { choisirDirection } from "./premiere-semaine.ts";
 import { palmares } from "./palmares.ts";
 import { peloton } from "./peloton.ts";
@@ -127,6 +128,12 @@ export function creerServeur(o: Options) {
     if (route === "GET /sante") return { ok: true };
     if (route === "GET /config") return { supabaseUrl: o.supabaseUrl, clePublique: o.clePublique };
     if (route === "GET /inscription") return optionsInscription(jeu);
+    // Page du lien de partage d'un ami : publique, elle ouvre l'app.
+    const ami = /^GET \/ami\/([^/]+)$/.exec(route);
+    if (ami) {
+      const r = await pageInvitation(jeu, decodeURIComponent(ami[1]));
+      return new Html(r.statut, r.html);
+    }
     // Pages du parent (lien de l'e-mail) : sans connexion, le jeton fait foi.
     const lien = /^(GET|POST) \/consentement\/([^/]+)$/.exec(route);
     if (lien && lien[2] !== "renvoyer") {
@@ -147,6 +154,10 @@ export function creerServeur(o: Options) {
     if (route === "GET /etat") return programmeAJour(id, t, vue(jeu, id, t));
     if (route === "GET /profil") return profil(jeu, id, t);
     if (route === "POST /direction") return choisirDirection(jeu, id, await corps(req), t);
+    if (route === "GET /amis") return vueAmis(jeu, id, urlPublique(req));
+    if (route === "GET /amis/invitation") return invitation(jeu, id, url.searchParams.get("code"));
+    if (route === "POST /amis") return ajouterAmi(jeu, id, await corps(req), urlPublique(req), t);
+    if (route === "POST /amis/retirer") return retirerAmi(jeu, id, await corps(req), urlPublique(req));
     if (route === "GET /palmares") return palmares(jeu, id, t);
     if (route === "GET /peloton") return peloton(jeu, id, url.searchParams.get("zone"), t);
     if (route === "GET /villes") return villesProches(jeu, id, t, url.searchParams.get("mode") === "file" ? "file" : "remplacer");

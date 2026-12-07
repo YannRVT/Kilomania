@@ -8,6 +8,8 @@ import type { ColEtape, Point, PointTrace } from "../../serveur/routage.ts";
 import type { TypeNotif, vueNotifications } from "../../serveur/notifications.ts";
 import type { Cycliste, CyclisteAnonyme, OptionsInscription, ResultatInscription, VueDefis, VueMisesEnAvant, VuePalmares, VuePeloton } from "../../serveur/jeu.ts";
 
+import type { Invitation, VueAmis } from "../../serveur/amis.ts";
+export type { Invitation, VueAmis };
 export type { Cycliste, CyclisteAnonyme, OptionsInscription, ResultatInscription, VueDefis, VueMisesEnAvant, VuePalmares, VuePeloton };
 
 export type { TypeNotif };
@@ -125,6 +127,10 @@ export const api = {
   etat: () => appel<VueEtat>("GET", "/etat"),
   /** Zone visible : ouest, sud, est, nord (degrés). */
   palmares: () => appel<VuePalmares>("GET", "/palmares"),
+  amis: () => appel<VueAmis>("GET", "/amis"),
+  invitation: (code: string) => appel<Invitation>("GET", `/amis/invitation?code=${encodeURIComponent(code)}`),
+  ajouterAmi: (code: string) => appel<VueAmis>("POST", "/amis", { code }),
+  retirerAmi: (code: string) => appel<VueAmis>("POST", "/amis/retirer", { code }),
   peloton: (zone: [number, number, number, number]) => appel<VuePeloton>("GET", `/peloton?zone=${zone.map((x) => x.toFixed(4)).join(",")}`),
   profil: () => appel<VueProfil>("GET", "/profil"),
   optionsInscription: () => appel<OptionsInscription>("GET", "/inscription"),
