@@ -45,7 +45,7 @@ function lireZone(brut: string | null): Zone {
 const dans = (z: Zone, lon: number, lat: number) => lon >= z.ouest && lon <= z.est && lat >= z.sud && lat <= z.nord;
 
 /** Joueur fictif : `apresAvance` le recopie sans le lire, et rien de lui ne sort d'ici. */
-const ANONYME: Charge["joueur"] = { pseudo: "", compte: "normal", cycliste: null, apparence: { couleur: "", velo: null } };
+const ANONYME: Charge["joueur"] = { pseudo: "", compte: "normal", cycliste: null, apparence: { couleur: "", velo: null }, direction: null };
 
 export async function peloton(j: Jeu, joueurId: string, zoneBrute: string | null, t: Minute): Promise<VuePeloton> {
   const z = lireZone(zoneBrute);

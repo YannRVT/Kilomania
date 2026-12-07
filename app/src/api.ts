@@ -6,9 +6,9 @@ import "react-native-url-polyfill/auto";
 import type { ColFermeApercu, Gain, PrevisionHeure, VueEtat, VueMeteo, VueProfil } from "../../serveur/jeu.ts";
 import type { ColEtape, Point, PointTrace } from "../../serveur/routage.ts";
 import type { TypeNotif, vueNotifications } from "../../serveur/notifications.ts";
-import type { Cycliste, CyclisteAnonyme, OptionsInscription, ResultatInscription, VuePalmares, VuePeloton } from "../../serveur/jeu.ts";
+import type { Cycliste, CyclisteAnonyme, OptionsInscription, ResultatInscription, VueDefis, VueMisesEnAvant, VuePalmares, VuePeloton } from "../../serveur/jeu.ts";
 
-export type { Cycliste, CyclisteAnonyme, OptionsInscription, ResultatInscription, VuePalmares, VuePeloton };
+export type { Cycliste, CyclisteAnonyme, OptionsInscription, ResultatInscription, VueDefis, VueMisesEnAvant, VuePalmares, VuePeloton };
 
 export type { TypeNotif };
 export type VueNotifications = Awaited<ReturnType<typeof vueNotifications>>;
@@ -131,8 +131,9 @@ export const api = {
   creerJoueur: (inscription: { pseudo: string; cycliste: Cycliste; trancheAge: string; emailParent?: string }) =>
     appel<ResultatInscription>("POST", "/joueur", { ...inscription, decalageHoraireMin: -new Date().getTimezoneOffset() }),
   renvoyerConsentement: () => appel<{ emailParent: string }>("POST", "/consentement/renvoyer"),
-  villes: (mode: ModeEtape = "remplacer") => appel<{ depart: Point; villes: Ville[] }>("GET", `/villes?mode=${mode}`),
-  apercu: (destination: { ville: string } | { lon: number; lat: number }, mode: ModeEtape = "remplacer") =>
+  villes: (mode: ModeEtape = "remplacer") => appel<{ depart: Point; villes: Ville[]; misesEnAvant: VueMisesEnAvant }>("GET", `/villes?mode=${mode}`),
+  choisirDirection: (direction: string) => appel<{ direction: string }>("POST", "/direction", { direction }),
+  apercu: (destination: { ville: string } | { lon: number; lat: number } | { objectif: string }, mode: ModeEtape = "remplacer") =>
     appel<Apercu>("POST", "/etapes/apercu", { ...destination, mode }),
   retirer: (id: string) => appel<VueEtat>("POST", `/etapes/${id}/retirer`),
   valider: (id: string) => appel<VueEtat>("POST", `/etapes/${id}/valider`),

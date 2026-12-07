@@ -126,6 +126,12 @@
 | P11-C5 | Nouveau joueur : carte vierge et premiers badges à viser | e2e/p11-c1-c7-badges.test.ts ; tests/badges.test.ts |
 | P11-C6 | 8 849 m de D+ sur un même col en 48 h : badge Everesting | e2e/p11-c1-c7-badges.test.ts ; tests/badges.test.ts |
 | P11-C7 | Col déjà badgé : pas de deuxième badge | e2e/p11-c1-c7-badges.test.ts ; tests/badges.test.ts |
+| P12-C1 | Nouveau joueur : Champs-Élysées et vallée de Chevreuse mis en avant | e2e/p12-c1-c6-premiere-semaine.test.ts (API) ; affichage : contrôle sur iPhone |
+| P12-C2 | Jours 2 à 4 : Roubaix, Normandie, Morvan avec leurs distances | e2e/p12-c1-c6-premiere-semaine.test.ts |
+| P12-C3 | Ignorer la proposition : autre étape libre | e2e/p12-c1-c6-premiere-semaine.test.ts |
+| P12-C4 | Nouveau jour : 3 défis quotidiens | e2e/p12-c1-c6-premiere-semaine.test.ts ; tests/defis.test.ts |
+| P12-C5 | Défi réussi : marqué réussi, pignons ajoutés | e2e/p12-c1-c6-premiere-semaine.test.ts ; tests/defis.test.ts |
+| P12-C6 | Défi non réussi à minuit : remplacé le lendemain | e2e/p12-c1-c6-premiere-semaine.test.ts ; tests/defis.test.ts |
 | Invariants P7 | Même zone et même heure, même météo ; constatée = prévue | tests/meteo.test.ts, e2e/p7-c2-c6-prevision.test.ts |
 | P8-C1 … P8-C9 | Phase 8 : Notifications push (9 critères) | pas encore de test |
 | P9-C1 … P9-C7 | Phase 9 : Inscription complète et comptes « jeune » (7 critères) | pas encore de test |
@@ -145,7 +151,7 @@
 | P23-C1 … P23-C6 | Phase 23 : Options en pignons et partage d'étape (6 critères) | pas encore de test |
 | P24-C1 … P24-C4 | Phase 24 : Réglages et compte (4 critères) | pas encore de test |
 
-Couverture : 85/156 parcours (phases 1 à 11) : 82 par tests automatiques ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
+Couverture : 91/156 parcours (phases 1 à 12) : 88 par tests automatiques ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
 
 ## Parcours
 

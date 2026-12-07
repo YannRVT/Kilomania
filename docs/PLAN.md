@@ -368,12 +368,12 @@ Les objectifs proches de Paris (Champs-Élysées, côtes de la vallée de Chevre
 
 ### Critères d'acceptation
 
-- [ ] **P12-C1** : Un nouveau joueur ouvre le choix d'étape, il voit les Champs-Élysées et la vallée de Chevreuse mis en avant.
-- [ ] **P12-C2** : Un joueur entre le jour 2 et le jour 4, il voit la proposition de trois directions : Roubaix, Normandie et Morvan, avec leurs distances.
-- [ ] **P12-C3** : Un joueur ignore la proposition, il peut choisir librement une autre étape.
-- [ ] **P12-C4** : Un joueur ouvre l'app un nouveau jour, il voit 3 défis quotidiens.
-- [ ] **P12-C5** : Un joueur réussit un défi, il voit le défi marqué comme réussi et les pignons ajoutés.
-- [ ] **P12-C6** : Un défi n'est pas réussi à minuit, le joueur le voit remplacé par de nouveaux défis le lendemain.
+- [x] **P12-C1** : Un nouveau joueur ouvre le choix d'étape, il voit les Champs-Élysées et la vallée de Chevreuse mis en avant.
+- [x] **P12-C2** : Un joueur entre le jour 2 et le jour 4, il voit la proposition de trois directions : Roubaix, Normandie et Morvan, avec leurs distances.
+- [x] **P12-C3** : Un joueur ignore la proposition, il peut choisir librement une autre étape.
+- [x] **P12-C4** : Un joueur ouvre l'app un nouveau jour, il voit 3 défis quotidiens.
+- [x] **P12-C5** : Un joueur réussit un défi, il voit le défi marqué comme réussi et les pignons ajoutés.
+- [x] **P12-C6** : Un défi n'est pas réussi à minuit, le joueur le voit remplacé par de nouveaux défis le lendemain.
 
 ## Bloquée par
 

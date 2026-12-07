@@ -8,6 +8,7 @@ import { creerMeteo } from "../moteur/meteo.ts";
 import { creerAltitudes } from "./altitudes.ts";
 import { chargerParametres } from "../simulateur/parametres.ts";
 import { envoyeurResend, URL_RESEND, type EnvoyerEmail } from "./email.ts";
+import { choisirDirection } from "./premiere-semaine.ts";
 import { palmares } from "./palmares.ts";
 import { peloton } from "./peloton.ts";
 import { creerJoueur, optionsInscription, pageConsentement, renvoyerConsentement, validerConsentement } from "./inscription.ts";
@@ -145,6 +146,7 @@ export function creerServeur(o: Options) {
     if (route === "POST /consentement/renvoyer") return renvoyerConsentement(jeu, envoyer, id, t, urlPublique(req));
     if (route === "GET /etat") return programmeAJour(id, t, vue(jeu, id, t));
     if (route === "GET /profil") return profil(jeu, id, t);
+    if (route === "POST /direction") return choisirDirection(jeu, id, await corps(req), t);
     if (route === "GET /palmares") return palmares(jeu, id, t);
     if (route === "GET /peloton") return peloton(jeu, id, url.searchParams.get("zone"), t);
     if (route === "GET /villes") return villesProches(jeu, id, t, url.searchParams.get("mode") === "file" ? "file" : "remplacer");

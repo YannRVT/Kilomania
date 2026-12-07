@@ -14,7 +14,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { api, ErreurServeur, type Aliment, type Apercu, type CyclisteAnonyme, type ModeEtape, type Ville, type VueEtat } from "./src/api";
+import { api, ErreurServeur, type Aliment, type Apercu, type CyclisteAnonyme, type ModeEtape, type Ville, type VueEtat, type VueMisesEnAvant } from "./src/api";
 import { AvertissementCols, IconeMeteo, Prevision } from "./src/Meteo";
 import { EcranNuit } from "./src/Nuit";
 import { EcranRavito, Jauges } from "./src/Ravito";
@@ -22,6 +22,7 @@ import { Profil } from "./src/Profil";
 import { EcranProfil } from "./src/ProfilCoureur";
 import { activerPush } from "./src/push";
 import { EcranAttente, EcranInscription, Tutoriel } from "./src/Inscription";
+import { Defis, MisesEnAvant } from "./src/PremiereSemaine";
 import { EcranPalmares } from "./src/Palmares";
 import { EcranReglages } from "./src/Reglages";
 import { finChronologie, formatDuree, formatHeure, formatKm, instant, messageHorsLigne, positionAnonyme, positionSurTrace, traceParcourue } from "./src/trace";
@@ -66,6 +67,8 @@ function Jeu() {
   const [panneau, setPanneau] = useState<Panneau>("etat");
   const [villes, setVilles] = useState<Ville[] | null>(null);
   const [filtre, setFiltre] = useState("");
+  const [mises, setMises] = useState<VueMisesEnAvant | null>(null);
+  const [defisOuverts, setDefisOuverts] = useState(false);
   const [apercu, setApercu] = useState<Apercu | null>(null);
   /** Variante choisie dans l'aperçu (index dans apercu.variantes). */
   const [choix, setChoix] = useState(0);
@@ -174,7 +177,9 @@ function Jeu() {
     setVilles(null);
     try {
       setOccupe(true);
-      setVilles((await api.villes(m)).villes);
+      const r = await api.villes(m);
+      setVilles(r.villes);
+      setMises(r.misesEnAvant);
     } catch (e) {
       setErreur(message(e));
     } finally {
@@ -182,7 +187,22 @@ function Jeu() {
     }
   }
 
-  async function demanderApercu(destination: { ville: string } | { lon: number; lat: number }) {
+  async function choisirDirection(id: string) {
+    setErreur(null);
+    try {
+      setOccupe(true);
+      await api.choisirDirection(id);
+      const r = await api.villes(mode);
+      setVilles(r.villes);
+      setMises(r.misesEnAvant);
+    } catch (e) {
+      setErreur(message(e));
+    } finally {
+      setOccupe(false);
+    }
+  }
+
+  async function demanderApercu(destination: { ville: string } | { lon: number; lat: number } | { objectif: string }) {
     setErreur(null);
     setApercu(null);
     setPanneau("apercu");
@@ -422,7 +442,8 @@ function Jeu() {
           {gainRecent && (
             <Text style={styles.gain}>
               +{gainRecent.montant} pignons · {gainRecent.motif === "badge" ? "badge " : ""}
-              {gainRecent.libelle ?? { col: "col", ville: "ville", badge: "" }[gainRecent.motif]}
+              {gainRecent.motif === "defi" ? "défi réussi : " : ""}
+              {gainRecent.libelle ?? { col: "col", ville: "ville", badge: "", defi: "" }[gainRecent.motif]}
               {gainRecent.motif === "ville" ? " (nouvelle ville)" : ""}
             </Text>
           )}
@@ -451,6 +472,23 @@ function Jeu() {
           </View>
         )}
 
+        {panneau === "etat" && vue.defis && (
+          <View style={[styles.bloc, { paddingBottom: 4 }]}>
+            {defisOuverts ? (
+              <>
+                <Defis d={vue.defis} />
+                <Lien titre="Masquer les défis" onPress={() => setDefisOuverts(false)} />
+              </>
+            ) : (
+              <Pressable accessibilityRole="button" onPress={() => setDefisOuverts(true)} style={styles.rangee}>
+                <Text style={styles.ligne}>
+                  Défis du jour · {vue.defis.liste.filter((x) => x.reussi).length}/{vue.defis.liste.length} réussis
+                </Text>
+                <Text style={styles.lien}>Voir</Text>
+              </Pressable>
+            )}
+          </View>
+        )}
         {panneau === "etat" && (
           <View style={styles.bloc}>
             {etape && ici.inst ? (
@@ -522,7 +560,7 @@ function Jeu() {
         )}
 
         {panneau === "villes" && (
-          <View style={[styles.bloc, { maxHeight: 340 }]}>
+          <View style={[styles.bloc, { maxHeight: 420 }]}>
             <View style={styles.rangee}>
               <Text style={styles.titre}>{mode === "file" ? "Ajouter à la file" : "Villes à 5–150 km"}</Text>
               <Lien titre="Fermer" onPress={() => setPanneau("etat")} />
@@ -533,6 +571,17 @@ function Jeu() {
               <ActivityIndicator style={{ marginVertical: 16 }} />
             ) : (
               <FlatList
+                ListHeaderComponent={
+                  mises && !filtre ? (
+                    <MisesEnAvant
+                      m={mises}
+                      villes={villes ?? []}
+                      occupe={occupe}
+                      onDestination={(d) => void demanderApercu(d)}
+                      onDirection={(id) => void choisirDirection(id)}
+                    />
+                  ) : undefined
+                }
                 data={villesFiltrees}
                 keyExtractor={(v) => v.code}
                 keyboardShouldPersistTaps="handled"
