@@ -65,14 +65,18 @@ export async function creerJoueur(
   const deja = verifier(await j.db.from("joueurs").select("id").eq("id", joueurId).maybeSingle(), "Lecture du joueur");
   if (deja) throw new ErreurJeu(409, "deja_inscrit", "Tu as déjà un coureur.");
   const jeune = ins.tranche === "moins15";
-  const r = await j.db.from("joueurs").insert({
-    id: joueurId,
-    pseudo: ins.pseudo,
-    compte: jeune ? "attente_consentement" : "normal",
-    tranche_age: ins.tranche,
-    cycliste: ins.cycliste,
-  });
-  if (r.error?.code === "23505")
+  const inserer = () =>
+    j.db.from("joueurs").insert({
+      id: joueurId,
+      pseudo: ins.pseudo,
+      compte: jeune ? "attente_consentement" : "normal",
+      tranche_age: ins.tranche,
+      cycliste: ins.cycliste,
+    });
+  let r = await inserer();
+  // Code ami tiré au hasard par la base : en cas de collision (rarissime), un autre tirage.
+  for (let essai = 0; essai < 3 && r.error?.message.includes("code_ami"); essai++) r = await inserer();
+  if (r.error?.code === "23505" && r.error.message.includes("pseudo"))
     throw new ErreurJeu(409, "pseudo_pris", `Le pseudo « ${ins.pseudo} » est déjà pris. Choisis-en un autre.`);
   if (r.error?.code === "23514") throw new ErreurJeu(400, "pseudo_invalide", "Ce pseudo n'est pas valide.");
   verifier(r, "Création du joueur");
@@ -250,13 +254,13 @@ Si tu ne connais pas ce pseudo, ignore cet e-mail : aucun compte ne sera activé
 const pageExpiree = () =>
   page("Lien expiré", "<p>Ce lien a expiré. Demande à ton enfant de renvoyer l'e-mail depuis l'app : tu recevras un nouveau lien.</p>");
 
-const echapper = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+export const echapper = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-function page(titre: string, corps: string) {
+export function page(titre: string, corps: string) {
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${titre} · Kilomania</title>
 <style>body{font-family:-apple-system,system-ui,sans-serif;max-width:560px;margin:2rem auto;padding:0 1rem;color:#1f2328;line-height:1.5}
-button{font:inherit;font-weight:700;color:#fff;background:#d1242f;border:0;border-radius:10px;padding:.8rem 1.2rem;cursor:pointer}
+button,.bouton{display:inline-block;text-decoration:none;font:inherit;font-weight:700;color:#fff;background:#d1242f;border:0;border-radius:10px;padding:.8rem 1.2rem;cursor:pointer}
 .petit{color:#59636e;font-size:.9rem}</style></head>
 <body><h1>${titre}</h1>${corps}</body></html>`;
 }

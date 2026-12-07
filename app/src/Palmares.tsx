@@ -2,7 +2,6 @@
 // Tout vient du serveur (GET /palmares) ; l'app ne calcule aucun badge.
 import { useEffect, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
 import { api, type VuePalmares } from "./api";
 import REGIONS from "../../config/regions.json";
@@ -45,9 +44,8 @@ export function EcranPalmares() {
 
   const nRegions = v ? Object.keys(v.regions).length : 0;
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
+    <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={styles.page}>
-        <Text style={styles.titre}>Palmarès</Text>
         {erreur && <Text style={styles.erreur}>{erreur}</Text>}
         {!v && !erreur && <Text style={styles.aide}>Chargement…</Text>}
         {v && (
@@ -97,7 +95,7 @@ export function EcranPalmares() {
           </>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 

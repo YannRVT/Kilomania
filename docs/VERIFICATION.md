@@ -132,6 +132,12 @@
 | P12-C4 | Nouveau jour : 3 défis quotidiens | e2e/p12-c1-c6-premiere-semaine.test.ts ; tests/defis.test.ts |
 | P12-C5 | Défi réussi : marqué réussi, pignons ajoutés | e2e/p12-c1-c6-premiere-semaine.test.ts ; tests/defis.test.ts |
 | P12-C6 | Défi non réussi à minuit : remplacé le lendemain | e2e/p12-c1-c6-premiere-semaine.test.ts ; tests/defis.test.ts |
+| P13-C1 | Saisir le code ami : l'ami apparaît dans la liste (des deux côtés) | e2e/p13-c1-c6-amis.test.ts |
+| P13-C2 | Lien de partage : invitation, puis ajout | e2e/p13-c1-c6-amis.test.ts (page web et API) ; ouverture de l'app : contrôle sur iPhone |
+| P13-C3 | Code ami invalide : message d'erreur | e2e/p13-c1-c6-amis.test.ts |
+| P13-C4 | Sans ami : invitation à partager son lien | e2e/p13-c1-c6-amis.test.ts (API) ; écran : contrôle sur iPhone |
+| P13-C5 | Un ami franchit un col : « <pseudo> a passé le col … » dans le fil | e2e/p13-c1-c6-amis.test.ts |
+| P13-C6 | Ami retiré : plus son activité | e2e/p13-c1-c6-amis.test.ts |
 | Invariants P7 | Même zone et même heure, même météo ; constatée = prévue | tests/meteo.test.ts, e2e/p7-c2-c6-prevision.test.ts |
 | P8-C1 … P8-C9 | Phase 8 : Notifications push (9 critères) | pas encore de test |
 | P9-C1 … P9-C7 | Phase 9 : Inscription complète et comptes « jeune » (7 critères) | pas encore de test |
@@ -151,7 +157,7 @@
 | P23-C1 … P23-C6 | Phase 23 : Options en pignons et partage d'étape (6 critères) | pas encore de test |
 | P24-C1 … P24-C4 | Phase 24 : Réglages et compte (4 critères) | pas encore de test |
 
-Couverture : 91/156 parcours (phases 1 à 12) : 88 par tests automatiques ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
+Couverture : 97/156 parcours (phases 1 à 13) : 94 par tests automatiques ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
 
 ## Parcours
 

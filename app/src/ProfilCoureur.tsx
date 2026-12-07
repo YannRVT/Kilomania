@@ -2,7 +2,6 @@
 // Tout vient du serveur (GET /profil) : l'app n'a aucune formule d'XP ni de niveau.
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { api, type VueProfil } from "./api";
 import { formatKm } from "./trace";
 
@@ -25,7 +24,7 @@ export function EcranProfil({ onChoisirEtape }: { onChoisirEtape: () => void }) 
 
   if (!profil)
     return (
-      <SafeAreaView edges={["top"]} style={[styles.plein, styles.centre]}>
+      <View style={[styles.plein, styles.centre]}>
         {erreur ? (
           <>
             <Text style={styles.erreur}>{erreur}</Text>
@@ -36,7 +35,7 @@ export function EcranProfil({ onChoisirEtape }: { onChoisirEtape: () => void }) 
         ) : (
           <ActivityIndicator />
         )}
-      </SafeAreaView>
+      </View>
     );
 
   const p = profil.progression;
@@ -44,7 +43,7 @@ export function EcranProfil({ onChoisirEtape }: { onChoisirEtape: () => void }) 
   const part = suivant === null ? 1 : Math.min(1, Math.max(0, (p.xp - p.xpNiveau) / (suivant - p.xpNiveau)));
 
   return (
-    <SafeAreaView edges={["top"]} style={styles.plein}>
+    <View style={styles.plein}>
       <FlatList
         contentContainerStyle={styles.page}
         data={profil.etapes}
@@ -94,7 +93,7 @@ export function EcranProfil({ onChoisirEtape }: { onChoisirEtape: () => void }) 
         onRefresh={() => void charger()}
         refreshing={false}
       />
-    </SafeAreaView>
+    </View>
   );
 }
 
