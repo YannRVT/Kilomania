@@ -497,12 +497,12 @@ Un calque météo sur la carte avec la prévision à 48 h : exacte jusqu'à 6 h,
 
 ### Critères d'acceptation
 
-- [ ] **P17-C1** : Un joueur active le calque météo, il voit le vent et la pluie sur la carte et peut avancer dans le temps jusqu'à 48 h.
-- [ ] **P17-C2** : Un joueur regarde la prévision à +12 h, il voit une fourchette (par exemple « vent de 15 à 30 km/h »).
-- [ ] **P17-C3** : Un joueur regarde la prévision à +36 h, il voit une simple tendance.
-- [ ] **P17-C4** : Un joueur fait défiler le temps, il voit les fronts se déplacer.
-- [ ] **P17-C5** : Une tempête est prévue sur l'itinéraire, le joueur voit une alerte sur la carte et reçoit une notification « il faut agir ».
-- [ ] **P17-C6** : Un joueur compare une fourchette annoncée et la météo constatée, il voit la météo constatée dans la fourchette.
+- [x] **P17-C1** : Un joueur active le calque météo, il voit le vent et la pluie sur la carte et peut avancer dans le temps jusqu'à 48 h.
+- [x] **P17-C2** : Un joueur regarde la prévision à +12 h, il voit une fourchette (par exemple « vent de 15 à 30 km/h »).
+- [x] **P17-C3** : Un joueur regarde la prévision à +36 h, il voit une simple tendance.
+- [x] **P17-C4** : Un joueur fait défiler le temps, il voit les fronts se déplacer.
+- [x] **P17-C5** : Une tempête est prévue sur l'itinéraire, le joueur voit une alerte sur la carte et reçoit une notification « il faut agir ».
+- [x] **P17-C6** : Un joueur compare une fourchette annoncée et la météo constatée, il voit la météo constatée dans la fourchette.
 
 ### Invariants
 

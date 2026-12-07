@@ -207,6 +207,23 @@
     "fraicheurMin": 60,
     "parMinute": 100
   },
+  "calqueMeteo": {
+    "colonnes": 8,
+    "lignes": 10
+  },
+  "evenements": {
+    "tempeteVentKmh": 60,
+    "caniculeC": 30,
+    "exacteH": 6,
+    "fourchetteH": 24,
+    "horizonH": 48,
+    "ventLargeurKmhParH": 1,
+    "temperatureLargeurCParH": 0.25,
+    "ventFaibleKmh": 15,
+    "ventFortKmh": 35,
+    "alerteHorizonH": 24,
+    "prevenirAvantMin": 120
+  },
   "premiereSemaine": {
     "objectifsJours": 7,
     "objectifs": [

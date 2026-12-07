@@ -1,13 +1,13 @@
 // Notifications push : le serveur prévoit les événements des prochaines heures avec le moteur,
 // applique les règles (priorités, plafond de fierté, résumé, nuit, anti-spam) et programme les envois.
 // Un distributeur envoie ensuite les envois arrivés à échéance par le service push d'Expo.
-import { avancer, fenetreNuit, minuteLocale, type Contexte } from "../moteur/moteur.ts";
+import { alertesMeteo, avancer, fenetreNuit, minuteLocale, type Contexte } from "../moteur/moteur.ts";
 import type { Parametres } from "../moteur/parametres.ts";
 import type { EtatCoureur, Minute } from "../moteur/types.ts";
-import { charger, ctx, ErreurJeu, iso, libelles, verifier, type Charge, type Jeu } from "./jeu.ts";
+import { charger, ctx, ErreurJeu, iso, libelles, texteAlerte, verifier, type Charge, type Jeu } from "./jeu.ts";
 
 /** Types désactivables par le joueur. */
-export const TYPES = ["energie", "fringale", "arrivee", "colFerme", "col", "ville", "reprise"] as const;
+export const TYPES = ["energie", "fringale", "arrivee", "colFerme", "meteo", "col", "ville", "reprise"] as const;
 export type TypeNotif = (typeof TYPES)[number];
 export type Niveau = "agir" | "fierte" | "info";
 
@@ -17,6 +17,8 @@ export interface Fait {
   type: TypeNotif;
   niveau: Niveau;
   nom?: string;
+  /** Météo : « Tempête prévue sur ta route vers 15 h 20 ». */
+  texte?: string;
 }
 
 /** Un envoi programmé : une notification seule, ou un résumé de plusieurs faits. */
@@ -56,6 +58,11 @@ export function prevoir(etat: EtatCoureur, dureeMin: number, c: Contexte, noms: 
   });
   // Arrivée sans étape suivante : la dernière étape de la file (elle ne change pas sans action du joueur).
   const derniere = (etat.file.at(-1) ?? etat.itineraire)?.id;
+  // Tempête ou canicule sur la route : prévenir assez tôt pour mettre en pause ou changer d'itinéraire.
+  for (const a of alertesMeteo(etat, dureeMin, c)) {
+    const nom = a.type === "tempete" ? "Tempête" : "Canicule";
+    faits.push({ t: Math.max(etat.t, a.t - c.p.evenements.prevenirAvantMin), type: "meteo", niveau: "agir", nom, texte: texteAlerte(a.type, a.t, etat.decalageHoraireMin) });
+  }
   for (const ev of r.evenements) {
     // La nuit masque le statut : se coucher ou se lever en fringale n'est ni une reprise ni une nouvelle fringale.
     if (ev.type === "statut" && ev.vers === "fringale" && ev.de !== "nuit") faits.push({ t: ev.t, type: "fringale", niveau: "agir" });
@@ -134,6 +141,7 @@ function notification(f: Fait, p: Parametres): Envoi {
     fringale: ["Fringale !", "Ton coureur n'a plus d'énergie et avance au ralenti. Nourris-le vite."],
     arrivee: [`Arrivé à ${de(f.nom, "destination")}`, "Ton coureur attend sa prochaine étape."],
     colFerme: ["Col fermé", `${de(f.nom, "Le col")} est fermé par la neige : ton coureur attend au pied.`],
+    meteo: [`${de(f.nom, "Météo dangereuse")} sur ta route`, `${de(f.texte, "Météo dangereuse prévue sur ta route")}. Pause ou autre itinéraire ?`],
     col: [`${de(f.nom, "Col")} franchi !`, "Un grand col de plus à ton palmarès."],
     ville: ["Nouvelle ville", "Ton coureur découvre une nouvelle ville."],
     reprise: ["Ça repart", "Ton coureur est sorti de la fringale."],

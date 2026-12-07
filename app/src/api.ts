@@ -3,7 +3,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import Constants from "expo-constants";
 import "react-native-url-polyfill/auto";
-import type { ColFermeApercu, Gain, PrevisionHeure, VueEtat, VueMeteo, VueProfil } from "../../serveur/jeu.ts";
+import type { ColFermeApercu, Gain, PrevisionHeure, VueAlerte, VueEtat, VueMeteo, VueProfil } from "../../serveur/jeu.ts";
 import type { ColEtape, Point, PointTrace } from "../../serveur/routage.ts";
 import type { TypeNotif, vueNotifications } from "../../serveur/notifications.ts";
 import type { Cycliste, CyclisteAnonyme, CyclisteConnu, OptionsInscription, ResultatInscription, VueDefis, VueMisesEnAvant, VuePalmares, VueConnus, VuePeloton } from "../../serveur/jeu.ts";
@@ -14,12 +14,14 @@ import type { VueLigue } from "../../serveur/ligues.ts";
 export type { VueLigue };
 import type { VueClassement } from "../../serveur/classements.ts";
 export type { VueClassement };
+import type { VueCalqueMeteo } from "../../serveur/calque-meteo.ts";
+export type { VueCalqueMeteo };
 export type { Cycliste, CyclisteAnonyme, CyclisteConnu, OptionsInscription, ResultatInscription, VueDefis, VueMisesEnAvant, VuePalmares, VuePeloton };
 
 export type { TypeNotif };
 export type VueNotifications = Awaited<ReturnType<typeof vueNotifications>>;
 
-export type { ColEtape, ColFermeApercu, Gain, Point, PointTrace, PrevisionHeure, VueEtat, VueMeteo, VueProfil };
+export type { ColEtape, ColFermeApercu, Gain, Point, PointTrace, PrevisionHeure, VueAlerte, VueEtat, VueMeteo, VueProfil };
 
 export interface Ville {
   code: string;
@@ -43,6 +45,8 @@ export interface Variante {
   arriveePrevue: string | null;
   prevision: PrevisionHeure[];
   colsFermes: ColFermeApercu[];
+  /** Tempête ou canicule sur l'étape (phase 17). */
+  alertes: VueAlerte[];
 }
 
 export interface Apercu {
@@ -59,6 +63,8 @@ export interface Apercu {
   arriveePrevue: string | null;
   prevision: PrevisionHeure[];
   colsFermes: ColFermeApercu[];
+  /** Tempête ou canicule sur l'étape (phase 17). */
+  alertes: VueAlerte[];
 }
 
 export type Aliment = "gel" | "barre";
@@ -139,6 +145,7 @@ export const api = {
   ajouterAmi: (code: string) => appel<VueAmis>("POST", "/amis", { code }),
   retirerAmi: (code: string) => appel<VueAmis>("POST", "/amis/retirer", { code }),
   connus: () => appel<VueConnus>("GET", "/connus"),
+  meteo: (zone: [number, number, number, number], h: number) => appel<VueCalqueMeteo>("GET", `/meteo?zone=${zone.join(",")}&h=${h}`),
   peloton: (zone: [number, number, number, number]) => appel<VuePeloton>("GET", `/peloton?zone=${zone.map((x) => x.toFixed(4)).join(",")}`),
   profil: () => appel<VueProfil>("GET", "/profil"),
   optionsInscription: () => appel<OptionsInscription>("GET", "/inscription"),

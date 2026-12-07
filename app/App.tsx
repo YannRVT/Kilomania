@@ -16,7 +16,8 @@ import {
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { api, ErreurServeur, type Aliment, type Apercu, type CyclisteAnonyme, type CyclisteConnu, type ModeEtape, type Ville, type VueEtat, type VueMisesEnAvant } from "./src/api";
-import { AvertissementCols, IconeMeteo, Prevision } from "./src/Meteo";
+import { AvertissementCols, AvertissementMeteo, IconeMeteo, Prevision } from "./src/Meteo";
+import { CommandesMeteo, CouchesMeteo, useCalqueMeteo } from "./src/CalqueMeteo";
 import { EcranNuit } from "./src/Nuit";
 import { EcranRavito, Jauges } from "./src/Ravito";
 import { Profil } from "./src/Profil";
@@ -98,6 +99,9 @@ function Jeu() {
   const [horsLigne, setHorsLigne] = useState(false);
   /** Zone visible de la carte (ouest, sud, est, nord) et cyclistes anonymes qui y roulent. */
   const [zone, setZone] = useState<[number, number, number, number] | null>(null);
+  /** Calque météo à 48 h, ouvert en touchant l'icône météo. */
+  const [calqueActif, setCalqueActif] = useState(false);
+  const calqueMeteo = useCalqueMeteo(calqueActif, zone);
   const [peloton, setPeloton] = useState<CyclisteAnonyme[]>([]);
   /** Amis (où qu'ils soient) et membres du groupe de ligue, avec pseudo et maillot. */
   const [connus, setConnus] = useState<CyclisteConnu[]>([]);
@@ -409,6 +413,7 @@ function Jeu() {
           if (panneau === "villes" || panneau === "apercu") void demanderApercu({ lon: e.nativeEvent.lngLat[0], lat: e.nativeEvent.lngLat[1] });
         }}
       >
+        {calqueActif && calqueMeteo.calque && <CouchesMeteo calque={calqueMeteo.calque} />}
         <Camera ref={camera} initialViewState={{ center: amiCentre ? positionAnonyme(amiCentre.trace, maintenant) : ici.pos, zoom: 11 }} />
         {panneau === "villes" && villes && (
           <GeoJSONSource
@@ -455,6 +460,28 @@ function Jeu() {
         {parcourue && !apercu && (
           <GeoJSONSource id="parcourue" data={{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: parcourue } }}>
             <Layer id="parcourue-ligne" type="line" paint={{ "line-color": "#d1242f", "line-width": 5 }} layout={{ "line-cap": "round", "line-join": "round" }} />
+          </GeoJSONSource>
+        )}
+        {etape && !apercu && vue.alertes.some((a) => a.parcouruM !== null) && (
+          // Tempête ou canicule prévue sur l'étape : un repère sur le tracé, là où le coureur la rencontrera.
+          <GeoJSONSource
+            id="alertes"
+            data={{
+              type: "FeatureCollection",
+              features: vue.alertes.flatMap((a) =>
+                a.parcouruM === null
+                  ? []
+                  : [{ type: "Feature" as const, properties: { nom: a.type === "tempete" ? "Tempête" : "Canicule" }, geometry: { type: "Point" as const, coordinates: positionSurTrace(etape.points, a.parcouruM) } }],
+              ),
+            }}
+          >
+            <Layer id="alertes-point" type="circle" paint={{ "circle-radius": 9, "circle-color": "#d1242f", "circle-stroke-color": "#fff", "circle-stroke-width": 2 }} />
+            <Layer
+              id="alertes-nom"
+              type="symbol"
+              layout={{ "text-field": ["get", "nom"], "text-font": ["Noto Sans Regular"], "text-size": 12, "text-offset": [0, 1.3], "text-anchor": "top", "text-allow-overlap": true }}
+              paint={{ "text-color": "#d1242f", "text-halo-color": "#fff", "text-halo-width": 1.5 }}
+            />
           </GeoJSONSource>
         )}
         <GeoJSONSource
@@ -546,11 +573,20 @@ function Jeu() {
             </Text>
           )}
           </View>
-          <IconeMeteo meteo={vue.coureur.meteo} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={calqueActif ? "Masquer le calque météo" : "Afficher le calque météo à 48 heures"}
+            onPress={() => setCalqueActif((x) => !x)}
+            style={calqueActif && styles.meteoActive}
+          >
+            <IconeMeteo meteo={vue.coureur.meteo} />
+          </Pressable>
         </View>
       </SafeAreaView>
 
       <SafeAreaView edges={["bottom"]} style={styles.panneau}>
+        {calqueActif && <CommandesMeteo {...calqueMeteo} centre={zone && [(zone[0] + zone[2]) / 2, (zone[1] + zone[3]) / 2]} />}
+        {!calqueActif && <AvertissementMeteo alertes={vue.alertes} />}
         {messageHorsLigne(vue, maintenant, horsLigne) && <Text style={styles.horsLigne}>{messageHorsLigne(vue, maintenant, horsLigne)}</Text>}
         {erreur && <Text style={styles.erreur}>{erreur}</Text>}
         {cycliste && (
@@ -729,6 +765,7 @@ function Jeu() {
                 </Text>
                 {variante.arriveePrevue && <Text style={styles.petit}>Arrivée prévue {formatHeure(variante.arriveePrevue)}</Text>}
                 <AvertissementCols cols={variante.colsFermes} />
+                <AvertissementMeteo alertes={variante.alertes} />
                 {apercu.mode === "file" && <Text style={styles.petit}>Départ à l'arrivée de l'étape précédente.</Text>}
                 <Profil points={variante.points} cols={variante.cols} />
                 <Text style={styles.sousTitre}>{variante.cols.length ? "Cols et côtes" : "Aucun col classé"}</Text>
@@ -811,6 +848,7 @@ const styles = StyleSheet.create({
   boutonAlimentTexte: { color: "#d1242f", fontSize: 15, fontWeight: "700" },
   onglets: { flexDirection: "row", borderTopWidth: StyleSheet.hairlineWidth, borderColor: "#d1d9e0", backgroundColor: "#fff" },
   onglet: { flex: 1, alignItems: "center", paddingVertical: 10 },
+  meteoActive: { borderRadius: 12, borderWidth: 2, borderColor: "#0969da" },
   volets: { flexDirection: "row", marginHorizontal: 16, marginTop: 8, marginBottom: 4, padding: 3, borderRadius: 10, backgroundColor: "#e6eaef" },
   volet: { flex: 1, alignItems: "center", paddingVertical: 7, borderRadius: 8 },
   voletActif: { backgroundColor: "#fff", shadowColor: "#000", shadowOpacity: 0.08, shadowRadius: 3, elevation: 1 },

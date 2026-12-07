@@ -9,6 +9,7 @@ const LIBELLES: Record<TypeNotif, [string, string]> = {
   fringale: ["Fringale", "Il faut agir"],
   arrivee: ["Arrivée sans étape suivante", "Il faut agir"],
   colFerme: ["Col fermé par la neige", "Il faut agir"],
+  meteo: ["Tempête ou canicule sur ta route", "Il faut agir"],
   col: ["Cols franchis", "Grands cols : fierté (6 par jour au plus) ; autres : résumé"],
   ville: ["Nouvelles villes", "Dans un résumé"],
   reprise: ["Reprise après fringale", "Dans un résumé"],
