@@ -4,10 +4,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { neigeA, type Meteo, type SourceMeteo } from "../moteur/meteo.ts";
 import { appliquer, avancer, chronologie, nouveauCoureur, transactionsDeDepart, type Action, type Contexte, type Refus } from "../moteur/moteur.ts";
 import type { Parametres } from "../moteur/parametres.ts";
+import { DIFFICULTES, intituleDefi, type TypeDefi } from "../moteur/defis.ts";
 import { nomBadge, type Famille, type Progression as ProgressionBadge } from "../moteur/badges.ts";
 import { fileMax, vitessePlat, xpCumulee } from "../moteur/regles.ts";
 import type { EtatCoureur, Evenement, Itineraire, Minute, Statut, Transaction } from "../moteur/types.ts";
 import { regionDe } from "./regions.ts";
+import { misesEnAvant } from "./premiere-semaine.ts";
 import {
   assembler,
   decouper,
@@ -112,7 +114,11 @@ export async function enregistrerTransactions(j: Jeu, coureurId: string, tx: Tra
   if (tx.length === 0) return;
   // Badge : nom du col tiré de l'étape, sinon nom calculé (région, palier…).
   const libelle = (x: Transaction) =>
-    !x.detail ? null : (noms.get(x.detail) ?? (x.motif === "badge" && !x.detail.startsWith("col:") ? nomBadge(x.detail, j.p) : null));
+    !x.detail
+      ? null
+      : x.motif === "defi"
+        ? x.detail
+        : (noms.get(x.detail) ?? (x.motif === "badge" && !x.detail.startsWith("col:") ? nomBadge(x.detail, j.p) : null));
   verifier(
     await j.db.from("transactions").insert(
       tx.map((x) => ({
@@ -146,6 +152,8 @@ export interface VueJoueur {
   cycliste: Cycliste | null;
   /** Couleur du maillot (point du coureur sur la carte) et nom du vélo, tirés des paramètres. */
   apparence: { couleur: string; velo: string | null };
+  /** Première grande direction (roubaix, normandie, morvan), null tant qu'elle n'est pas choisie. */
+  direction: string | null;
 }
 
 /** Peloton anonyme (GET /peloton, voir peloton.ts). */
@@ -216,12 +224,12 @@ async function lire(j: Jeu, joueurId: string): Promise<Charge> {
   const joueur = verifier(
     await j.db
       .from("joueurs")
-      .select("pseudo, compte, cycliste, coureurs(id, joueur_id, etat, version, lon, lat), consentements(email_parent)")
+      .select("pseudo, compte, cycliste, direction, cree_le, coureurs(id, joueur_id, etat, version, lon, lat), consentements(email_parent)")
       .eq("id", joueurId)
       .maybeSingle(),
     "Lecture du joueur",
   ) as
-    | (Omit<VueJoueur, "apparence"> & { coureurs: LigneCoureur | LigneCoureur[] | null; consentements: { email_parent: string } | { email_parent: string }[] | null })
+    | (Omit<VueJoueur, "apparence"> & { cree_le: string; coureurs: LigneCoureur | LigneCoureur[] | null; consentements: { email_parent: string } | { email_parent: string }[] | null })
     | null;
   const coureur = Array.isArray(joueur?.coureurs) ? joueur.coureurs[0] : joueur?.coureurs;
   if (joueur?.compte === "attente_consentement") {
@@ -237,6 +245,8 @@ async function lire(j: Jeu, joueurId: string): Promise<Charge> {
     const region = coureur.etat.distanceM > 0 ? regionDe([coureur.lon, coureur.lat]) : null;
     coureur.etat = { ...coureur.etat, regionsTraversees: region ? [region] : [] };
   }
+  // Coureur d'avant la phase 12 : sa première semaine compte depuis l'inscription.
+  if (coureur.etat.debut === undefined) coureur.etat = { ...coureur.etat, debut: Math.floor(Date.parse(joueur.cree_le) / 60_000) };
   const lignes = verifier(
     await j.db
       .from("etapes")
@@ -247,7 +257,13 @@ async function lire(j: Jeu, joueurId: string): Promise<Charge> {
     "Lecture des étapes",
   ) as LigneEtape[];
   return {
-    joueur: { pseudo: joueur.pseudo, compte: joueur.compte, cycliste: joueur.cycliste, apparence: apparence(j, joueur.cycliste) },
+    joueur: {
+      pseudo: joueur.pseudo,
+      compte: joueur.compte,
+      cycliste: joueur.cycliste,
+      apparence: apparence(j, joueur.cycliste),
+      direction: joueur.direction ?? null,
+    },
     coureur,
     etape: lignes.find((l) => l.statut === "en_cours") ?? null,
     file: lignes.filter((l) => l.statut === "en_file"),
@@ -503,6 +519,7 @@ export interface VueEtat {
   progression: Progression;
   /** Derniers gains de cols et de villes, du plus récent au plus ancien. */
   gains: Gain[];
+  defis: VueDefis | null;
   /** Taille maximale de la file et attente avant le prochain changement d'itinéraire (0 : possible). */
   itineraire: { fileMax: number; prochainChangementDansMin: number };
   /** Points tous les 5 min : l'app interpole la distance sur le tracé, sans formule de jeu. */
@@ -533,9 +550,18 @@ export interface VueEtat {
   };
 }
 
+/** Défis du jour (voir moteur/defis.ts). */
+export interface VueDefis {
+  /** Jour du joueur, 1 le jour de la création du coureur ; adaptés au niveau 1 la première semaine. */
+  debutant: boolean;
+  /** Minuit local suivant : les défis non réussis sont alors remplacés. */
+  renouvellement: string;
+  liste: { intitule: string; difficulte: "facile" | "moyen" | "dur"; progres: number; cible: number; unite: string; pignons: number; reussi: boolean }[];
+}
+
 export interface Gain {
   t: string;
-  motif: "col" | "ville" | "badge";
+  motif: "col" | "ville" | "badge" | "defi";
   montant: number;
   /** Nom du col, de la ville ou du badge. */
   libelle: string | null;
@@ -568,7 +594,8 @@ function progression(j: Jeu, e: EtatCoureur): Progression {
   };
 }
 
-const GAINS_AFFICHES = 10;
+// Assez pour une demi-journée de route : chaque col ou ville peut aussi débloquer un badge ou réussir un défi.
+const GAINS_AFFICHES = 30;
 
 async function derniersGains(j: Jeu, c: Charge): Promise<Gain[]> {
   const lignes = verifier(
@@ -576,7 +603,7 @@ async function derniersGains(j: Jeu, c: Charge): Promise<Gain[]> {
       .from("transactions")
       .select("t, motif, montant, libelle")
       .eq("coureur_id", c.coureur.id)
-      .in("motif", ["col", "ville", "badge"])
+      .in("motif", ["col", "ville", "badge", "defi"])
       .order("id", { ascending: false })
       .limit(GAINS_AFFICHES),
     "Derniers gains",
@@ -586,6 +613,26 @@ async function derniersGains(j: Jeu, c: Charge): Promise<Gain[]> {
 
 async function vueDe(j: Jeu, c: Charge): Promise<VueEtat> {
   return construireVue(j, c, await derniersGains(j, c));
+}
+
+const UNITES: Record<TypeDefi, string> = { km: "km", kmAvantMidi: "km", dplus: "m", villes: "villes", cols: "cols" };
+
+function vueDefis(e: EtatCoureur): VueDefis | null {
+  const d = e.defis;
+  if (!d) return null;
+  return {
+    debutant: d.debutant,
+    renouvellement: iso((d.jour + 1) * 1440 - e.decalageHoraireMin),
+    liste: d.liste.map((x, i) => ({
+      intitule: intituleDefi(x.type, x.cible),
+      difficulte: DIFFICULTES[i],
+      progres: Math.min(x.cible, Math.floor(x.progres * 10) / 10),
+      cible: x.cible,
+      unite: UNITES[x.type],
+      pignons: x.pignons,
+      reussi: x.reussi,
+    })),
+  };
 }
 
 function construireVue(j: Jeu, c: Charge, gains: Gain[]): VueEtat {
@@ -649,6 +696,7 @@ function construireVue(j: Jeu, c: Charge, gains: Gain[]): VueEtat {
     itineraire: { fileMax: fileMax(etat.villesVisitees.length, j.p), prochainChangementDansMin: attente },
     progression: progression(j, etat),
     gains,
+    defis: vueDefis(etat),
     chronologie: chrono,
     nuit: infosNuit(j, etat),
     ravito: { estomacCapacite: j.p.estomac.capacite, digestionParH: j.p.estomac.digestionParH, gel: { ...j.p.ravito.gel }, barre: { ...j.p.ravito.barre } },
@@ -724,24 +772,35 @@ export async function villesProches(j: Jeu, joueurId: string, t: Minute, mode: M
     }),
     "Villes autour",
   ) as { code: string; nom: string; population: number; lon: number; lat: number; distance_m: number }[];
-  return {
-    depart: ici,
-    villes: villes.map((v) => ({
-      code: v.code,
-      nom: v.nom,
-      population: v.population,
-      lon: v.lon,
-      lat: v.lat,
-      distanceKm: Math.round(v.distance_m / 100) / 10,
-    })),
-  };
+  const liste = villes.map((v) => ({
+    code: v.code,
+    nom: v.nom,
+    population: v.population,
+    lon: v.lon,
+    lat: v.lat,
+    distanceKm: Math.round(v.distance_m / 100) / 10,
+  }));
+  return { depart: ici, villes: liste, misesEnAvant: await misesEnAvant(j, c, t, ici, liste) };
 }
 
-type Destination = { ville: string } | { lon: number; lat: number };
+/** Mises en avant du choix d'étape (voir premiere-semaine.ts). */
+export interface VueMisesEnAvant {
+  /** Jour du joueur, 1 le jour de la création du coureur. */
+  jour: number;
+  /** Objectifs proches de Paris (première semaine) ; `destination` est le corps à envoyer pour l'aperçu. */
+  objectifs: { id: string; nom: string; texte: string; distanceKm: number; destination: { ville: string } | { objectif: string } }[];
+  /** Grandes directions proposées (jours 2 à 4, tant qu'aucune n'est choisie). */
+  directions: { id: string; nom: string; texte: string; distanceKm: number }[];
+  /** Direction choisie : distance restante et villes de la liste qui en rapprochent le plus. */
+  direction: { id: string; nom: string; texte: string; distanceKm: number; atteinte: boolean; cap: string[] } | null;
+}
+
+type Destination = { ville: string } | { lon: number; lat: number } | { objectif: string };
 
 function lireDestination(corps: unknown): Destination {
   const o = (corps ?? {}) as Record<string, unknown>;
   if (typeof o.ville === "string" && o.ville) return { ville: o.ville };
+  if (typeof o.objectif === "string" && o.objectif) return { objectif: o.objectif };
   if (typeof o.lon === "number" && typeof o.lat === "number" && Number.isFinite(o.lon) && Number.isFinite(o.lat))
     return { lon: o.lon, lat: o.lat };
   throw new ErreurJeu(400, "destination", "Indique une ville (code) ou un point (lon, lat).");
@@ -760,7 +819,13 @@ export async function apercu(j: Jeu, joueurId: string, corps: unknown, t: Minute
   const mode = lireMode(corps, c);
   const { depart, base, pivotM } = branchement(j, c, mode);
   let arrivee: { code: string | null; nom: string; lon: number; lat: number };
-  if ("ville" in dest) {
+  // Objectif de la première semaine placé sur un point (Champs-Élysées) : il compte comme sa ville,
+  // et il échappe à la distance minimale d'une étape.
+  const objectif = "objectif" in dest ? j.p.premiereSemaine.objectifs.find((o) => o.id === dest.objectif && "lon" in o) : undefined;
+  if ("objectif" in dest) {
+    if (!objectif || !("lon" in objectif)) throw new ErreurJeu(404, "objectif_inconnu", "Objectif inconnu.");
+    arrivee = { code: objectif.ville, nom: objectif.nom, lon: objectif.lon!, lat: objectif.lat! };
+  } else if ("ville" in dest) {
     const v = verifier(
       await j.db.from("villes").select("code, nom").eq("code", dest.ville).maybeSingle(),
       "Lecture de la ville",
@@ -773,7 +838,7 @@ export async function apercu(j: Jeu, joueurId: string, corps: unknown, t: Minute
   }
   const volOiseau = distanceM([depart.lon, depart.lat], [arrivee.lon, arrivee.lat]);
   const { distanceMinKm, distanceMaxKm } = j.p.etapes;
-  if (volOiseau < distanceMinKm * 1000 || volOiseau > distanceMaxKm * 1000)
+  if ((volOiseau < distanceMinKm * 1000 && !objectif) || volOiseau > distanceMaxKm * 1000)
     throw new ErreurJeu(
       422,
       "hors_rayon",
@@ -848,7 +913,7 @@ export async function apercu(j: Jeu, joueurId: string, corps: unknown, t: Minute
   return { ...reponses[0], mode, variantes: reponses };
 }
 
-async function coordVille(j: Jeu, code: string): Promise<Point> {
+export async function coordVille(j: Jeu, code: string): Promise<Point> {
   const r = verifier(await j.db.rpc("ville_coord", { code_ville: code }), "Position de la ville") as Point[];
   if (!r[0]) throw new ErreurJeu(404, "ville_inconnue", "Ville inconnue.");
   return r[0];

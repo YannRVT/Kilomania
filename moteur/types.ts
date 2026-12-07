@@ -1,3 +1,4 @@
+import type { DefisDuJour } from "./defis.ts";
 import type { CategorieCol, Emplacement } from "./parametres.ts";
 
 /** Temps en minutes entières depuis l'époque Unix (UTC). Le moteur avance par pas d'une minute. */
@@ -99,6 +100,10 @@ export interface EtatCoureur {
 
   /** Badges débloqués : identifiant → minute du déblocage. Absent des états d'avant la phase 11. */
   badges?: Record<string, Minute>;
+  /** Création du coureur (première semaine des défis). Absent des états d'avant la phase 12. */
+  debut?: Minute;
+  /** Défis du jour local. Absent jusqu'à la première minute simulée après la phase 12. */
+  defis?: DefisDuJour;
   /** Régions traversées (code INSEE), dans l'ordre. Absent tant que le serveur n'y a pas mis la région de départ. */
   regionsTraversees?: string[];
   /** Catégorie de chaque col franchi (pignons de son badge). Absent des états d'avant la phase 11. */
@@ -120,7 +125,8 @@ export type Motif =
   | "equipement"
   | "ravito-auto"
   | "depart"
-  | "badge";
+  | "badge"
+  | "defi";
 
 export interface Transaction {
   t: Minute;
@@ -139,6 +145,7 @@ export type Evenement =
   | { t: Minute; type: "arrivee"; itineraire: string; distanceM: number }
   | { t: Minute; type: "niveau"; niveau: number }
   | { t: Minute; type: "badge"; id: string; pignons: number }
+  | { t: Minute; type: "defi"; defi: string; pignons: number }
   | { t: Minute; type: "manger"; aliment: "gel" | "barre"; energie: number; auto: boolean }
   | { t: Minute; type: "forme"; jusqua: Minute };
 

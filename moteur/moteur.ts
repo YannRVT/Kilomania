@@ -3,6 +3,7 @@
 // - Chaque minute est une fonction pure de l'état : avancer de t0 à t2 donne exactement
 //   le même état qu'avancer de t0 à t1 puis de t1 à t2.
 // - appliquer(état, action) vérifie et applique une intention du joueur à l'instant état.t.
+import { avancerDefis, intituleDefi, tirerDefis } from "./defis.ts";
 import { noterDenivele, noterHC, nouveauxBadges, palierFranchi } from "./badges.ts";
 import { colFerme, facteurMeteo, type SourceMeteo } from "./meteo.ts";
 import { EMPLACEMENTS, type Emplacement, type Parametres } from "./parametres.ts";
@@ -75,6 +76,7 @@ export function creerCoureur(t: Minute, p: Parametres, decalageHoraireMin = 0): 
     ravitoAutoJusqua: t,
     dernierRavitoAuto: null,
     packsAchetes: 0,
+    debut: t,
     badges: {},
     categoriesCols: {},
     everest: {},
@@ -86,6 +88,8 @@ export function creerCoureur(t: Minute, p: Parametres, decalageHoraireMin = 0): 
 export function nouveauCoureur(t: Minute, p: Parametres, decalageHoraireMin = 0): EtatCoureur {
   const e = creerCoureur(t, p, decalageHoraireMin);
   transitionsNuit(e, p, new Sortie());
+  // Les défis du premier jour sont visibles dès l'inscription.
+  e.defis = tirerDefis(e, jourLocal(t, decalageHoraireMin), p);
   return e;
 }
 
@@ -263,6 +267,7 @@ function finirSegment(e: EtatCoureur, p: Parametres, s: Sortie) {
     s.evenements.push({ t: e.t, type: "col", id, categorie: seg.col.categorie, premier });
     e.monteeEnCours = null;
     (e.categoriesCols ??= {})[id] = seg.col.categorie;
+    if (e.defis) e.defis.cols++;
     if (seg.col.categorie === "HC") noterHC(e, id);
     s.badgesAVerifier = true;
   }
@@ -426,6 +431,7 @@ function minute(e: EtatCoureur, ctx: Contexte, s: Sortie) {
   const { p } = ctx;
   const jour = jourLocal(e.t, e.decalageHoraireMin);
   if (e.monteesDuJour.jour !== jour) e.monteesDuJour = { jour, parCol: {} };
+  if (e.defis?.jour !== jour) e.defis = tirerDefis(e, jour, p);
 
   transitionsNuit(e, p, s);
 
@@ -472,6 +478,10 @@ function minute(e: EtatCoureur, ctx: Contexte, s: Sortie) {
   borner(e, p);
   crediterReliquats(e, s);
   if (s.badgesAVerifier) debloquerBadges(e, p, s);
+  for (const d of avancerDefis(e, e.t)) {
+    s.credit(e, "defi", d.pignons, intituleDefi(d.type, d.cible));
+    s.evenements.push({ t: e.t, type: "defi", defi: d.type, pignons: d.pignons });
+  }
   majNiveau(e, p, s);
   majStatut(e, s);
   ctx.observateur?.({

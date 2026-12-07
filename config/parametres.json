@@ -70,7 +70,7 @@
   },
   "xp": { "parKm": 1, "metresDplusParXp": 50, "base": 100, "exposant": 1.6, "niveauMax": 50 },
   "pignons": {
-    "parKm": 5,
+    "parKm": 4.2,
     "par100mDplus": 10,
     "monteesRentablesParJour": 3,
     "cols": { "4": 20, "3": 30, "2": 40, "1": 50, "HC": 100 },
@@ -185,6 +185,31 @@
     },
     "acheteur": { "pack": "Camion d'équipe", "stockMusette": 6 },
     "meteo": { "capsTestes": 16, "horizonH": 6, "margeChangement": 0.03 }
+  },
+  "premiereSemaine": {
+    "objectifsJours": 7,
+    "objectifs": [
+      { "id": "champs-elysees", "nom": "Champs-Élysées", "texte": "Lieu mythique, à deux pas du départ", "lon": 2.303, "lat": 48.87, "ville": "75056" },
+      { "id": "chevreuse", "nom": "Vallée de Chevreuse", "texte": "Les premières côtes", "ville": "78160" }
+    ],
+    "directionJours": [2, 4],
+    "directions": [
+      { "id": "roubaix", "nom": "Roubaix", "texte": "Les pavés du Nord", "ville": "59512" },
+      { "id": "normandie", "nom": "Normandie", "texte": "La mer, à Étretat", "ville": "76254" },
+      { "id": "morvan", "nom": "Morvan", "texte": "Les premiers vrais cols", "ville": "58062" }
+    ],
+    "capSuggestions": 3
+  },
+  "defis": {
+    "joursDebutant": 7,
+    "pignons": { "facile": 50, "moyen": 75, "dur": 100 },
+    "cibles": {
+      "km": { "debutant": [40, 70, 100], "normal": [100, 150, 200] },
+      "kmAvantMidi": { "debutant": [15, 30, 45], "normal": [40, 60, 80] },
+      "dplus": { "debutant": [100, 200, 350], "normal": [300, 600, 1000] },
+      "villes": { "debutant": [1, 2, 3], "normal": [2, 3, 5] },
+      "cols": { "debutant": [1, 2, 3], "normal": [1, 2, 4] }
+    }
   },
   "badges": {
     "pignons": {
