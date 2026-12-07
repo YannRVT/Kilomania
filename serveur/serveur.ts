@@ -10,6 +10,7 @@ import { chargerParametres } from "../simulateur/parametres.ts";
 import { envoyeurResend, URL_RESEND, type EnvoyerEmail } from "./email.ts";
 import { ajouterAmi, invitation, pageInvitation, retirerAmi, vueAmis } from "./amis.ts";
 import { choisirDirection } from "./premiere-semaine.ts";
+import { vueLigue } from "./ligues.ts";
 import { palmares } from "./palmares.ts";
 import { peloton } from "./peloton.ts";
 import { creerJoueur, optionsInscription, pageConsentement, renvoyerConsentement, validerConsentement } from "./inscription.ts";
@@ -158,6 +159,7 @@ export function creerServeur(o: Options) {
     if (route === "GET /amis/invitation") return invitation(jeu, id, url.searchParams.get("code"));
     if (route === "POST /amis") return ajouterAmi(jeu, id, await corps(req), urlPublique(req), t);
     if (route === "POST /amis/retirer") return retirerAmi(jeu, id, await corps(req), urlPublique(req));
+    if (route === "GET /ligue") return vueLigue(jeu, id, t);
     if (route === "GET /palmares") return palmares(jeu, id, t);
     if (route === "GET /peloton") return peloton(jeu, id, url.searchParams.get("zone"), t);
     if (route === "GET /villes") return villesProches(jeu, id, t, url.searchParams.get("mode") === "file" ? "file" : "remplacer");

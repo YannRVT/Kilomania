@@ -422,12 +422,12 @@ Chaque semaine, les joueurs sont répartis dans des groupes de 30 de niveau proc
 
 ### Critères d'acceptation
 
-- [ ] **P14-C1** : Un nouveau joueur ouvre les classements, il voit son groupe de ligue Bronze avec 30 joueurs au plus.
-- [ ] **P14-C2** : Un joueur roule, il voit son score de ligue augmenter selon ses km et son D+.
-- [ ] **P14-C3** : Un joueur ouvre son groupe, il voit son rang, la zone de montée (5 premiers) et la zone de descente (5 derniers).
-- [ ] **P14-C4** : La semaine se termine, un joueur classé dans les 5 premiers voit son passage au palier supérieur et ses pignons de récompense.
-- [ ] **P14-C5** : La semaine se termine, un joueur classé dans les 5 derniers voit son passage au palier inférieur.
-- [ ] **P14-C6** : Un joueur Bronze qui finit dernier reste en Bronze ; un joueur Diamant qui finit premier reste en Diamant.
+- [x] **P14-C1** : Un nouveau joueur ouvre les classements, il voit son groupe de ligue Bronze avec 30 joueurs au plus.
+- [x] **P14-C2** : Un joueur roule, il voit son score de ligue augmenter selon ses km et son D+.
+- [x] **P14-C3** : Un joueur ouvre son groupe, il voit son rang, la zone de montée (5 premiers) et la zone de descente (5 derniers).
+- [x] **P14-C4** : La semaine se termine, un joueur classé dans les 5 premiers voit son passage au palier supérieur et ses pignons de récompense.
+- [x] **P14-C5** : La semaine se termine, un joueur classé dans les 5 derniers voit son passage au palier inférieur.
+- [x] **P14-C6** : Un joueur Bronze qui finit dernier reste en Bronze ; un joueur Diamant qui finit premier reste en Diamant.
 
 ### Invariants
 

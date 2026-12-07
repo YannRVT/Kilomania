@@ -4,6 +4,7 @@
 //   le même état qu'avancer de t0 à t1 puis de t1 à t2.
 // - appliquer(état, action) vérifie et applique une intention du joueur à l'instant état.t.
 import { avancerDefis, intituleDefi, tirerDefis } from "./defis.ts";
+import { semaineDe } from "./semaine.ts";
 import { noterDenivele, noterHC, nouveauxBadges, palierFranchi } from "./badges.ts";
 import { colFerme, facteurMeteo, type SourceMeteo } from "./meteo.ts";
 import { EMPLACEMENTS, type Emplacement, type Parametres } from "./parametres.ts";
@@ -77,6 +78,7 @@ export function creerCoureur(t: Minute, p: Parametres, decalageHoraireMin = 0): 
     dernierRavitoAuto: null,
     packsAchetes: 0,
     debut: t,
+    ligue: { ...semaineDe(t), score: 0, historique: [] },
     badges: {},
     categoriesCols: {},
     everest: {},
@@ -355,6 +357,7 @@ function rouler(e: EtatCoureur, secondes: number, ctx: Contexte, s: Sortie): { v
       s.badgesAVerifier = true;
     }
     e.xp += (d / 1000) * p.xp.parKm + dplus / p.xp.metresDplusParXp;
+    if (e.ligue) e.ligue.score += d / 1000 + dplus / p.ligues.metresDplusParPoint;
     e.reliquats.km += (d / 1000) * p.pignons.parKm;
     const dplusPayant = !(seg.col && e.monteeEnCours?.colId === seg.col.id && !e.monteeEnCours.payante);
     if (dplusPayant) e.reliquats.dplus += (dplus / 100) * p.pignons.par100mDplus;
@@ -432,6 +435,7 @@ function minute(e: EtatCoureur, ctx: Contexte, s: Sortie) {
   const jour = jourLocal(e.t, e.decalageHoraireMin);
   if (e.monteesDuJour.jour !== jour) e.monteesDuJour = { jour, parCol: {} };
   if (e.defis?.jour !== jour) e.defis = tirerDefis(e, jour, p);
+  if (!e.ligue || e.t >= e.ligue.fin) changerSemaine(e, p);
 
   transitionsNuit(e, p, s);
 
@@ -499,6 +503,36 @@ function minute(e: EtatCoureur, ctx: Contexte, s: Sortie) {
 }
 
 /** Avance l'état minute par minute jusqu'à tFin (exclu : l'état final est daté de tFin). */
+/** Nouvelle semaine de ligue : le score de la semaine finie passe dans l'historique (les plus récentes). */
+function changerSemaine(e: EtatCoureur, p: Parametres) {
+  const historique = e.ligue ? [[e.ligue.debut, e.ligue.score] as [Minute, number], ...e.ligue.historique] : [];
+  e.ligue = {
+    ...semaineDe(e.t),
+    score: 0,
+    historique: historique.slice(0, p.ligues.historiqueSemaines),
+    versees: (e.ligue?.versees ?? []).slice(0, p.ligues.historiqueSemaines),
+  };
+}
+
+/** Score de ligue d'une semaine (par son début) ; null si l'état ne la connaît pas (ou plus). */
+export function scoreDeSemaine(e: EtatCoureur, debut: Minute): number | null {
+  if (!e.ligue) return null;
+  if (e.ligue.debut === debut) return e.ligue.score;
+  return e.ligue.historique.find(([d]) => d === debut)?.[1] ?? null;
+}
+
+/**
+ * Récompense de ligue d'une semaine finie, versée par le serveur (jamais une intention du joueur).
+ * Une seule fois par semaine : l'état garde les semaines versées.
+ */
+export function crediterLigue(etat: EtatCoureur, montant: number, semaine: Minute, detail: string): { etat: EtatCoureur; transactions: Transaction[] } {
+  if (etat.ligue?.versees?.includes(semaine)) return { etat, transactions: [] };
+  const e = structuredClone(etat);
+  e.pignons += montant;
+  if (e.ligue) e.ligue.versees = [semaine, ...(e.ligue.versees ?? [])];
+  return { etat: e, transactions: [{ t: e.t, motif: "ligue", montant, detail }] };
+}
+
 /** Débloque les badges mérités : une seule fois chacun, avec leurs pignons. */
 function debloquerBadges(e: EtatCoureur, p: Parametres, s: Sortie) {
   s.badgesAVerifier = false;

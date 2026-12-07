@@ -6,6 +6,7 @@ import {
   appliquer,
   avancer,
   nouveauCoureur,
+  crediterLigue,
   transactionsDeDepart,
   type Action,
   type Aliment,
@@ -22,6 +23,7 @@ import {
   vitessePlat,
 } from "../moteur/regles.ts";
 import type { EtatCoureur, Evenement, Instantane, Itineraire, Minute, Statut, Transaction } from "../moteur/types.ts";
+import { recompenseMoyenne } from "../moteur/ligues.ts";
 import { creerMonde, fin, type Monde, type Point } from "./monde.ts";
 
 export type NomProfil = "passif" | "actif" | "acheteur" | "meteo";
@@ -328,6 +330,7 @@ export function simulerProfil(profil: NomProfil, p: Parametres, o: OptionsSimula
   let premierEquipementJour: number | null = null;
   let plafondJour: number | null = null;
   const joursMax = Math.max(o.jours, o.joursMaxPlafond ?? 0);
+  let derniereSemaineReglee: number | null = null;
 
   for (let d = 0; d < joursMax; d++) {
     if (d >= o.jours && plafondJour !== null) break;
@@ -339,6 +342,12 @@ export function simulerProfil(profil: NomProfil, p: Parametres, o: OptionsSimula
       session(j);
     }
     enregistrer(j, avancer(j.etat, debutJour + 1440, ctx));
+    // Fin de semaine de ligue : récompense moyenne d'un groupe Bronze, si le coureur a roulé.
+    const finie = j.etat.ligue?.historique[0];
+    if (finie && finie[0] !== derniereSemaineReglee) {
+      derniereSemaineReglee = finie[0];
+      if (finie[1] > 0) enregistrer(j, { ...crediterLigue(j.etat, Math.round(recompenseMoyenne("bronze", p)), finie[0], "bronze"), evenements: [] });
+    }
 
     const tx = j.transactions.slice(avant.nbTx);
     const somme = (f: (t: Transaction) => boolean) => tx.filter(f).reduce((a, t) => a + t.montant, 0);
