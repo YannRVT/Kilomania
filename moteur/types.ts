@@ -105,7 +105,11 @@ export interface EtatCoureur {
     debut: Minute;
     fin: Minute;
     score: number;
-    historique: [Minute, number][];
+    /** Km et D+ (m) de la semaine, pour les classements (absents des semaines commencées avant la phase 15). */
+    km?: number;
+    dplus?: number;
+    /** Semaines finies, les plus récentes d'abord : [début, score, km, D+]. */
+    historique: [Minute, number, number?, number?][];
     /** Semaines (par leur début) dont la récompense est versée : jamais deux fois. */
     versees?: Minute[];
   };

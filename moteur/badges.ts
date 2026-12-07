@@ -193,6 +193,7 @@ export function nomBadge(id: string, p: Parametres): string {
     case "dplus":
       return `${nombre(Number(x))} m de D+`;
     case "special":
+      if (x === "top100") return "Top 100 mondial";
       return x === "everesting" ? "Everesting" : `${b.hcSemaineCols} cols HC en une semaine`;
     default:
       return id;

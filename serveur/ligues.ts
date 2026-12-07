@@ -1,10 +1,10 @@
 // Ligues : groupe de la semaine (30 au plus, palier et niveau proches), score en direct, règlement
 // des semaines finies (montées, descentes, récompenses). Le score vient du moteur (état.ligue).
 import { palierSuivant, recompense, resultat, tailleZone, type Palier, type Resultat } from "../moteur/ligues.ts";
-import { avancer, crediterLigue, scoreDeSemaine } from "../moteur/moteur.ts";
+import { crediterLigue, scoreDeSemaine } from "../moteur/moteur.ts";
 import { idSemaine, semaineDe } from "../moteur/semaine.ts";
 import type { EtatCoureur, Minute } from "../moteur/types.ts";
-import { apresAvance, charger, ctx, ecrireCoureur, iso, position, verifier, type Charge, type Jeu, type LigneCoureur, type LigneEtape } from "./jeu.ts";
+import { avancerCoureurs, charger, ecrireCoureur, iso, position, verifier, type Jeu, type LigneCoureur } from "./jeu.ts";
 
 export interface MembreLigue {
   pseudo: string;
@@ -25,44 +25,19 @@ export interface VueLigue {
   dernierResultat: { palier: Palier; rang: number; taille: number; resultat: Resultat; palierSuivant: Palier; recompense: number } | null;
 }
 
-/** Pas de l'avance en mémoire : assez court pour enchaîner les étapes de la file. */
-const PAS_MIN = 60;
-
-type Ligne = { joueur_id: string; pseudo: string; coureur: LigneCoureur | null };
-
-const ANONYME: Charge["joueur"] = { pseudo: "", compte: "normal", cycliste: null, apparence: { couleur: "", velo: null }, direction: null };
-
-/** Les membres d'un groupe, leur coureur et leurs étapes ; chaque coureur avancé en mémoire jusqu'à tFin. */
+/** Les membres d'un groupe et leur coureur, avancé en mémoire jusqu'à tFin. */
 async function membres(j: Jeu, groupeId: string, tFin: Minute): Promise<{ joueurId: string; pseudo: string; etat: EtatCoureur | null }[]> {
   const lignes = verifier(
     await j.db.from("ligue_membres").select("joueur_id, joueurs(pseudo, coureurs(id, joueur_id, etat, version, lon, lat))").eq("groupe_id", groupeId),
     "Membres du groupe",
   ) as unknown as { joueur_id: string; joueurs: { pseudo: string; coureurs: LigneCoureur | LigneCoureur[] | null } }[];
-  const liste: Ligne[] = lignes.map((l) => ({
-    joueur_id: l.joueur_id,
+  const liste = lignes.map((l) => ({
+    joueurId: l.joueur_id,
     pseudo: l.joueurs.pseudo,
     coureur: (Array.isArray(l.joueurs.coureurs) ? l.joueurs.coureurs[0] : l.joueurs.coureurs) ?? null,
   }));
-  const ids = liste.flatMap((l) => (l.coureur ? [l.coureur.id] : []));
-  const etapes = ids.length
-    ? (verifier(await j.db.from("etapes").select("*").in("coureur_id", ids).in("statut", ["en_cours", "en_file"]), "Étapes du groupe") as LigneEtape[])
-    : [];
-  return liste.map((l) => {
-    if (!l.coureur) return { joueurId: l.joueur_id, pseudo: l.pseudo, etat: null };
-    const siennes = etapes.filter((e) => e.coureur_id === l.coureur!.id);
-    let c: Charge = {
-      joueur: ANONYME,
-      coureur: l.coureur,
-      etape: siennes.find((e) => e.statut === "en_cours") ?? null,
-      file: siennes.filter((e) => e.statut === "en_file").sort((a, b) => (a.rang ?? 0) - (b.rang ?? 0)),
-    };
-    // Avance en mémoire, sans rien écrire : le joueur retrouvera son coureur à jour à sa prochaine visite.
-    while (c.coureur.etat.t < tFin) {
-      const r = avancer(c.coureur.etat, Math.min(tFin, c.coureur.etat.t + PAS_MIN), ctx(j));
-      c = apresAvance(c, r.etat, r.evenements).charge;
-    }
-    return { joueurId: l.joueur_id, pseudo: l.pseudo, etat: c.coureur.etat };
-  });
+  const etats = await avancerCoureurs(j, liste.flatMap((l) => (l.coureur ? [l.coureur] : [])), tFin);
+  return liste.map((l) => ({ joueurId: l.joueurId, pseudo: l.pseudo, etat: etats.get(l.joueurId) ?? null }));
 }
 
 /** Classement par score décroissant ; à égalité, l'ordre alphabétique des pseudos (stable). */

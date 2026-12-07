@@ -144,6 +144,12 @@
 | P14-C4 | Fin de semaine, dans les premiers : palier supérieur et pignons | e2e/p14-c1-c6-ligues.test.ts |
 | P14-C5 | Fin de semaine, dans les derniers : palier inférieur | e2e/p14-c1-c6-ligues.test.ts |
 | P14-C6 | Bronze dernier reste Bronze ; Diamant premier reste Diamant | e2e/p14-c1-c6-ligues.test.ts (Bronze) ; tests/ligues.test.ts (les deux) |
+| P15-C1 | Classement des amis par km de la semaine | e2e/p15-c1-c6-classements.test.ts |
+| P15-C2 | Passer de km à D+ réordonne le classement | e2e/p15-c1-c6-classements.test.ts |
+| P15-C3 | Semaine précédente : classement final | e2e/p15-c1-c6-classements.test.ts |
+| P15-C4 | Monde : le top et sa propre position | e2e/p15-c1-c6-classements.test.ts |
+| P15-C5 | Pays : aucun compte « jeune » | e2e/p15-c1-c6-classements.test.ts |
+| P15-C6 | Top 100 mondial en fin de semaine : badge « Top 100 » | e2e/p15-c1-c6-classements.test.ts ; tests/ligues.test.ts (badge unique) |
 | Invariants P7 | Même zone et même heure, même météo ; constatée = prévue | tests/meteo.test.ts, e2e/p7-c2-c6-prevision.test.ts |
 | P8-C1 … P8-C9 | Phase 8 : Notifications push (9 critères) | pas encore de test |
 | P9-C1 … P9-C7 | Phase 9 : Inscription complète et comptes « jeune » (7 critères) | pas encore de test |
@@ -163,7 +169,7 @@
 | P23-C1 … P23-C6 | Phase 23 : Options en pignons et partage d'étape (6 critères) | pas encore de test |
 | P24-C1 … P24-C4 | Phase 24 : Réglages et compte (4 critères) | pas encore de test |
 
-Couverture : 103/156 parcours (phases 1 à 14) : 100 par tests automatiques ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
+Couverture : 109/156 parcours (phases 1 à 15) : 106 par tests automatiques ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
 
 ## Parcours
 

@@ -450,12 +450,12 @@ Les classements amis, pays et monde, en km ou en D+, pour la semaine en cours et
 
 ### Critères d'acceptation
 
-- [ ] **P15-C1** : Un joueur ouvre le classement des amis, il voit ses amis classés par km de la semaine.
-- [ ] **P15-C2** : Un joueur passe la mesure de km à D+, il voit le classement réordonné.
-- [ ] **P15-C3** : Un joueur choisit la semaine précédente, il voit le classement final de cette semaine.
-- [ ] **P15-C4** : Un joueur ouvre le classement mondial, il voit le top et sa propre position.
-- [ ] **P15-C5** : Un joueur ouvre le classement pays, il ne voit aucun compte « jeune ».
-- [ ] **P15-C6** : Un joueur classé dans le top 100 mondial en fin de semaine voit le badge « Top 100 ».
+- [x] **P15-C1** : Un joueur ouvre le classement des amis, il voit ses amis classés par km de la semaine.
+- [x] **P15-C2** : Un joueur passe la mesure de km à D+, il voit le classement réordonné.
+- [x] **P15-C3** : Un joueur choisit la semaine précédente, il voit le classement final de cette semaine.
+- [x] **P15-C4** : Un joueur ouvre le classement mondial, il voit le top et sa propre position.
+- [x] **P15-C5** : Un joueur ouvre le classement pays, il ne voit aucun compte « jeune ».
+- [x] **P15-C6** : Un joueur classé dans le top 100 mondial en fin de semaine voit le badge « Top 100 ».
 
 ## Bloquée par
 

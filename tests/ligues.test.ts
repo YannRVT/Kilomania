@@ -87,3 +87,21 @@ test("récompenses : de 200 (dernier Bronze) à 2 000 (premier Diamant), décroi
   assert.equal(recompense(30, 30, "bronze", p), 200);
   for (let r = 1; r < 30; r++) assert.ok(recompense(r, 30, "or", p) >= recompense(r + 1, 30, "or", p));
 });
+
+test("classements (phase 15) : km et D+ de la semaine suivent le score de ligue et passent dans l'historique", async () => {
+  const { totauxDeSemaine, accorderBadge } = await import("../moteur/moteur.ts");
+  const e0 = nouveauCoureur(m("2027-04-06T07:00:00Z"), p, 120);
+  let e = appliquer({ ...e0, energie: 100 }, { type: "choisirEtape", itineraire: { id: "cote", segments: pente(100, 4) } }, calme).etat;
+  e = avancer(e, e.t + 60, calme).etat;
+  const tot = totauxDeSemaine(e, e.ligue!.debut)!;
+  assert.ok(Math.abs(tot.km - (e.distanceM - e0.distanceM) / 1000) < 1e-6);
+  assert.ok(Math.abs(tot.dplus - (e.dplusM - e0.dplusM)) < 1e-6);
+  assert.ok(Math.abs(e.ligue!.score - (tot.km + tot.dplus / p.ligues.metresDplusParPoint)) < 1e-6);
+  const debut = e.ligue!.debut;
+  const apres = avancer(e, e.ligue!.fin + 5, calme).etat;
+  assert.deepEqual(totauxDeSemaine(apres, debut), totauxDeSemaine(avancer(e, e.ligue!.fin - 1, calme).etat, debut));
+  assert.deepEqual(totauxDeSemaine(apres, apres.ligue!.debut), { km: 0, dplus: 0 });
+  // Badge accordé une seule fois : la date du premier déblocage reste.
+  const b = accorderBadge(apres, "special:top100");
+  assert.equal(accorderBadge({ ...b, t: b.t + 100 }, "special:top100").badges!["special:top100"], b.badges!["special:top100"]);
+});

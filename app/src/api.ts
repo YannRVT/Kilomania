@@ -12,6 +12,8 @@ import type { Invitation, VueAmis } from "../../serveur/amis.ts";
 export type { Invitation, VueAmis };
 import type { VueLigue } from "../../serveur/ligues.ts";
 export type { VueLigue };
+import type { VueClassement } from "../../serveur/classements.ts";
+export type { VueClassement };
 export type { Cycliste, CyclisteAnonyme, OptionsInscription, ResultatInscription, VueDefis, VueMisesEnAvant, VuePalmares, VuePeloton };
 
 export type { TypeNotif };
@@ -131,13 +133,15 @@ export const api = {
   palmares: () => appel<VuePalmares>("GET", "/palmares"),
   amis: () => appel<VueAmis>("GET", "/amis"),
   ligue: () => appel<VueLigue>("GET", "/ligue"),
+  classement: (portee: VueClassement["portee"], mesure: VueClassement["mesure"], precedente: boolean) =>
+    appel<VueClassement>("GET", `/classements?portee=${portee}&mesure=${mesure}&semaine=${precedente ? "precedente" : "courante"}`),
   invitation: (code: string) => appel<Invitation>("GET", `/amis/invitation?code=${encodeURIComponent(code)}`),
   ajouterAmi: (code: string) => appel<VueAmis>("POST", "/amis", { code }),
   retirerAmi: (code: string) => appel<VueAmis>("POST", "/amis/retirer", { code }),
   peloton: (zone: [number, number, number, number]) => appel<VuePeloton>("GET", `/peloton?zone=${zone.map((x) => x.toFixed(4)).join(",")}`),
   profil: () => appel<VueProfil>("GET", "/profil"),
   optionsInscription: () => appel<OptionsInscription>("GET", "/inscription"),
-  creerJoueur: (inscription: { pseudo: string; cycliste: Cycliste; trancheAge: string; emailParent?: string }) =>
+  creerJoueur: (inscription: { pseudo: string; cycliste: Cycliste; trancheAge: string; pays?: string; emailParent?: string }) =>
     appel<ResultatInscription>("POST", "/joueur", { ...inscription, decalageHoraireMin: -new Date().getTimezoneOffset() }),
   renvoyerConsentement: () => appel<{ emailParent: string }>("POST", "/consentement/renvoyer"),
   villes: (mode: ModeEtape = "remplacer") => appel<{ depart: Point; villes: Ville[]; misesEnAvant: VueMisesEnAvant }>("GET", `/villes?mode=${mode}`),

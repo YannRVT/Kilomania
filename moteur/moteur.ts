@@ -78,7 +78,7 @@ export function creerCoureur(t: Minute, p: Parametres, decalageHoraireMin = 0): 
     dernierRavitoAuto: null,
     packsAchetes: 0,
     debut: t,
-    ligue: { ...semaineDe(t), score: 0, historique: [] },
+    ligue: { ...semaineDe(t), score: 0, km: 0, dplus: 0, historique: [] },
     badges: {},
     categoriesCols: {},
     everest: {},
@@ -357,7 +357,11 @@ function rouler(e: EtatCoureur, secondes: number, ctx: Contexte, s: Sortie): { v
       s.badgesAVerifier = true;
     }
     e.xp += (d / 1000) * p.xp.parKm + dplus / p.xp.metresDplusParXp;
-    if (e.ligue) e.ligue.score += d / 1000 + dplus / p.ligues.metresDplusParPoint;
+    if (e.ligue) {
+      e.ligue.score += d / 1000 + dplus / p.ligues.metresDplusParPoint;
+      if (e.ligue.km !== undefined) e.ligue.km += d / 1000;
+      if (e.ligue.dplus !== undefined) e.ligue.dplus += dplus;
+    }
     e.reliquats.km += (d / 1000) * p.pignons.parKm;
     const dplusPayant = !(seg.col && e.monteeEnCours?.colId === seg.col.id && !e.monteeEnCours.payante);
     if (dplusPayant) e.reliquats.dplus += (dplus / 100) * p.pignons.par100mDplus;
@@ -505,10 +509,15 @@ function minute(e: EtatCoureur, ctx: Contexte, s: Sortie) {
 /** Avance l'état minute par minute jusqu'à tFin (exclu : l'état final est daté de tFin). */
 /** Nouvelle semaine de ligue : le score de la semaine finie passe dans l'historique (les plus récentes). */
 function changerSemaine(e: EtatCoureur, p: Parametres) {
-  const historique = e.ligue ? [[e.ligue.debut, e.ligue.score] as [Minute, number], ...e.ligue.historique] : [];
+  const finie: EtatCoureur["ligue"] = e.ligue;
+  const historique: NonNullable<EtatCoureur["ligue"]>["historique"] = finie
+    ? [[finie.debut, finie.score, finie.km, finie.dplus], ...finie.historique]
+    : [];
   e.ligue = {
     ...semaineDe(e.t),
     score: 0,
+    km: 0,
+    dplus: 0,
     historique: historique.slice(0, p.ligues.historiqueSemaines),
     versees: (e.ligue?.versees ?? []).slice(0, p.ligues.historiqueSemaines),
   };
@@ -519,6 +528,21 @@ export function scoreDeSemaine(e: EtatCoureur, debut: Minute): number | null {
   if (!e.ligue) return null;
   if (e.ligue.debut === debut) return e.ligue.score;
   return e.ligue.historique.find(([d]) => d === debut)?.[1] ?? null;
+}
+
+/** Km et D+ d'une semaine (par son début) ; null si l'état ne les connaît pas. */
+export function totauxDeSemaine(e: EtatCoureur, debut: Minute): { km: number; dplus: number } | null {
+  if (!e.ligue) return null;
+  const [km, dplus] = e.ligue.debut === debut ? [e.ligue.km, e.ligue.dplus] : (e.ligue.historique.find(([d]) => d === debut)?.slice(2) ?? []);
+  return km === undefined || dplus === undefined ? null : { km, dplus };
+}
+
+/** Badge accordé par le serveur (classement de fin de semaine), sans pignons : une seule fois. */
+export function accorderBadge(etat: EtatCoureur, id: string): EtatCoureur {
+  if (etat.badges?.[id] !== undefined) return etat;
+  const e = structuredClone(etat);
+  e.badges = { ...e.badges, [id]: e.t };
+  return e;
 }
 
 /**

@@ -419,3 +419,9 @@ export function lienConsentement(e: EmailRecu): string {
 }
 
 export const emailParentUnique = () => `parent-${randomUUID().slice(0, 8)}@kilomania.test`;
+
+/** Passe un compte en « jeune » actif, comme après l'accord du parent (phase 9), sans le parcours d'e-mail. */
+export async function rendreJeune(joueurId: string) {
+  const maj = await admin.from("joueurs").update({ compte: "jeune" }).eq("id", joueurId);
+  if (maj.error) throw maj.error;
+}
