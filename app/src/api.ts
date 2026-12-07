@@ -6,7 +6,7 @@ import "react-native-url-polyfill/auto";
 import type { ColFermeApercu, Gain, PrevisionHeure, VueEtat, VueMeteo, VueProfil } from "../../serveur/jeu.ts";
 import type { ColEtape, Point, PointTrace } from "../../serveur/routage.ts";
 import type { TypeNotif, vueNotifications } from "../../serveur/notifications.ts";
-import type { Cycliste, CyclisteAnonyme, OptionsInscription, ResultatInscription, VueDefis, VueMisesEnAvant, VuePalmares, VuePeloton } from "../../serveur/jeu.ts";
+import type { Cycliste, CyclisteAnonyme, CyclisteConnu, OptionsInscription, ResultatInscription, VueDefis, VueMisesEnAvant, VuePalmares, VueConnus, VuePeloton } from "../../serveur/jeu.ts";
 
 import type { Invitation, VueAmis } from "../../serveur/amis.ts";
 export type { Invitation, VueAmis };
@@ -14,7 +14,7 @@ import type { VueLigue } from "../../serveur/ligues.ts";
 export type { VueLigue };
 import type { VueClassement } from "../../serveur/classements.ts";
 export type { VueClassement };
-export type { Cycliste, CyclisteAnonyme, OptionsInscription, ResultatInscription, VueDefis, VueMisesEnAvant, VuePalmares, VuePeloton };
+export type { Cycliste, CyclisteAnonyme, CyclisteConnu, OptionsInscription, ResultatInscription, VueDefis, VueMisesEnAvant, VuePalmares, VuePeloton };
 
 export type { TypeNotif };
 export type VueNotifications = Awaited<ReturnType<typeof vueNotifications>>;
@@ -138,6 +138,7 @@ export const api = {
   invitation: (code: string) => appel<Invitation>("GET", `/amis/invitation?code=${encodeURIComponent(code)}`),
   ajouterAmi: (code: string) => appel<VueAmis>("POST", "/amis", { code }),
   retirerAmi: (code: string) => appel<VueAmis>("POST", "/amis/retirer", { code }),
+  connus: () => appel<VueConnus>("GET", "/connus"),
   peloton: (zone: [number, number, number, number]) => appel<VuePeloton>("GET", `/peloton?zone=${zone.map((x) => x.toFixed(4)).join(",")}`),
   profil: () => appel<VueProfil>("GET", "/profil"),
   optionsInscription: () => appel<OptionsInscription>("GET", "/inscription"),

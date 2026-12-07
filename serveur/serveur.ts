@@ -13,7 +13,7 @@ import { choisirDirection } from "./premiere-semaine.ts";
 import { vueLigue } from "./ligues.ts";
 import { rafraichirClassements, vueClassement } from "./classements.ts";
 import { palmares } from "./palmares.ts";
-import { peloton } from "./peloton.ts";
+import { connus, peloton } from "./peloton.ts";
 import { creerJoueur, optionsInscription, pageConsentement, renvoyerConsentement, validerConsentement } from "./inscription.ts";
 import { agir, apercu, ErreurJeu, profil, retirer, valider, villesProches, vue, type Jeu } from "./jeu.ts";
 import {
@@ -164,6 +164,7 @@ export function creerServeur(o: Options) {
     if (route === "GET /classements") return vueClassement(jeu, id, url.searchParams, t);
     if (route === "GET /palmares") return palmares(jeu, id, t);
     if (route === "GET /peloton") return peloton(jeu, id, url.searchParams.get("zone"), t);
+    if (route === "GET /connus") return connus(jeu, id, t);
     if (route === "GET /villes") return villesProches(jeu, id, t, url.searchParams.get("mode") === "file" ? "file" : "remplacer");
     if (route === "POST /etapes/apercu") return apercu(jeu, id, await corps(req), t);
     if (route === "POST /actions") return programmeAJour(id, t, agir(jeu, id, await corps(req), t));

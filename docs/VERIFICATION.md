@@ -150,6 +150,10 @@
 | P15-C4 | Monde : le top et sa propre position | e2e/p15-c1-c6-classements.test.ts |
 | P15-C5 | Pays : aucun compte « jeune » | e2e/p15-c1-c6-classements.test.ts |
 | P15-C6 | Top 100 mondial en fin de semaine : badge « Top 100 » | e2e/p15-c1-c6-classements.test.ts ; tests/ligues.test.ts (badge unique) |
+| P16-C1 | Carte : les amis avec pseudo et maillot | e2e/p16-c1-c4-carte-amis.test.ts ; affichage : contrôle sur iPhone |
+| P16-C2 | Carte : les membres du groupe de ligue avec pseudo | e2e/p16-c1-c4-carte-amis.test.ts |
+| P16-C3 | Choisir un ami : carte centrée sur lui, même à 500 km | e2e/p16-c1-c4-carte-amis.test.ts (position de l'ami lointain) ; centrage : contrôle sur iPhone |
+| P16-C4 | Un compte « jeune » non ami reste un point anonyme | e2e/p16-c1-c4-carte-amis.test.ts |
 | Invariants P7 | Même zone et même heure, même météo ; constatée = prévue | tests/meteo.test.ts, e2e/p7-c2-c6-prevision.test.ts |
 | P8-C1 … P8-C9 | Phase 8 : Notifications push (9 critères) | pas encore de test |
 | P9-C1 … P9-C7 | Phase 9 : Inscription complète et comptes « jeune » (7 critères) | pas encore de test |
@@ -169,7 +173,7 @@
 | P23-C1 … P23-C6 | Phase 23 : Options en pignons et partage d'étape (6 critères) | pas encore de test |
 | P24-C1 … P24-C4 | Phase 24 : Réglages et compte (4 critères) | pas encore de test |
 
-Couverture : 109/156 parcours (phases 1 à 15) : 106 par tests automatiques ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
+Couverture : 113/156 parcours (phases 1 à 16) : 110 par tests automatiques ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
 
 ## Parcours
 

@@ -7,7 +7,18 @@ import { formatHeure } from "./trace";
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** `codeInvitation` : code reçu par un lien de partage (kilomania://ami/CODE), présenté jusqu'à `onFermerInvitation`. */
-export function EcranAmis({ codeInvitation, onFermerInvitation }: { codeInvitation: string | null; onFermerInvitation: () => void }) {
+export function EcranAmis({
+  codeInvitation,
+  onFermerInvitation,
+  surLaCarte,
+  onVoirSurCarte,
+}: {
+  codeInvitation: string | null;
+  onFermerInvitation: () => void;
+  /** Pseudos des amis dont la position est connue (GET /connus). */
+  surLaCarte: Set<string>;
+  onVoirSurCarte: (pseudo: string) => void;
+}) {
   const [v, setV] = useState<VueAmis | null>(null);
   const [code, setCode] = useState("");
   const [invitation, setInvitation] = useState<Invitation | null>(null);
@@ -135,7 +146,10 @@ export function EcranAmis({ codeInvitation, onFermerInvitation }: { codeInvitati
                 <Text style={styles.texte}>
                   {a.pseudo} <Text style={styles.petit}>· niveau {a.niveau}</Text>
                 </Text>
-                <Lien titre="Retirer" onPress={() => retirer(a.pseudo, a.code)} />
+                <View style={[styles.rangee, { gap: 16 }]}>
+                  {surLaCarte.has(a.pseudo) && <Lien titre="Sur la carte" onPress={() => onVoirSurCarte(a.pseudo)} />}
+                  <Lien titre="Retirer" onPress={() => retirer(a.pseudo, a.code)} />
+                </View>
               </View>
             ))}
           </>
