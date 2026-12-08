@@ -127,7 +127,7 @@
     "toleranceDescenteM": 20,
     "points": { "4": 8000, "3": 16000, "2": 32000, "1": 64000, "HC": 80000 }
   },
-  "options": { "ravitoAuto24hPrix": 300, "ravitoAuto30jPrix": 6000, "ravitoAutoIntervalleMin": 120 },
+  "options": { "ravitoAuto24hPrix": 300, "ravitoAuto30jPrix": 6000, "ravitoAutoIntervalleMin": 120, "statsAvanceesPrix": 4000 },
   "cosmetiques": [
     { "id": "maillot-pois", "type": "maillot", "nom": "Maillot à pois", "couleur": "#cf222e", "prix": 2000 },
     { "id": "maillot-azur", "type": "maillot", "nom": "Maillot azur", "couleur": "#54aeff", "prix": 1000 },

@@ -77,7 +77,9 @@ after(async () => {
 
 export interface Reponse<T = any> {
   statut: number;
+  /** JSON décodé ; texte brut pour les autres types (fichier GPX, pages HTML). */
   corps: T;
+  entetes: Headers;
 }
 
 export interface Joueur {
@@ -125,7 +127,9 @@ export async function nouveauCompte(base = BASE): Promise<Joueur> {
         },
         body: corps === undefined ? undefined : JSON.stringify(corps),
       });
-      return { statut: r.status, corps: await r.json() };
+      const texte = await r.text();
+      const json = (r.headers.get("content-type") ?? "").startsWith("application/json");
+      return { statut: r.status, corps: json ? JSON.parse(texte) : texte, entetes: r.headers };
     },
   };
 }

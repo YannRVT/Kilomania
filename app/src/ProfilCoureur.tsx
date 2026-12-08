@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { api, type VueProfil } from "./api";
+import { PartagerEtape } from "./Partage";
+import { EcranStats } from "./Stats";
 import { formatKm } from "./trace";
 
 const dateCourte = (iso: string) =>
@@ -11,6 +13,7 @@ const dateCourte = (iso: string) =>
 export function EcranProfil({ onChoisirEtape }: { onChoisirEtape: () => void }) {
   const [profil, setProfil] = useState<VueProfil | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
+  const [stats, setStats] = useState(false);
 
   const charger = useCallback(async () => {
     setErreur(null);
@@ -21,6 +24,8 @@ export function EcranProfil({ onChoisirEtape }: { onChoisirEtape: () => void }) 
     }
   }, []);
   useEffect(() => void charger(), [charger]);
+
+  if (stats) return <EcranStats onFermer={() => (setStats(false), void charger())} />;
 
   if (!profil)
     return (
@@ -71,6 +76,9 @@ export function EcranProfil({ onChoisirEtape }: { onChoisirEtape: () => void }) 
               <Stat valeur={`${p.dplusTotalM} m`} legende="de D+" />
               <Stat valeur={`${profil.pignons}`} legende="pignons" />
             </View>
+            <Pressable accessibilityRole="button" onPress={() => setStats(true)} hitSlop={8}>
+              <Text style={styles.lien}>Stats avancées et export de trace</Text>
+            </Pressable>
             <Profils profil={profil} onChange={setProfil} />
             <Text style={styles.section}>Étapes passées</Text>
           </View>
@@ -89,6 +97,7 @@ export function EcranProfil({ onChoisirEtape }: { onChoisirEtape: () => void }) 
             <Text style={styles.aide}>
               {formatKm(item.distanceM)} · D+ {item.dplusM} m{item.termineeLe ? ` · ${dateCourte(item.termineeLe)}` : ""}
             </Text>
+            <PartagerEtape etapeId={item.id} />
           </View>
         )}
         onRefresh={() => void charger()}
@@ -173,6 +182,7 @@ function Profils({ profil, onChange }: { profil: VueProfil; onChange: (p: VuePro
 }
 
 const styles = StyleSheet.create({
+  lien: { fontSize: 14, fontWeight: "600", color: "#0969da" },
   profil: { borderWidth: 1, borderColor: "#d1d9e0", borderRadius: 10, padding: 10, gap: 5 },
   rangee: { flexDirection: "row", alignItems: "center", gap: 8 },
   texte: { fontSize: 14, color: "#1f2328" },

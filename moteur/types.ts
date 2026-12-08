@@ -121,6 +121,8 @@ export interface EtatCoureur {
   defis?: DefisDuJour;
   /** Régions traversées (code INSEE), dans l'ordre. Absent tant que le serveur n'y a pas mis la région de départ. */
   regionsTraversees?: string[];
+  /** Stats avancées et export de trace achetés (définitif, phase 23). */
+  statsAvancees?: boolean;
   /** Cosmétiques achetés (identifiants du catalogue) : purement visuels, aucun effet de jeu. */
   cosmetiques?: string[];
   /** Catégorie de chaque col franchi (pignons de son badge). Absent des états d'avant la phase 11. */
@@ -142,6 +144,7 @@ export type Motif =
   | "equipement"
   | "cosmetique"
   | "ravito-auto"
+  | "stats"
   | "depart"
   | "badge"
   | "defi"
@@ -166,7 +169,9 @@ export type Evenement =
   | { t: Minute; type: "badge"; id: string; pignons: number }
   | { t: Minute; type: "defi"; defi: string; pignons: number }
   | { t: Minute; type: "manger"; aliment: "gel" | "barre"; energie: number; auto: boolean }
-  | { t: Minute; type: "forme"; jusqua: Minute };
+  | { t: Minute; type: "forme"; jusqua: Minute }
+  /** Fringale sous ravito automatique, musette vide : le ravito ne peut plus rien faire. */
+  | { t: Minute; type: "stockVide" };
 
 export interface Resultat {
   etat: EtatCoureur;

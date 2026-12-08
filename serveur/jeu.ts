@@ -647,6 +647,10 @@ export interface VueEtat {
     gel: { prix: number; energie: number; estomac: number };
     barre: { prix: number; energie: number; estomac: number; dureeH: number };
   };
+  /** Ravito automatique (option, phase 23) : fin (null s'il n'est pas actif) et prix des deux durées. */
+  ravitoAuto: { jusqua: string | null; prix24h: number; prix30j: number };
+  /** Stats avancées et export de trace achetés (phase 23). */
+  statsAvancees: boolean;
 }
 
 /** Défis du jour (voir moteur/defis.ts). */
@@ -801,7 +805,18 @@ function construireVue(j: Jeu, c: Charge, gains: Gain[]): VueEtat {
     defis: vueDefis(etat),
     chronologie: chrono,
     nuit: infosNuit(j, etat),
-    ravito: { estomacCapacite: j.p.estomac.capacite, digestionParH: j.p.estomac.digestionParH, gel: { ...j.p.ravito.gel }, barre: { ...j.p.ravito.barre } },
+    ravito: {
+      estomacCapacite: j.p.estomac.capacite,
+      digestionParH: j.p.estomac.digestionParH,
+      gel: { ...j.p.ravito.gel },
+      barre: { ...j.p.ravito.barre },
+    },
+    ravitoAuto: {
+      jusqua: c.coureur.etat.ravitoAutoJusqua > c.coureur.etat.t ? iso(c.coureur.etat.ravitoAutoJusqua) : null,
+      prix24h: j.p.options.ravitoAuto24hPrix,
+      prix30j: j.p.options.ravitoAuto30jPrix,
+    },
+    statsAvancees: !!c.coureur.etat.statsAvancees,
   };
 }
 
@@ -1305,8 +1320,15 @@ const ALIMENTS = ["gel", "barre"] as const;
 const QUANTITE_MAX = 20;
 
 function lireAction(corps: unknown): Action {
-  const b = (corps ?? {}) as { type?: unknown; aliment?: unknown; quantite?: unknown; minutes?: unknown; decalageMin?: unknown; emplacement?: unknown; id?: unknown };
+  const b = (corps ?? {}) as { type?: unknown; aliment?: unknown; quantite?: unknown; minutes?: unknown; decalageMin?: unknown; emplacement?: unknown; id?: unknown; duree?: unknown };
   switch (b.type) {
+    case "acheterStats":
+      return { type: "acheterStats" };
+    case "acheterRavitoAuto": {
+      const duree = (["24h", "30j"] as const).find((d) => d === b.duree);
+      if (!duree) throw new ErreurJeu(400, "duree", "Durée du ravito automatique : 24h ou 30j.");
+      return { type: "acheterRavitoAuto", duree };
+    }
     case "acheterCosmetique": {
       if (typeof b.id !== "string") throw new ErreurJeu(400, "cosmetique", "Cosmétique manquant.");
       return { type: "acheterCosmetique", id: b.id };

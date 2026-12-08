@@ -37,12 +37,12 @@ export function EcranRavito({ vue, jauges, onVue }: { vue: VueEtat; jauges: Inst
   const [occupe, setOccupe] = useState(false);
   const r = vue.ravito;
 
-  async function acheter(aliment: Aliment) {
+  async function acheter(aliment: Aliment | "auto24h" | "auto30j") {
     setErreur(null);
     setManque(null);
     try {
       setOccupe(true);
-      onVue(await api.acheter(aliment, 1));
+      onVue(await (aliment === "auto24h" ? api.acheterRavitoAuto("24h") : aliment === "auto30j" ? api.acheterRavitoAuto("30j") : api.acheter(aliment, 1)));
     } catch (e) {
       if (e instanceof ErreurServeur && e.manque) setManque(e.manque);
       else setErreur(e instanceof Error ? e.message : String(e));
@@ -96,6 +96,36 @@ export function EcranRavito({ vue, jauges, onVue }: { vue: VueEtat; jauges: Inst
             </Pressable>
           </View>
         ))}
+        <View style={[styles.article, { flexDirection: "column", alignItems: "stretch" }]}>
+          <Text style={styles.nom}>Ravito automatique</Text>
+          <Text style={styles.effet}>
+            {vue.ravitoAuto.jusqua
+              ? `Actif jusqu'au ${new Date(vue.ravitoAuto.jusqua).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}.`
+              : "Ton coureur mange seul ce qu'il a dans la musette, au bon moment et sans dépasser l'estomac."}{" "}
+            Musette vide : il tombe en fringale et tu es prévenu.
+          </Text>
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            {(
+              [
+                ["auto24h", "24 h", vue.ravitoAuto.prix24h],
+                ["auto30j", "30 jours", vue.ravitoAuto.prix30j],
+              ] as const
+            ).map(([id, duree, prix]) => (
+              <Pressable
+                key={id}
+                accessibilityRole="button"
+                accessibilityLabel={`${vue.ravitoAuto.jusqua ? "Prolonger" : "Activer"} le ravito automatique ${duree} pour ${prix} pignons`}
+                disabled={occupe}
+                onPress={() => void acheter(id)}
+                style={[styles.acheter, { flex: 1, alignItems: "center" }, occupe && { opacity: 0.5 }]}
+              >
+                <Text style={styles.acheterTexte}>
+                  {duree} · {prix} pignons
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        </View>
         <Text style={styles.aide}>
           L'estomac digère {r.digestionParH} points par heure. Un gel relance un coureur en fringale immédiatement.
         </Text>
