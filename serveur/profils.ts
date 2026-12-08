@@ -42,17 +42,18 @@ export function vueProfils(e: EtatCoureur, p: Parametres): VueProfilCoureur[] {
   }));
 }
 
-/** Maillots que le joueur peut porter : ceux de l'inscription, plus ceux des profils débloqués. */
+/** Maillots que le joueur peut porter : ceux de l'inscription, ceux des profils débloqués et ceux achetés. */
 export function maillotsPortables(e: EtatCoureur, p: Parametres): { id: string; nom: string; couleur: string }[] {
   const profils = vueProfils(e, p).flatMap((x) => (x.maillot.debloque ? [{ id: x.maillot.id, nom: x.maillot.nom, couleur: x.maillot.couleur }] : []));
-  return [...p.inscription.maillots, ...profils];
+  const achetes = p.cosmetiques.flatMap((x) => (x.type === "maillot" && x.couleur && e.cosmetiques?.includes(x.id) ? [{ id: x.id, nom: x.nom, couleur: x.couleur }] : []));
+  return [...p.inscription.maillots, ...profils, ...achetes];
 }
 
 /** POST /maillot { maillot } : le maillot du cycliste, choisi parmi les portables. */
 export async function changerMaillot(j: Jeu, joueurId: string, corps: unknown, e: EtatCoureur, cycliste: Cycliste | null) {
   const maillot = typeof corps === "object" && corps !== null ? (corps as { maillot?: unknown }).maillot : undefined;
   if (typeof maillot !== "string" || !maillotsPortables(e, j.p).some((m) => m.id === maillot))
-    throw new ErreurJeu(400, "maillot", "Ce maillot n'est pas disponible : les maillots de profil se gagnent en roulant.");
+    throw new ErreurJeu(400, "maillot", "Ce maillot n'est pas disponible : les maillots de profil se gagnent en roulant, les autres s'achètent.");
   if (!cycliste) throw new ErreurJeu(409, "cycliste", "Crée d'abord ton cycliste.");
   verifier(await j.db.from("joueurs").update({ cycliste: { ...cycliste, maillot } }).eq("id", joueurId), "Maillot");
 }

@@ -197,11 +197,15 @@
 | P21-C5 | Avant le lever du jour : vitesse réduite sans éclairage, normale avec | e2e/p21-c1-c6-garage.test.ts |
 | P21-C6 | Niveau 5 : éclairage déverrouillé ; niveau 10 : roues et casque | e2e/p21-c1-c6-garage.test.ts |
 | Invariant P21 | Bonus d'équipement jamais au-delà de +5 % de vitesse et −5 % de consommation | e2e/p21-c1-c6-garage.test.ts ; moteur : `bonusVitesseEquipement`, `baisseConsoEquipement` |
-| P22-C1 … P22-C4 | Phase 22 : Cosmétiques (4 critères) | pas encore de test |
+| P22-C1 | Maillot touché : aperçu du cycliste avec ce maillot avant l'achat | e2e/p22-c1-c4-cosmetiques.test.ts (aperçu calculé par le serveur, rien débité) ; écran : contrôle sur iPhone |
+| P22-C2 | Maillot acheté et équipé : le cycliste le porte sur la carte | e2e/p22-c1-c4-cosmetiques.test.ts (apparence de GET /etat) ; carte : contrôle sur iPhone |
+| P22-C3 | Un ami voit le nouveau maillot sur la carte | e2e/p22-c1-c4-cosmetiques.test.ts (GET /connus) |
+| P22-C4 | Cosmétique équipé : vitesse et consommation inchangées | e2e/p22-c1-c4-cosmetiques.test.ts (vitesse, énergie, arrivée prévue, bonus) |
+| Invariant P22 | Aucun cosmétique ne modifie une stat de jeu | tests/moteur.test.ts (même course sur 30 h avec et sans cosmétiques) ; e2e/p22-c1-c4-cosmetiques.test.ts |
 | P23-C1 … P23-C6 | Phase 23 : Options en pignons et partage d'étape (6 critères) | pas encore de test |
 | P24-C1 … P24-C4 | Phase 24 : Réglages et compte (4 critères) | pas encore de test |
 
-Couverture : 142/156 parcours (phases 1 à 21) : 139 par tests automatiques ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
+Couverture : 146/156 parcours (phases 1 à 22) : 143 par tests automatiques ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
 
 ## Parcours
 

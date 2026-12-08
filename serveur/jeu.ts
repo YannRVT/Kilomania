@@ -146,6 +146,9 @@ export interface Cycliste {
   prenom: string;
   maillot: string;
   velo: string;
+  /** Cosmétiques portés (phase 22) : identifiants du catalogue, absents tant qu'aucun n'est porté. */
+  casque?: string;
+  trace?: string;
 }
 
 export interface VueJoueur {
@@ -153,8 +156,9 @@ export interface VueJoueur {
   compte: "normal" | "jeune" | "attente_consentement";
   /** Null pour les joueurs inscrits avant la phase 9. */
   cycliste: Cycliste | null;
-  /** Couleur du maillot (point du coureur sur la carte) et nom du vélo, tirés des paramètres. */
-  apparence: { couleur: string; velo: string | null };
+  /** Couleur du maillot (point du coureur sur la carte), nom du vélo, couleur du casque (contour du point)
+   * et de la trace parcourue, tirés des paramètres. */
+  apparence: Apparence;
   /** Première grande direction (roubaix, normandie, morvan), null tant qu'elle n'est pas choisie. */
   direction: string | null;
 }
@@ -214,12 +218,22 @@ export type ResultatInscription = VueEtat | { compte: "attente_consentement"; em
 
 const COULEUR_PAR_DEFAUT = "#d1242f";
 
-export function apparence(j: Jeu, c: Cycliste | null): VueJoueur["apparence"] {
+export interface Apparence {
+  couleur: string;
+  velo: string | null;
+  casque: string | null;
+  trace: string | null;
+}
+
+export function apparence(j: Jeu, c: Cycliste | null): Apparence {
   const { maillots, velos } = j.p.inscription;
   const profils = Object.values(j.p.profilsCoureur).map((x) => x.maillot);
+  const cosmetique = (id: string | undefined) => j.p.cosmetiques.find((x) => x.id === id);
   return {
-    couleur: [...maillots, ...profils].find((m) => m.id === c?.maillot)?.couleur ?? COULEUR_PAR_DEFAUT,
-    velo: velos.find((v) => v.id === c?.velo)?.nom ?? null,
+    couleur: [...maillots, ...profils].find((m) => m.id === c?.maillot)?.couleur ?? cosmetique(c?.maillot)?.couleur ?? COULEUR_PAR_DEFAUT,
+    velo: velos.find((v) => v.id === c?.velo)?.nom ?? cosmetique(c?.velo)?.nom ?? null,
+    casque: cosmetique(c?.casque)?.couleur ?? null,
+    trace: cosmetique(c?.trace)?.couleur ?? null,
   };
 }
 
@@ -312,7 +326,7 @@ interface Passage {
  * l'étape se termine et la suivante de la file démarre là. Rien n'est écrit.
  */
 /** Joueur fictif : `apresAvance` le recopie sans le lire (calculs sur les coureurs des autres). */
-const SANS_JOUEUR: Charge["joueur"] = { pseudo: "", compte: "normal", cycliste: null, apparence: { couleur: "", velo: null }, direction: null };
+const SANS_JOUEUR: Charge["joueur"] = { pseudo: "", compte: "normal", cycliste: null, apparence: { couleur: "", velo: null, casque: null, trace: null }, direction: null };
 
 /**
  * Avance en mémoire, sans rien écrire, des coureurs d'autres joueurs jusqu'à `tFin` (étapes et file comprises) :
@@ -1291,8 +1305,12 @@ const ALIMENTS = ["gel", "barre"] as const;
 const QUANTITE_MAX = 20;
 
 function lireAction(corps: unknown): Action {
-  const b = (corps ?? {}) as { type?: unknown; aliment?: unknown; quantite?: unknown; minutes?: unknown; decalageMin?: unknown; emplacement?: unknown };
+  const b = (corps ?? {}) as { type?: unknown; aliment?: unknown; quantite?: unknown; minutes?: unknown; decalageMin?: unknown; emplacement?: unknown; id?: unknown };
   switch (b.type) {
+    case "acheterCosmetique": {
+      if (typeof b.id !== "string") throw new ErreurJeu(400, "cosmetique", "Cosmétique manquant.");
+      return { type: "acheterCosmetique", id: b.id };
+    }
     case "acheterEquipement": {
       const emplacement = EMPLACEMENTS.find((x) => x === b.emplacement);
       if (!emplacement) throw new ErreurJeu(400, "emplacement", "Emplacement d'équipement inconnu.");

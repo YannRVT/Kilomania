@@ -121,6 +121,8 @@ export interface EtatCoureur {
   defis?: DefisDuJour;
   /** Régions traversées (code INSEE), dans l'ordre. Absent tant que le serveur n'y a pas mis la région de départ. */
   regionsTraversees?: string[];
+  /** Cosmétiques achetés (identifiants du catalogue) : purement visuels, aucun effet de jeu. */
+  cosmetiques?: string[];
   /** Catégorie de chaque col franchi (pignons de son badge). Absent des états d'avant la phase 11. */
   categoriesCols?: Record<string, CategorieCol>;
   /** D+ monté par col, par heure pleine, sur la fenêtre de l'Everesting : col → [heure, mètres][]. */
@@ -138,6 +140,7 @@ export type Motif =
   | "gel"
   | "barre"
   | "equipement"
+  | "cosmetique"
   | "ravito-auto"
   | "depart"
   | "badge"
