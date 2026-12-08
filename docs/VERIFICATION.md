@@ -190,12 +190,18 @@
 | P16-C1 … P16-C4 | Phase 16 : Amis et rivaux sur la carte (4 critères) | pas encore de test |
 | P17-C1 … P17-C6 | Phase 17 : Calque météo à 48 h et événements rares (6 critères) | pas encore de test |
 | P18-C1 … P18-C6 | Phase 18 : Profils Grimpeur, Baroudeur et Aventurier (6 critères) | pas encore de test |
-| P21-C1 … P21-C6 | Phase 21 : Garage et équipement (6 critères) | pas encore de test |
+| P21-C1 | Niveau 1 : vélo disponible, autres emplacements verrouillés avec leur niveau | e2e/p21-c1-c6-garage.test.ts ; écran : contrôle sur iPhone |
+| P21-C2 | Vélo niveau 1 pour 1 500 pignons : équipé, vitesse augmentée | e2e/p21-c1-c6-garage.test.ts (même instant, même endroit) |
+| P21-C3 | Objet ouvert : bonus apporté et bonus restant avant le plafond | e2e/p21-c1-c6-garage.test.ts (vue /garage) ; écran : contrôle sur iPhone |
+| P21-C4 | Au plafond, un objet de plus ne dépasse pas +5 % / −5 % | e2e/p21-c1-c6-garage.test.ts |
+| P21-C5 | Avant le lever du jour : vitesse réduite sans éclairage, normale avec | e2e/p21-c1-c6-garage.test.ts |
+| P21-C6 | Niveau 5 : éclairage déverrouillé ; niveau 10 : roues et casque | e2e/p21-c1-c6-garage.test.ts |
+| Invariant P21 | Bonus d'équipement jamais au-delà de +5 % de vitesse et −5 % de consommation | e2e/p21-c1-c6-garage.test.ts ; moteur : `bonusVitesseEquipement`, `baisseConsoEquipement` |
 | P22-C1 … P22-C4 | Phase 22 : Cosmétiques (4 critères) | pas encore de test |
 | P23-C1 … P23-C6 | Phase 23 : Options en pignons et partage d'étape (6 critères) | pas encore de test |
 | P24-C1 … P24-C4 | Phase 24 : Réglages et compte (4 critères) | pas encore de test |
 
-Couverture : 136/156 parcours (phases 1 à 20) : 133 par tests automatiques ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
+Couverture : 142/156 parcours (phases 1 à 21) : 139 par tests automatiques ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
 
 ## Parcours
 

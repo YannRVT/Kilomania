@@ -9,6 +9,7 @@ import { creerAltitudes } from "./altitudes.ts";
 import { chargerParametres } from "../simulateur/parametres.ts";
 import { envoyeurResend, URL_RESEND, type EnvoyerEmail } from "./email.ts";
 import { boutique, synchroniserAchats, URL_REVENUECAT, type RevenueCat } from "./achats.ts";
+import { vueGarage } from "./garage.ts";
 import { ajouterAmi, invitation, pageInvitation, retirerAmi, vueAmis } from "./amis.ts";
 import { choisirDirection } from "./premiere-semaine.ts";
 import { vueLigue } from "./ligues.ts";
@@ -175,6 +176,7 @@ export function creerServeur(o: Options) {
     if (route === "GET /villes") return villesProches(jeu, id, t, url.searchParams.get("mode") === "file" ? "file" : "remplacer");
     if (route === "POST /etapes/apercu") return apercu(jeu, id, await corps(req), t);
     if (route === "POST /actions") return programmeAJour(id, t, agir(jeu, id, await corps(req), t));
+    if (route === "GET /garage") return vueGarage(jeu, id, t);
     if (route === "GET /boutique") return boutique(jeu, revenueCat, id, t);
     if (route === "POST /achats") return synchroniserAchats(jeu, revenueCat, id, t);
     if (route === "GET /notifications") return vueNotifications(jeu, id, t);

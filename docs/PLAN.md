@@ -611,12 +611,12 @@ Le Garage montre les emplacements d'équipement (vélo, roues, casque et tenue, 
 
 ### Critères d'acceptation
 
-- [ ] **P21-C1** : Un joueur niveau 1 ouvre le Garage, il voit l'emplacement vélo disponible et les autres verrouillés avec leur niveau de déblocage.
-- [ ] **P21-C2** : Un joueur achète un vélo niveau 1 pour 1 500 pignons, il voit le vélo équipé et sa vitesse augmentée.
-- [ ] **P21-C3** : Un joueur ouvre un objet, il voit le bonus apporté et le bonus restant avant le plafond.
-- [ ] **P21-C4** : Un joueur au plafond d'équipement achète un objet supplémentaire, il voit que le bonus total ne dépasse pas +5 % de vitesse et −5 % de consommation.
-- [ ] **P21-C5** : Un joueur sans éclairage fait rouler son coureur avant le lever du jour, il voit une vitesse réduite ; après avoir équipé l'éclairage, il voit la vitesse normale dans les mêmes conditions.
-- [ ] **P21-C6** : Un joueur atteint le niveau 5, il voit l'emplacement éclairage déverrouillé ; au niveau 10, les emplacements roues et casque.
+- [x] **P21-C1** : Un joueur niveau 1 ouvre le Garage, il voit l'emplacement vélo disponible et les autres verrouillés avec leur niveau de déblocage.
+- [x] **P21-C2** : Un joueur achète un vélo niveau 1 pour 1 500 pignons, il voit le vélo équipé et sa vitesse augmentée.
+- [x] **P21-C3** : Un joueur ouvre un objet, il voit le bonus apporté et le bonus restant avant le plafond.
+- [x] **P21-C4** : Un joueur au plafond d'équipement achète un objet supplémentaire, il voit que le bonus total ne dépasse pas +5 % de vitesse et −5 % de consommation.
+- [x] **P21-C5** : Un joueur sans éclairage fait rouler son coureur avant le lever du jour, il voit une vitesse réduite ; après avoir équipé l'éclairage, il voit la vitesse normale dans les mêmes conditions.
+- [x] **P21-C6** : Un joueur atteint le niveau 5, il voit l'emplacement éclairage déverrouillé ; au niveau 10, les emplacements roues et casque.
 
 ### Invariants
 

@@ -11,6 +11,9 @@ import type { Cycliste, CyclisteAnonyme, CyclisteConnu, OptionsInscription, Resu
 import type { Invitation, VueAmis } from "../../serveur/amis.ts";
 export type { Invitation, VueAmis };
 import type { VueAchats, VueBoutique, VuePack } from "../../serveur/achats.ts";
+import type { VueGarage, VueObjet } from "../../serveur/garage.ts";
+export type { VueGarage, VueObjet };
+import type { Emplacement } from "../../moteur/parametres.ts";
 export type { VueAchats, VueBoutique, VuePack };
 import type { VueLigue } from "../../serveur/ligues.ts";
 export type { VueLigue };
@@ -163,6 +166,8 @@ export const api = {
   amis: () => appel<VueAmis>("GET", "/amis"),
   ligue: () => appel<VueLigue>("GET", "/ligue"),
   boutique: () => appel<VueBoutique>("GET", "/boutique"),
+  garage: () => appel<VueGarage>("GET", "/garage"),
+  acheterEquipement: (emplacement: Emplacement) => appel<VueEtat>("POST", "/actions", { type: "acheterEquipement", emplacement }),
   synchroniserAchats: () => appel<VueAchats>("POST", "/achats"),
   classement: (portee: VueClassement["portee"], mesure: VueClassement["mesure"], precedente: boolean) =>
     appel<VueClassement>("GET", `/classements?portee=${portee}&mesure=${mesure}&semaine=${precedente ? "precedente" : "courante"}`),
