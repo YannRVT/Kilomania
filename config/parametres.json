@@ -129,11 +129,11 @@
   },
   "options": { "ravitoAuto24hPrix": 300, "ravitoAuto30jPrix": 6000, "ravitoAutoIntervalleMin": 120 },
   "packs": [
-    { "nom": "Bidon", "euros": 0.99, "pignons": 1000 },
-    { "nom": "Musette", "euros": 4.99, "pignons": 5500 },
-    { "nom": "Sacoche", "euros": 9.99, "pignons": 12000 },
-    { "nom": "Coffre de voiture suiveuse", "euros": 19.99, "pignons": 26000 },
-    { "nom": "Camion d'équipe", "euros": 49.99, "pignons": 70000 }
+    { "nom": "Bidon", "produit": "pignons_bidon", "euros": 0.99, "pignons": 1000 },
+    { "nom": "Musette", "produit": "pignons_musette", "euros": 4.99, "pignons": 5500 },
+    { "nom": "Sacoche", "produit": "pignons_sacoche", "euros": 9.99, "pignons": 12000 },
+    { "nom": "Coffre de voiture suiveuse", "produit": "pignons_coffre", "euros": 19.99, "pignons": 26000 },
+    { "nom": "Camion d'équipe", "produit": "pignons_camion", "euros": 49.99, "pignons": 70000 }
   ],
   "meteo": {
     "zoneKm": 50,

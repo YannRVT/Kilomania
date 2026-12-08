@@ -10,6 +10,8 @@ import type { Cycliste, CyclisteAnonyme, CyclisteConnu, OptionsInscription, Resu
 
 import type { Invitation, VueAmis } from "../../serveur/amis.ts";
 export type { Invitation, VueAmis };
+import type { VueAchats, VueBoutique, VuePack } from "../../serveur/achats.ts";
+export type { VueAchats, VueBoutique, VuePack };
 import type { VueLigue } from "../../serveur/ligues.ts";
 export type { VueLigue };
 import type { VueClassement } from "../../serveur/classements.ts";
@@ -127,6 +129,14 @@ async function jeton(): Promise<string> {
   return d.session.access_token;
 }
 
+/** Identifiant du joueur (compte Supabase) : c'est aussi l'identifiant RevenueCat des achats. */
+export async function identifiantJoueur(): Promise<string> {
+  await jeton();
+  const { data } = await (await client()).auth.getSession();
+  if (!data.session) throw new ErreurServeur(0, "auth", "Connexion impossible. Vérifie le réseau et réessaie.");
+  return data.session.user.id;
+}
+
 async function appel<T>(methode: "GET" | "POST", chemin: string, corps?: unknown): Promise<T> {
   let r: Response;
   try {
@@ -152,6 +162,8 @@ export const api = {
   palmares: () => appel<VuePalmares>("GET", "/palmares"),
   amis: () => appel<VueAmis>("GET", "/amis"),
   ligue: () => appel<VueLigue>("GET", "/ligue"),
+  boutique: () => appel<VueBoutique>("GET", "/boutique"),
+  synchroniserAchats: () => appel<VueAchats>("POST", "/achats"),
   classement: (portee: VueClassement["portee"], mesure: VueClassement["mesure"], precedente: boolean) =>
     appel<VueClassement>("GET", `/classements?portee=${portee}&mesure=${mesure}&semaine=${precedente ? "precedente" : "courante"}`),
   invitation: (code: string) => appel<Invitation>("GET", `/amis/invitation?code=${encodeURIComponent(code)}`),

@@ -8,6 +8,7 @@ import { creerMeteo } from "../moteur/meteo.ts";
 import { creerAltitudes } from "./altitudes.ts";
 import { chargerParametres } from "../simulateur/parametres.ts";
 import { envoyeurResend, URL_RESEND, type EnvoyerEmail } from "./email.ts";
+import { boutique, synchroniserAchats, URL_REVENUECAT, type RevenueCat } from "./achats.ts";
 import { ajouterAmi, invitation, pageInvitation, retirerAmi, vueAmis } from "./amis.ts";
 import { choisirDirection } from "./premiere-semaine.ts";
 import { vueLigue } from "./ligues.ts";
@@ -46,6 +47,8 @@ export interface Options {
   email?: { url?: string; cle?: string; expediteur?: string };
   /** Adresse publique du serveur, pour les liens des e-mails. Par défaut : l'hôte de la requête. */
   urlPublique?: string;
+  /** Vérification des achats : API de RevenueCat par défaut (un faux service dans les tests), clé REVENUECAT_SECRET_KEY. */
+  revenueCat?: { url?: string; cle?: string };
 }
 
 /** Réponse HTML (pages ouvertes par un parent depuis un e-mail) plutôt que JSON. */
@@ -78,6 +81,7 @@ export function creerServeur(o: Options) {
     cle: o.email?.cle,
     expediteur: o.email?.expediteur ?? "Kilomania <onboarding@resend.dev>",
   });
+  const revenueCat: RevenueCat = { url: o.revenueCat?.url ?? URL_REVENUECAT, cle: o.revenueCat?.cle };
   const urlPublique = (req: IncomingMessage) => o.urlPublique ?? `http://${req.headers.host}`;
 
   async function joueur(req: IncomingMessage): Promise<string> {
@@ -171,6 +175,8 @@ export function creerServeur(o: Options) {
     if (route === "GET /villes") return villesProches(jeu, id, t, url.searchParams.get("mode") === "file" ? "file" : "remplacer");
     if (route === "POST /etapes/apercu") return apercu(jeu, id, await corps(req), t);
     if (route === "POST /actions") return programmeAJour(id, t, agir(jeu, id, await corps(req), t));
+    if (route === "GET /boutique") return boutique(jeu, revenueCat, id, t);
+    if (route === "POST /achats") return synchroniserAchats(jeu, revenueCat, id, t);
     if (route === "GET /notifications") return vueNotifications(jeu, id, t);
     if (route === "POST /notifications/reglages") return reglerNotifications(jeu, id, await corps(req), t);
     if (route === "POST /appareils") return enregistrerAppareil(jeu, id, await corps(req));
@@ -254,6 +260,7 @@ if (import.meta.main) {
     horlogeDeTest: process.env.KILOMANIA_HORLOGE_TEST === "1",
     email: { cle: process.env.RESEND_API_KEY, expediteur: process.env.KILOMANIA_EMAIL_EXPEDITEUR },
     urlPublique: process.env.KILOMANIA_URL_PUBLIQUE,
+    revenueCat: { cle: process.env.REVENUECAT_SECRET_KEY },
   });
   const port = Number(process.env.PORT ?? 8787);
   serveur.listen(port, "0.0.0.0", () => {
