@@ -28,7 +28,12 @@ export interface VueLigue {
 /** Les membres d'un groupe et leur coureur, avancé en mémoire jusqu'à tFin. */
 async function membres(j: Jeu, groupeId: string, tFin: Minute): Promise<{ joueurId: string; pseudo: string; etat: EtatCoureur | null }[]> {
   const lignes = verifier(
-    await j.db.from("ligue_membres").select("joueur_id, joueurs(pseudo, coureurs(id, joueur_id, etat, version, lon, lat))").eq("groupe_id", groupeId),
+    // Un membre dont la suppression est demandée n'apparaît plus dans le groupe (ni au règlement).
+    await j.db
+      .from("ligue_membres")
+      .select("joueur_id, joueurs!inner(pseudo, suppression_le, coureurs(id, joueur_id, etat, version, lon, lat))")
+      .eq("groupe_id", groupeId)
+      .is("joueurs.suppression_le", null),
     "Membres du groupe",
   ) as unknown as { joueur_id: string; joueurs: { pseudo: string; coureurs: LigneCoureur | LigneCoureur[] | null } }[];
   const liste = lignes.map((l) => ({

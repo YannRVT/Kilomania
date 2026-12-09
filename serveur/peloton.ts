@@ -52,7 +52,7 @@ function lireZone(brut: string | null): Zone {
 const dans = (z: Zone, lon: number, lat: number) => lon >= z.ouest && lon <= z.est && lat >= z.sud && lat <= z.nord;
 
 /** Joueur fictif : `apresAvance` le recopie sans le lire, et rien de lui ne sort d'ici. */
-const ANONYME: Charge["joueur"] = { pseudo: "", compte: "normal", cycliste: null, apparence: { couleur: "", velo: null, casque: null, trace: null }, direction: null };
+const ANONYME: Charge["joueur"] = { pseudo: "", compte: "normal", unites: "km", cycliste: null, apparence: { couleur: "", velo: null, casque: null, trace: null }, direction: null };
 
 /** Trace d'un coureur de maintenant à `dureeMin` (avancé en mémoire) ; null s'il est trop en retard ou hors zone. */
 function suivre(j: Jeu, coureur: LigneCoureur, siennes: LigneEtape[], t: Minute, z: Zone | null): Omit<CyclisteAnonyme, "cle"> | null {
@@ -120,7 +120,7 @@ async function lesConnus(j: Jeu, joueurId: string, t: Minute): Promise<CyclisteC
   if (!ids.length) return [];
   const joueurs = (
     verifier(
-      await j.db.from("joueurs").select("id, pseudo, compte, cycliste, coureurs(id, joueur_id, etat, version, lon, lat)").in("id", ids),
+      await j.db.from("joueurs").select("id, pseudo, compte, cycliste, coureurs(id, joueur_id, etat, version, lon, lat)").in("id", ids).is("suppression_le", null),
       "Amis et rivaux",
     ) as unknown as Joueur[]
   ).filter((x) => amis.has(x.id) || x.compte === "normal");
@@ -146,8 +146,9 @@ export async function peloton(j: Jeu, joueurId: string, zoneBrute: string | null
   const coureurs = verifier(
     await j.db
       .from("coureurs")
-      .select("id, joueur_id, etat, version, lon, lat")
+      .select("id, joueur_id, etat, version, lon, lat, joueurs!inner(suppression_le)")
       .neq("joueur_id", joueurId)
+      .is("joueurs.suppression_le", null)
       .gte("lon", z.ouest - margeDeg)
       .lte("lon", z.est + margeDeg)
       .gte("lat", z.sud - margeDeg)

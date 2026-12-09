@@ -32,8 +32,8 @@ import {
 export const POINT_ZERO: Point = { lon: 2.348787, lat: 48.853402 };
 const VILLE_DEPART = "75056";
 
-/** Précisions d'une erreur : refus du moteur (attente, pignons manquants), consentement en attente. */
-type DetailsErreur = { attenteMin?: number; manque?: number; emailParent?: string };
+/** Précisions d'une erreur : refus du moteur (attente, pignons manquants), consentement en attente, suppression demandée. */
+type DetailsErreur = { attenteMin?: number; manque?: number; emailParent?: string; effacementLe?: string };
 
 export class ErreurJeu extends Error {
   readonly statut: number;
@@ -151,9 +151,13 @@ export interface Cycliste {
   trace?: string;
 }
 
+export type Unites = "km" | "mi";
+
 export interface VueJoueur {
   pseudo: string;
   compte: "normal" | "jeune" | "attente_consentement";
+  /** Unités d'affichage des distances et des vitesses (réglage, phase 24). */
+  unites: Unites;
   /** Null pour les joueurs inscrits avant la phase 9. */
   cycliste: Cycliste | null;
   /** Couleur du maillot (point du coureur sur la carte), nom du vélo, couleur du casque (contour du point)
@@ -255,12 +259,12 @@ async function lire(j: Jeu, joueurId: string): Promise<Charge> {
   const joueur = verifier(
     await j.db
       .from("joueurs")
-      .select("pseudo, compte, cycliste, direction, cree_le, coureurs(id, joueur_id, etat, version, lon, lat), consentements(email_parent)")
+      .select("pseudo, compte, unites, suppression_le, cycliste, direction, cree_le, coureurs(id, joueur_id, etat, version, lon, lat), consentements(email_parent)")
       .eq("id", joueurId)
       .maybeSingle(),
     "Lecture du joueur",
   ) as
-    | (Omit<VueJoueur, "apparence"> & { cree_le: string; coureurs: LigneCoureur | LigneCoureur[] | null; consentements: { email_parent: string } | { email_parent: string }[] | null })
+    | (Omit<VueJoueur, "apparence"> & { suppression_le: string | null; cree_le: string; coureurs: LigneCoureur | LigneCoureur[] | null; consentements: { email_parent: string } | { email_parent: string }[] | null })
     | null;
   const coureur = Array.isArray(joueur?.coureurs) ? joueur.coureurs[0] : joueur?.coureurs;
   if (joueur?.compte === "attente_consentement") {
@@ -268,6 +272,10 @@ async function lire(j: Jeu, joueurId: string): Promise<Charge> {
     throw new ErreurJeu(403, "attente_consentement", "Ton compte attend l'accord de ton parent : il a reçu un e-mail.", {
       emailParent: demande ? masquerEmail(demande.email_parent) : undefined,
     });
+  }
+  if (joueur?.suppression_le) {
+    const effacement = Date.parse(joueur.suppression_le) + j.p.compte.suppressionDelaiJours * 86_400_000;
+    throw new ErreurJeu(410, "suppression_demandee", "Ton compte sera supprimé. Tu peux encore annuler.", { effacementLe: new Date(effacement).toISOString() });
   }
   if (!joueur || !coureur) throw new ErreurJeu(404, "sans_joueur", "Choisis d'abord un pseudo.");
   // Coureur qui a roulé avant le marquage des régions sur les étapes : la région où il se trouve compte
@@ -291,6 +299,7 @@ async function lire(j: Jeu, joueurId: string): Promise<Charge> {
     joueur: {
       pseudo: joueur.pseudo,
       compte: joueur.compte,
+      unites: joueur.unites,
       cycliste: joueur.cycliste,
       apparence: apparence(j, joueur.cycliste),
       direction: joueur.direction ?? null,
@@ -326,7 +335,7 @@ interface Passage {
  * l'étape se termine et la suivante de la file démarre là. Rien n'est écrit.
  */
 /** Joueur fictif : `apresAvance` le recopie sans le lire (calculs sur les coureurs des autres). */
-const SANS_JOUEUR: Charge["joueur"] = { pseudo: "", compte: "normal", cycliste: null, apparence: { couleur: "", velo: null, casque: null, trace: null }, direction: null };
+const SANS_JOUEUR: Charge["joueur"] = { pseudo: "", compte: "normal", unites: "km", cycliste: null, apparence: { couleur: "", velo: null, casque: null, trace: null }, direction: null };
 
 /**
  * Avance en mémoire, sans rien écrire, des coureurs d'autres joueurs jusqu'à `tFin` (étapes et file comprises) :

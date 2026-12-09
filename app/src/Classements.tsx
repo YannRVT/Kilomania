@@ -4,11 +4,12 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { api, type VueClassement } from "./api";
 import { EcranLigue } from "./Ligue";
+import { formatKm } from "./trace";
 
 type Portee = VueClassement["portee"];
 type Mesure = VueClassement["mesure"];
 
-const valeur = (m: Mesure, v: number) => (m === "km" ? `${v.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} km` : `${v.toLocaleString("fr-FR")} m`);
+const valeur = (m: Mesure, v: number) => (m === "km" ? formatKm(v * 1000) : `${v.toLocaleString("fr-FR")} m`);
 
 export function EcranClassements() {
   const [onglet, setOnglet] = useState<"ligue" | Portee>("ligue");

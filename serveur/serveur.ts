@@ -10,6 +10,7 @@ import { chargerParametres } from "../simulateur/parametres.ts";
 import { envoyeurResend, URL_RESEND, type EnvoyerEmail } from "./email.ts";
 import { boutique, synchroniserAchats, URL_REVENUECAT, type RevenueCat } from "./achats.ts";
 import { porterCosmetique, vueCosmetiques } from "./cosmetiques.ts";
+import { annulerSuppression, demanderConnexion, demanderRattachement, demanderSuppression, purgerComptes, reglerUnites, validerRattachement, vueCompte } from "./compte.ts";
 import { vueGarage } from "./garage.ts";
 import { exporterGpx, Fichier, partage, stats } from "./stats.ts";
 import { ajouterAmi, invitation, pageInvitation, retirerAmi, vueAmis } from "./amis.ts";
@@ -187,6 +188,14 @@ export function creerServeur(o: Options) {
     if (route === "GET /notifications") return vueNotifications(jeu, id, t);
     if (route === "POST /notifications/reglages") return reglerNotifications(jeu, id, await corps(req), t);
     if (route === "POST /appareils") return enregistrerAppareil(jeu, id, await corps(req));
+    if (route === "GET /compte") return vueCompte(jeu, id);
+    if (route === "POST /compte/unites") return reglerUnites(jeu, id, await corps(req));
+    if (route === "POST /compte/email") return demanderRattachement(jeu, envoyer, id, await corps(req), t);
+    if (route === "POST /compte/email/valider") return validerRattachement(jeu, id, await corps(req), t);
+    if (route === "POST /connexion/code") return demanderConnexion(jeu, envoyer, await corps(req), t);
+    if (route === "POST /compte/suppression") return demanderSuppression(jeu, id, req.headers.authorization!.slice("Bearer ".length), t);
+    if (route === "POST /compte/suppression/annuler") return annulerSuppression(jeu, id);
+    if (route === "POST /test/purger" && o.horlogeDeTest) return { effaces: await purgerComptes(jeu, t, id) };
     // Tests de bout en bout : distribue à l'heure forcée, pour ce seul joueur.
     if (route === "POST /test/distribuer" && o.horlogeDeTest) return { envoyees: await distribuer(jeu, t, pousser, id) };
     const v = /^POST \/etapes\/([0-9a-f-]{36})\/valider$/.exec(route);
@@ -239,6 +248,12 @@ export function creerServeur(o: Options) {
         await distribuer(jeu, Math.floor(Date.now() / 60_000), pousser);
       } catch (e) {
         console.error("Distribution des notifications :", e);
+      }
+      try {
+        // Comptes dont le délai de suppression est passé (et qui n'ont pas annulé).
+        await purgerComptes(jeu, Math.floor(Date.now() / 60_000));
+      } catch (e) {
+        console.error("Effacement des comptes :", e);
       }
       try {
         await rafraichirClassements(jeu, Math.floor(Date.now() / 60_000), jeu.p.classements.parMinute);

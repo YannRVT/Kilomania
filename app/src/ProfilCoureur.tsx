@@ -5,7 +5,7 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from "
 import { api, type VueProfil } from "./api";
 import { PartagerEtape } from "./Partage";
 import { EcranStats } from "./Stats";
-import { formatKm } from "./trace";
+import { formatKm, formatVitesse } from "./trace";
 
 const dateCourte = (iso: string) =>
   new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -69,7 +69,7 @@ export function EcranProfil({ onChoisirEtape }: { onChoisirEtape: () => void }) 
               <View style={[styles.barreRemplie, { width: `${part * 100}%` }]} />
             </View>
             <Text style={styles.aide}>
-              {p.xp} XP{suivant !== null ? ` · niveau ${p.niveau + 1} à ${suivant} XP` : ""} · {p.vitessePlatKmh.toString().replace(".", ",")} km/h sur le plat
+              {p.xp} XP{suivant !== null ? ` · niveau ${p.niveau + 1} à ${suivant} XP` : ""} · {formatVitesse(p.vitessePlatKmh, 1)} sur le plat
             </Text>
             <View style={styles.stats}>
               <Stat valeur={formatKm(p.distanceTotaleM)} legende="au compteur" />

@@ -20,7 +20,7 @@ const TRANCHES: Record<Tranche, string> = { moins15: "Moins de 15 ans", "15a17":
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function EcranInscription({ onFini }: { onFini: (r: ResultatInscription) => void }) {
+export function EcranInscription({ onFini, onDejaUnCompte }: { onFini: (r: ResultatInscription) => void; onDejaUnCompte: () => void }) {
   const [options, setOptions] = useState<OptionsInscription | null>(null);
   const [pseudo, setPseudo] = useState("");
   const [genre, setGenre] = useState<"homme" | "femme" | null>(null);
@@ -83,6 +83,9 @@ export function EcranInscription({ onFini }: { onFini: (r: ResultatInscription) 
         <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
           <Text style={styles.logo}>Kilomania</Text>
           <Text style={styles.texte}>Crée ton coureur. Il partira du point zéro, devant Notre-Dame de Paris.</Text>
+          <Pressable accessibilityRole="button" onPress={onDejaUnCompte} hitSlop={10}>
+            <Text style={styles.lien}>J'ai déjà un compte sur un autre téléphone</Text>
+          </Pressable>
 
           <Text style={styles.section}>Ton pseudo</Text>
           <TextInput style={styles.champ} placeholder="Pseudo" value={pseudo} onChangeText={setPseudo} autoCapitalize="none" autoCorrect={false} maxLength={20} />

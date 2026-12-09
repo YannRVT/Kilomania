@@ -1,6 +1,7 @@
 // Météo affichée telle que le serveur la renvoie : l'app ne calcule rien.
 import { StyleSheet, Text, View } from "react-native";
 import type { ColFermeApercu, PrevisionHeure, VueAlerte, VueMeteo } from "./api";
+import { formatVitesse } from "./trace";
 
 const POINTS_CARDINAUX = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
 
@@ -17,7 +18,7 @@ function ciel(m: VueMeteo): string {
 
 function decrire(m: VueMeteo): string {
   const temps = m.neige ? "neige" : m.pluie ? "pluie" : "sec";
-  return `${m.temperatureC} °C, ${temps}, vent ${m.ventKmh} km/h venant du ${provenance(m.ventVersDeg)}`;
+  return `${m.temperatureC} °C, ${temps}, vent ${formatVitesse(m.ventKmh)} venant du ${provenance(m.ventVersDeg)}`;
 }
 
 /** Icône de la Carte : ciel, température et flèche du vent (orientée dans le sens où il souffle). */

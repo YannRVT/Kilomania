@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { api, type TypeNotif, type VueNotifications } from "./api";
+import { SectionCompte } from "./Compte";
 
 const LIBELLES: Record<TypeNotif, [string, string]> = {
   energie: ["Énergie basse", "Il faut agir"],
@@ -18,7 +19,7 @@ const LIBELLES: Record<TypeNotif, [string, string]> = {
 
 const heure = (iso: string) => new Date(iso).toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" });
 
-export function EcranReglages() {
+export function EcranReglages({ onCompte }: { onCompte: () => void }) {
   const [v, setV] = useState<VueNotifications | null>(null);
   const [erreur, setErreur] = useState<string | null>(null);
 
@@ -38,6 +39,7 @@ export function EcranReglages() {
     <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={styles.page}>
         <Text style={styles.titre}>Réglages</Text>
+        <SectionCompte onUnites={onCompte} />
         {erreur && <Text style={styles.erreur}>{erreur}</Text>}
         <Text style={styles.section}>Notifications</Text>
         <Text style={styles.aide}>Jamais pendant ta nuit : un résumé t'attend au réveil.</Text>

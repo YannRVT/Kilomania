@@ -2,6 +2,7 @@
 // et carte des 3 défis du jour. Tout vient du serveur (GET /villes, GET /etat).
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Ville, VueDefis, VueMisesEnAvant } from "./api";
+import { formatKmEntiers } from "./trace";
 
 type Destination = { ville: string } | { objectif: string };
 
@@ -31,7 +32,7 @@ export function MisesEnAvant({
                 <Text style={styles.nom}>{o.nom}</Text>
                 <Text style={styles.petit}>{o.texte}</Text>
               </View>
-              <Text style={styles.km}>{o.distanceKm.toFixed(0)} km</Text>
+              <Text style={styles.km}>{formatKmEntiers(o.distanceKm)}</Text>
             </Pressable>
           ))}
         </>
@@ -45,7 +46,7 @@ export function MisesEnAvant({
               <Pressable key={d.id} accessibilityRole="button" style={styles.direction} onPress={() => onDirection(d.id)} disabled={occupe}>
                 <Text style={styles.nom}>{d.nom}</Text>
                 <Text style={styles.petit}>{d.texte}</Text>
-                <Text style={styles.km}>{d.distanceKm.toFixed(0)} km</Text>
+                <Text style={styles.km}>{formatKmEntiers(d.distanceKm)}</Text>
               </Pressable>
             ))}
           </View>
@@ -54,12 +55,12 @@ export function MisesEnAvant({
       {m.direction && (
         <>
           <Text style={styles.section}>
-            {m.direction.atteinte ? `${m.direction.nom} : objectif atteint !` : `Cap sur ${m.direction.nom} · ${m.direction.distanceKm.toFixed(0)} km`}
+            {m.direction.atteinte ? `${m.direction.nom} : objectif atteint !` : `Cap sur ${m.direction.nom} · ${formatKmEntiers(m.direction.distanceKm)}`}
           </Text>
           {cap.map((v) => (
             <Pressable key={v.code} accessibilityRole="button" style={styles.carte} onPress={() => onDestination({ ville: v.code })} disabled={occupe}>
               <Text style={[styles.nom, { flex: 1 }]}>{v.nom}</Text>
-              <Text style={styles.km}>{v.distanceKm.toFixed(0)} km</Text>
+              <Text style={styles.km}>{formatKmEntiers(v.distanceKm)}</Text>
             </Pressable>
           ))}
         </>

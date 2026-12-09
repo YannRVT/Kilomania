@@ -108,7 +108,19 @@ export function messageHorsLigne(v: VueEtat, ms: number, horsLigne: boolean): st
   return "Pas de réseau : ton coureur continue d'avancer.";
 }
 
-export const formatKm = (m: number) => `${(m / 1000).toFixed(1).replace(".", ",")} km`;
+/** Unités d'affichage du joueur (réglage du compte) : posées à chaque vue reçue du serveur. */
+let unites: "km" | "mi" = "km";
+export const reglerUnites = (u: "km" | "mi") => void (unites = u);
+const MILE_KM = 1.609344;
+/** Distance (km) ou vitesse (km/h) convertie dans les unités du joueur. */
+export const enUnites = (km: number) => (unites === "mi" ? km / MILE_KM : km);
+
+/** Distance en mètres → « 12,3 km » ou « 7,6 mi ». */
+export const formatKm = (m: number) => `${enUnites(m / 1000).toFixed(1).replace(".", ",")} ${unites}`;
+/** Distance arrondie en km → « 42 km » ou « 26 mi ». */
+export const formatKmEntiers = (km: number) => `${enUnites(km).toFixed(0)} ${unites}`;
+/** Vitesse en km/h → « 25 km/h » ou « 16 mph » (décimales : 0 par défaut). */
+export const formatVitesse = (kmh: number, decimales = 0) => `${enUnites(kmh).toFixed(decimales).replace(".", ",")} ${unites === "mi" ? "mph" : "km/h"}`;
 export const formatDuree = (min: number) => {
   const h = Math.floor(min / 60);
   const m = Math.round(min % 60);
