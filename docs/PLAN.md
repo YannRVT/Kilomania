@@ -638,10 +638,10 @@ Maillots, casques, vélos et couleurs de trace achetables en pignons, avec un ap
 
 ### Critères d'acceptation
 
-- [ ] **P22-C1** : Un joueur touche un maillot, il voit l'aperçu de son cycliste avec ce maillot avant d'acheter.
-- [ ] **P22-C2** : Un joueur achète et équipe un maillot, il voit son cycliste avec ce maillot sur la carte.
-- [ ] **P22-C3** : Un ami regarde la carte, il voit le joueur avec son nouveau maillot.
-- [ ] **P22-C4** : Un joueur équipe un cosmétique, il voit sa vitesse et sa consommation inchangées.
+- [x] **P22-C1** : Un joueur touche un maillot, il voit l'aperçu de son cycliste avec ce maillot avant d'acheter.
+- [x] **P22-C2** : Un joueur achète et équipe un maillot, il voit son cycliste avec ce maillot sur la carte.
+- [x] **P22-C3** : Un ami regarde la carte, il voit le joueur avec son nouveau maillot.
+- [x] **P22-C4** : Un joueur équipe un cosmétique, il voit sa vitesse et sa consommation inchangées.
 
 ### Invariants
 

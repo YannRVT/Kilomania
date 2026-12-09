@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { EcranBoutique, PignonsManquants } from "./Boutique";
+import { SectionCosmetiques } from "./Cosmetiques";
 import { api, ErreurServeur, type VueGarage, type VueObjet } from "./api";
 
 type Bonus = VueGarage["bonus"]["conso"];
@@ -121,6 +122,7 @@ export function EcranGarage() {
           </View>
         );
       })}
+      <SectionCosmetiques onSolde={() => void charger()} onManque={setManque} />
     </ScrollView>
   );
 }

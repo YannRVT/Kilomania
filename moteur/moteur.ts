@@ -625,6 +625,7 @@ export type Action =
   | { type: "remplacerFile"; file: Itineraire[] }
   | { type: "acheterRavito"; aliment: Aliment; quantite: number }
   | { type: "acheterEquipement"; emplacement: Emplacement }
+  | { type: "acheterCosmetique"; id: string }
   | { type: "acheterRavitoAuto"; duree: "24h" | "30j" }
   | { type: "crediterPack"; pack: string }
   | { type: "manger"; aliment: Aliment }
@@ -734,6 +735,15 @@ function executer(e: EtatCoureur, a: Action, p: Parametres, s: Sortie): Refus | 
       const r = payer(e, def.prix[niveauActuel], "equipement", s, `${a.emplacement}:${niveauActuel + 1}`);
       if (r) return r;
       e.equipement[a.emplacement] = niveauActuel + 1;
+      return null;
+    }
+    case "acheterCosmetique": {
+      const def = p.cosmetiques.find((x) => x.id === a.id);
+      if (!def) return { code: "inconnu", message: "Ce cosmétique n'existe pas." };
+      if (e.cosmetiques?.includes(a.id)) return { code: "possede", message: "Tu as déjà ce cosmétique." };
+      const r = payer(e, def.prix, "cosmetique", s, a.id);
+      if (r) return r;
+      (e.cosmetiques ??= []).push(a.id);
       return null;
     }
     case "acheterRavitoAuto": {

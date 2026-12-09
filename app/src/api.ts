@@ -12,6 +12,10 @@ import type { Invitation, VueAmis } from "../../serveur/amis.ts";
 export type { Invitation, VueAmis };
 import type { VueAchats, VueBoutique, VuePack } from "../../serveur/achats.ts";
 import type { VueGarage, VueObjet } from "../../serveur/garage.ts";
+import type { VueCosmetique, VueCosmetiques } from "../../serveur/cosmetiques.ts";
+import type { Apparence } from "../../serveur/jeu.ts";
+export type { Apparence };
+export type { VueCosmetique, VueCosmetiques };
 export type { VueGarage, VueObjet };
 import type { Emplacement } from "../../moteur/parametres.ts";
 export type { VueAchats, VueBoutique, VuePack };
@@ -167,6 +171,9 @@ export const api = {
   ligue: () => appel<VueLigue>("GET", "/ligue"),
   boutique: () => appel<VueBoutique>("GET", "/boutique"),
   garage: () => appel<VueGarage>("GET", "/garage"),
+  cosmetiques: () => appel<VueCosmetiques>("GET", "/cosmetiques"),
+  acheterCosmetique: (id: string) => appel<VueEtat>("POST", "/actions", { type: "acheterCosmetique", id }),
+  porterCosmetique: (id: string) => appel<VueCosmetiques>("POST", "/cosmetiques/porter", { id }),
   acheterEquipement: (emplacement: Emplacement) => appel<VueEtat>("POST", "/actions", { type: "acheterEquipement", emplacement }),
   synchroniserAchats: () => appel<VueAchats>("POST", "/achats"),
   classement: (portee: VueClassement["portee"], mesure: VueClassement["mesure"], precedente: boolean) =>

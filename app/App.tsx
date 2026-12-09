@@ -465,7 +465,7 @@ function Jeu() {
         )}
         {parcourue && !apercu && (
           <GeoJSONSource id="parcourue" data={{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: parcourue } }}>
-            <Layer id="parcourue-ligne" type="line" paint={{ "line-color": "#d1242f", "line-width": 5 }} layout={{ "line-cap": "round", "line-join": "round" }} />
+            <Layer id="parcourue-ligne" type="line" paint={{ "line-color": vue.joueur.apparence.trace ?? "#d1242f", "line-width": 5 }} layout={{ "line-cap": "round", "line-join": "round" }} />
           </GeoJSONSource>
         )}
         {etape && !apercu && vue.alertes.some((a) => a.parcouruM !== null) && (
@@ -548,7 +548,7 @@ function Jeu() {
           <Layer
             id="coureur-point"
             type="circle"
-            paint={{ "circle-radius": 7, "circle-color": vue.joueur.apparence.couleur, "circle-stroke-color": "#1f2328", "circle-stroke-width": 2 }}
+            paint={{ "circle-radius": 7, "circle-color": vue.joueur.apparence.couleur, "circle-stroke-color": vue.joueur.apparence.casque ?? "#1f2328", "circle-stroke-width": 2 }}
           />
         </GeoJSONSource>
       </Map>

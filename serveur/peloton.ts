@@ -52,7 +52,7 @@ function lireZone(brut: string | null): Zone {
 const dans = (z: Zone, lon: number, lat: number) => lon >= z.ouest && lon <= z.est && lat >= z.sud && lat <= z.nord;
 
 /** Joueur fictif : `apresAvance` le recopie sans le lire, et rien de lui ne sort d'ici. */
-const ANONYME: Charge["joueur"] = { pseudo: "", compte: "normal", cycliste: null, apparence: { couleur: "", velo: null }, direction: null };
+const ANONYME: Charge["joueur"] = { pseudo: "", compte: "normal", cycliste: null, apparence: { couleur: "", velo: null, casque: null, trace: null }, direction: null };
 
 /** Trace d'un coureur de maintenant à `dureeMin` (avancé en mémoire) ; null s'il est trop en retard ou hors zone. */
 function suivre(j: Jeu, coureur: LigneCoureur, siennes: LigneEtape[], t: Minute, z: Zone | null): Omit<CyclisteAnonyme, "cle"> | null {

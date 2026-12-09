@@ -250,3 +250,22 @@ test("fuseau : un changement par jour ; la nuit en cours ne s'allonge pas au-del
   assert.equal(appliquer(r.etat, { type: "reglerFuseau", decalageMin: 0 }, ctx).refus?.code, "fuseau_du_jour");
   assert.equal(appliquer(r.etat, { type: "reglerFuseau", decalageMin: r.etat.decalageHoraireMin }, ctx).refus, undefined, "même fuseau : rien à faire");
 });
+
+test("cosmétiques : achetés une fois, débités au journal, sans aucun effet sur la course (invariant P22)", () => {
+  const e = { ...coureurEnRoute(), pignons: 100_000 };
+  let avec = e;
+  for (const c of p.cosmetiques) {
+    const r = appliquer(avec, { type: "acheterCosmetique", id: c.id }, ctx);
+    assert.equal(r.refus, undefined, c.id);
+    assert.deepEqual(r.transactions, [{ t: avec.t, motif: "cosmetique", montant: -c.prix, detail: c.id }]);
+    avec = r.etat;
+  }
+  assert.equal(appliquer(avec, { type: "acheterCosmetique", id: p.cosmetiques[0].id }, ctx).refus?.code, "possede");
+  assert.equal(appliquer(avec, { type: "acheterCosmetique", id: "inconnu" }, ctx).refus?.code, "inconnu");
+  // Même course sur 30 heures (vitesse, énergie, fringale, nuit), au solde de pignons près.
+  const sans = avancer({ ...e, pignons: avec.pignons }, e.t + 30 * 60, ctx);
+  const avecCos = avancer(avec, e.t + 30 * 60, ctx);
+  assert.deepEqual(avecCos.evenements, sans.evenements);
+  assert.deepEqual({ ...avecCos.etat, cosmetiques: undefined }, { ...sans.etat, cosmetiques: undefined });
+  assert.deepEqual(chronologie(avec, 60, ctx), chronologie({ ...e, pignons: avec.pignons }, 60, ctx));
+});

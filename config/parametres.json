@@ -128,6 +128,18 @@
     "points": { "4": 8000, "3": 16000, "2": 32000, "1": 64000, "HC": 80000 }
   },
   "options": { "ravitoAuto24hPrix": 300, "ravitoAuto30jPrix": 6000, "ravitoAutoIntervalleMin": 120 },
+  "cosmetiques": [
+    { "id": "maillot-pois", "type": "maillot", "nom": "Maillot à pois", "couleur": "#cf222e", "prix": 2000 },
+    { "id": "maillot-azur", "type": "maillot", "nom": "Maillot azur", "couleur": "#54aeff", "prix": 1000 },
+    { "id": "maillot-laine-1950", "type": "maillot", "nom": "Maillot de laine 1950", "couleur": "#8a4600", "prix": 5000 },
+    { "id": "maillot-violet", "type": "maillot", "nom": "Maillot violet", "couleur": "#8250df", "prix": 1000 },
+    { "id": "casque-blanc", "type": "casque", "nom": "Casque blanc", "couleur": "#ffffff", "prix": 500 },
+    { "id": "casque-or", "type": "casque", "nom": "Casque doré", "couleur": "#d4a72c", "prix": 3000 },
+    { "id": "velo-carbone", "type": "velo", "nom": "Vélo carbone noir mat", "prix": 8000 },
+    { "id": "velo-randonneuse", "type": "velo", "nom": "Randonneuse 1970", "prix": 20000 },
+    { "id": "trace-turquoise", "type": "trace", "nom": "Trace turquoise", "couleur": "#1b998b", "prix": 1500 },
+    { "id": "trace-or", "type": "trace", "nom": "Trace dorée", "couleur": "#bf8700", "prix": 4000 }
+  ],
   "packs": [
     { "nom": "Bidon", "produit": "pignons_bidon", "euros": 0.99, "pignons": 1000 },
     { "nom": "Musette", "produit": "pignons_musette", "euros": 4.99, "pignons": 5500 },
