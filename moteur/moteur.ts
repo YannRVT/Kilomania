@@ -600,7 +600,7 @@ function debloquerBadges(e: EtatCoureur, p: Parametres, s: Sortie) {
   const badges = (e.badges ??= {});
   for (const b of nouveauxBadges(e, p)) {
     badges[b.id] = e.t;
-    s.credit(e, "badge", b.pignons, b.id);
+    if (b.pignons > 0) s.credit(e, "badge", b.pignons, b.id);
     s.evenements.push({ t: e.t, type: "badge", id: b.id, pignons: b.pignons });
   }
 }

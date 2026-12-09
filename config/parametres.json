@@ -91,9 +91,21 @@
     }
   },
   "profilsCoureur": {
-    "grimpeur": { "seuilsCols": [10, 50, 150], "vitesseMonteePct": [3, 6, 10] },
-    "baroudeur": { "seuilsKm": [1000, 5000, 20000], "consoPct": [3, 6, 10] },
-    "aventurier": { "seuilsVilles": [25, 100, 300], "fileMax": [4, 5, 6] }
+    "grimpeur": {
+      "seuilsCols": [10, 50, 150],
+      "vitesseMonteePct": [3, 6, 10],
+      "maillot": { "id": "grimpeur", "nom": "Grimpeur, à pois", "couleur": "#cf222e" }
+    },
+    "baroudeur": {
+      "seuilsKm": [1000, 5000, 20000],
+      "consoPct": [3, 6, 10],
+      "maillot": { "id": "baroudeur", "nom": "Baroudeur, terre", "couleur": "#8a5a2b" }
+    },
+    "aventurier": {
+      "seuilsVilles": [25, 100, 300],
+      "fileMax": [4, 5, 6],
+      "maillot": { "id": "aventurier", "nom": "Aventurier, sapin", "couleur": "#116d5b" }
+    }
   },
   "itineraire": { "fileMax": 3, "delaiChangementMin": 10 },
   "etapes": {

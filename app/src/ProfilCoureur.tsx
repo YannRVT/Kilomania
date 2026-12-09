@@ -71,6 +71,7 @@ export function EcranProfil({ onChoisirEtape }: { onChoisirEtape: () => void }) 
               <Stat valeur={`${p.dplusTotalM} m`} legende="de D+" />
               <Stat valeur={`${profil.pignons}`} legende="pignons" />
             </View>
+            <Profils profil={profil} onChange={setProfil} />
             <Text style={styles.section}>Étapes passées</Text>
           </View>
         }
@@ -106,7 +107,78 @@ function Stat({ valeur, legende }: { valeur: string; legende: string }) {
   );
 }
 
+const METAUX = ["", "bronze", "argent", "or"];
+
+/** Profils Grimpeur, Baroudeur, Aventurier : palier, effet, progression vers le suivant, et choix du maillot. */
+function Profils({ profil, onChange }: { profil: VueProfil; onChange: (p: VueProfil) => void }) {
+  const [erreur, setErreur] = useState<string | null>(null);
+  const porter = async (maillot: string) => {
+    setErreur(null);
+    try {
+      onChange(await api.choisirMaillot(maillot));
+    } catch (e) {
+      setErreur(e instanceof Error ? e.message : String(e));
+    }
+  };
+  return (
+    <View style={{ gap: 8 }}>
+      <Text style={styles.section}>Profils</Text>
+      <Text style={styles.aide}>Ils se gagnent en roulant, jamais en payant, et ne se perdent pas.</Text>
+      {profil.profils.map((x) => {
+        const part = x.suivant ? Math.min(1, Math.max(0, x.valeur / x.suivant.seuil)) : 1;
+        return (
+          <View key={x.id} style={styles.profil}>
+            <View style={styles.rangee}>
+              <View style={[styles.pastille, { backgroundColor: x.maillot.couleur, opacity: x.maillot.debloque ? 1 : 0.25 }]} />
+              <Text style={styles.ligneTitre}>
+                {x.nom}
+                {x.palier > 0 ? ` ${METAUX[x.palier]}` : ""}
+              </Text>
+            </View>
+            {x.effet && <Text style={styles.texte}>{x.effet}</Text>}
+            <View
+              accessibilityRole="progressbar"
+              accessibilityLabel={`${x.nom} : ${x.valeur} ${x.unite}${x.suivant ? ` sur ${x.suivant.seuil}` : ""}`}
+              accessibilityValue={{ min: 0, max: 100, now: Math.round(part * 100) }}
+              style={styles.barre}
+            >
+              <View style={[styles.barreRemplie, { width: `${part * 100}%`, backgroundColor: x.maillot.couleur }]} />
+            </View>
+            <Text style={styles.aide}>
+              {x.suivant
+                ? `${x.valeur.toLocaleString("fr-FR")} / ${x.suivant.seuil.toLocaleString("fr-FR")} ${x.unite} · palier ${x.suivant.palier} : ${x.suivant.effet}`
+                : `${x.valeur.toLocaleString("fr-FR")} ${x.unite} · palier maximum`}
+            </Text>
+          </View>
+        );
+      })}
+      <Text style={styles.section}>Maillot</Text>
+      <View style={[styles.rangee, { flexWrap: "wrap" }]}>
+        {profil.maillots.map((m) => (
+          <Pressable
+            key={m.id}
+            accessibilityRole="button"
+            accessibilityLabel={`Maillot ${m.nom}`}
+            accessibilityState={{ selected: profil.maillot === m.id }}
+            onPress={() => void porter(m.id)}
+            hitSlop={4}
+            style={[styles.pastilleGrande, { backgroundColor: m.couleur }, profil.maillot === m.id && styles.pastilleActive]}
+          />
+        ))}
+      </View>
+      <Text style={styles.aide}>Les maillots de profil s'ajoutent ici au palier 1.</Text>
+      {erreur && <Text style={styles.erreur}>{erreur}</Text>}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  profil: { borderWidth: 1, borderColor: "#d1d9e0", borderRadius: 10, padding: 10, gap: 5 },
+  rangee: { flexDirection: "row", alignItems: "center", gap: 8 },
+  texte: { fontSize: 14, color: "#1f2328" },
+  pastille: { width: 16, height: 16, borderRadius: 8, borderWidth: 1, borderColor: "#d1d9e0" },
+  pastilleGrande: { width: 34, height: 34, borderRadius: 17, borderWidth: 1, borderColor: "#d1d9e0" },
+  pastilleActive: { borderWidth: 3, borderColor: "#1f2328" },
   plein: { flex: 1, backgroundColor: "#fff" },
   centre: { alignItems: "center", justifyContent: "center", gap: 12, padding: 16 },
   page: { padding: 16, gap: 8 },

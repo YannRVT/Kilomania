@@ -108,7 +108,7 @@ test("état d'avant la phase 11 : les badges déjà mérités arrivent au premie
   delete ancien.badges;
   const r = avancer(ancien, ancien.t + 1, calme);
   const ids = r.evenements.filter((x) => x.type === "badge").map((x) => (x as { id: string }).id);
-  assert.deepEqual(ids.sort(), ["km:100", "km:1000", "mythique:champs-elysees", "region:11"]);
+  assert.deepEqual(ids.sort(), ["km:100", "km:1000", "mythique:champs-elysees", "profil:baroudeur:1", "region:11"]);
   assert.deepEqual(avancer(r.etat, r.etat.t + 60, calme).evenements.filter((x) => x.type === "badge"), []);
 });
 

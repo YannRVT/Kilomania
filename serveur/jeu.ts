@@ -10,6 +10,7 @@ import { fileMax, vitessePlat, xpCumulee } from "../moteur/regles.ts";
 import type { EtatCoureur, Evenement, Itineraire, Minute, Statut, Transaction } from "../moteur/types.ts";
 import { regionDe } from "./regions.ts";
 import { noterSemaines } from "./classements.ts";
+import { changerMaillot, maillotsPortables, vueProfils, type VueProfilCoureur } from "./profils.ts";
 import { misesEnAvant } from "./premiere-semaine.ts";
 import {
   assembler,
@@ -214,8 +215,9 @@ const COULEUR_PAR_DEFAUT = "#d1242f";
 
 export function apparence(j: Jeu, c: Cycliste | null): VueJoueur["apparence"] {
   const { maillots, velos } = j.p.inscription;
+  const profils = Object.values(j.p.profilsCoureur).map((x) => x.maillot);
   return {
-    couleur: maillots.find((m) => m.id === c?.maillot)?.couleur ?? COULEUR_PAR_DEFAUT,
+    couleur: [...maillots, ...profils].find((m) => m.id === c?.maillot)?.couleur ?? COULEUR_PAR_DEFAUT,
     velo: velos.find((v) => v.id === c?.velo)?.nom ?? null,
   };
 }
@@ -802,11 +804,23 @@ export interface VueProfil {
   pseudo: string;
   pignons: number;
   progression: Progression;
+  /** Profils Grimpeur, Baroudeur, Aventurier : palier, effet, progression, maillot (phase 18). */
+  profils: VueProfilCoureur[];
+  /** Maillot porté et maillots disponibles (inscription et profils débloqués). */
+  maillot: string | null;
+  maillots: { id: string; nom: string; couleur: string }[];
   /** Étapes terminées, de la plus récente à la plus ancienne. */
   etapes: EtapePassee[];
 }
 
 const ETAPES_HISTORIQUE = 100;
+
+/** POST /maillot */
+export async function choisirMaillot(j: Jeu, joueurId: string, corps: unknown, t: Minute): Promise<VueProfil> {
+  const c = await charger(j, joueurId, t);
+  await changerMaillot(j, joueurId, corps, c.coureur.etat, c.joueur.cycliste);
+  return profil(j, joueurId, t);
+}
 
 export async function profil(j: Jeu, joueurId: string, t: Minute): Promise<VueProfil> {
   const c = await charger(j, joueurId, t);
@@ -824,6 +838,9 @@ export async function profil(j: Jeu, joueurId: string, t: Minute): Promise<VuePr
     pseudo: c.joueur.pseudo,
     pignons: c.coureur.etat.pignons,
     progression: progression(j, c.coureur.etat),
+    profils: vueProfils(c.coureur.etat, j.p),
+    maillot: c.joueur.cycliste?.maillot ?? null,
+    maillots: maillotsPortables(c.coureur.etat, j.p),
     etapes: lignes.map((l) => ({
       id: l.id,
       arrivee: l.arrivee_nom,

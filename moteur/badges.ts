@@ -2,9 +2,10 @@
 // Fonctions pures de l'état : le moteur débloque, le serveur et l'app ne font qu'afficher.
 // Un badge n'est débloqué qu'une fois : etat.badges garde chaque identifiant débloqué.
 import type { Parametres } from "./parametres.ts";
+import { palierAventurier, palierBaroudeur, palierGrimpeur } from "./regles.ts";
 import type { EtatCoureur, Minute } from "./types.ts";
 
-export type Famille = "col" | "region" | "massif" | "mythique" | "km" | "dplus" | "special";
+export type Famille = "col" | "region" | "massif" | "mythique" | "km" | "dplus" | "special" | "profil";
 
 export interface BadgeMerite {
   id: string;
@@ -144,6 +145,8 @@ function merites(e: EtatCoureur, p: Parametres): BadgeMerite[] {
   if (Object.values(e.everest ?? {}).some((h) => deniveleFenetre(h, e.t, p) >= b.everestingM))
     r.push({ id: "special:everesting", pignons: b.pignons.everesting });
   if (hcDeLaSemaine(e) >= b.hcSemaineCols) r.push({ id: "special:hc-semaine", pignons: b.pignons.hcSemaine });
+  // Profils (GDD 3.8) : un badge par palier, sans pignons (l'effet du profil est la récompense).
+  for (const x of paliersProfils(e, p)) for (let k = 1; k <= x.palier; k++) r.push({ id: `profil:${x.profil}:${k}`, pignons: 0 });
   return r;
 }
 
@@ -157,6 +160,26 @@ export function palierFranchi(avantM: number, apresM: number, avantDplus: number
 
 function hcDeLaSemaine(e: EtatCoureur): number {
   return Object.values(e.hcRecents ?? {}).filter((t) => e.t - t < MIN_PAR_SEMAINE).length;
+}
+
+export type Profil = "grimpeur" | "baroudeur" | "aventurier";
+export const PROFILS: Profil[] = ["grimpeur", "baroudeur", "aventurier"];
+export const NOMS_PROFILS: Record<Profil, string> = { grimpeur: "Grimpeur", baroudeur: "Baroudeur", aventurier: "Aventurier" };
+
+/**
+ * Palier atteint (0 à 3) de chaque profil et compteur qui le mesure : cols distincts, km, villes découvertes.
+ * Ces compteurs ne font que croître : un palier ne se perd jamais.
+ */
+export function paliersProfils(e: EtatCoureur, p: Parametres): { profil: Profil; palier: number; valeur: number; seuils: number[] }[] {
+  const pc = p.profilsCoureur;
+  const cols = Object.keys(e.colsFranchis).length;
+  const km = e.distanceM / 1000;
+  const villes = e.villesVisitees.length;
+  return [
+    { profil: "grimpeur", palier: palierGrimpeur(cols, p), valeur: cols, seuils: pc.grimpeur.seuilsCols },
+    { profil: "baroudeur", palier: palierBaroudeur(km, p), valeur: km, seuils: pc.baroudeur.seuilsKm },
+    { profil: "aventurier", palier: palierAventurier(villes, p), valeur: villes, seuils: pc.aventurier.seuilsVilles },
+  ];
 }
 
 /** Badges mérités et pas encore débloqués. */
@@ -192,6 +215,8 @@ export function nomBadge(id: string, p: Parametres): string {
       return `${nombre(Number(x))} km`;
     case "dplus":
       return `${nombre(Number(x))} m de D+`;
+    case "profil":
+      return `${NOMS_PROFILS[x as Profil]} ${METAUX[Number(n) - 1]}`;
     case "special":
       if (x === "top100") return "Top 100 mondial";
       return x === "everesting" ? "Everesting" : `${b.hcSemaineCols} cols HC en une semaine`;

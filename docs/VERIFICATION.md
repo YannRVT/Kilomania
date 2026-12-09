@@ -160,6 +160,12 @@
 | P17-C4 | En faisant défiler le temps, les fronts se déplacent | e2e/p17-c1-c6-meteo.test.ts (champ qui change) ; animation : contrôle sur iPhone |
 | P17-C5 | Tempête sur l'itinéraire : alerte sur la carte et notification « il faut agir » | e2e/p17-c1-c6-meteo.test.ts |
 | P17-C6 | Météo constatée dans la fourchette annoncée | e2e/p17-c1-c6-meteo.test.ts ; tests/prevision.test.ts (invariant, 4 000 tirages) |
+| P18-C1 | 10e col : profil Grimpeur palier 1, badge et maillot | e2e/p18-c1-c6-profils.test.ts |
+| P18-C2 | Grimpeur palier 1 : plus rapide en montée | e2e/p18-c1-c6-profils.test.ts (durée estimée de la même montée) |
+| P18-C3 | 1 000 km : profil Baroudeur palier 1 | e2e/p18-c1-c6-profils.test.ts |
+| P18-C4 | 25e ville : profil Aventurier palier 1, 4 étapes en file | e2e/p18-c1-c6-profils.test.ts |
+| P18-C5 | Aucun profil à vendre | e2e/p18-c1-c6-profils.test.ts |
+| P18-C6 | Profil : progression vers le palier suivant de chaque profil | e2e/p18-c1-c6-profils.test.ts ; affichage : contrôle sur iPhone |
 | Invariants P7 | Même zone et même heure, même météo ; constatée = prévue | tests/meteo.test.ts, e2e/p7-c2-c6-prevision.test.ts |
 | P8-C1 … P8-C9 | Phase 8 : Notifications push (9 critères) | pas encore de test |
 | P9-C1 … P9-C7 | Phase 9 : Inscription complète et comptes « jeune » (7 critères) | pas encore de test |
@@ -179,7 +185,7 @@
 | P23-C1 … P23-C6 | Phase 23 : Options en pignons et partage d'étape (6 critères) | pas encore de test |
 | P24-C1 … P24-C4 | Phase 24 : Réglages et compte (4 critères) | pas encore de test |
 
-Couverture : 119/156 parcours (phases 1 à 17) : 116 par tests automatiques ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
+Couverture : 125/156 parcours (phases 1 à 18) : 122 par tests automatiques ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
 
 ## Parcours
 

@@ -17,7 +17,8 @@ function totaux(p: Parametres): Record<Famille, number | null> {
     mythique: b.mythiques.length,
     km: b.paliersKm.length,
     dplus: b.paliersDplusM.length,
-    special: 2,
+    special: 3,
+    profil: 9,
   };
 }
 
@@ -29,6 +30,7 @@ const LIBELLES_FAMILLES: Record<Famille, string> = {
   km: "Paliers de km",
   dplus: "Paliers de D+",
   special: "Spéciaux",
+  profil: "Profils",
 };
 
 /** Régions traversées : code INSEE → « or » si toutes les préfectures sont visitées. */

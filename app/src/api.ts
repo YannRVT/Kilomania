@@ -148,6 +148,7 @@ export const api = {
   meteo: (zone: [number, number, number, number], h: number) => appel<VueCalqueMeteo>("GET", `/meteo?zone=${zone.join(",")}&h=${h}`),
   peloton: (zone: [number, number, number, number]) => appel<VuePeloton>("GET", `/peloton?zone=${zone.map((x) => x.toFixed(4)).join(",")}`),
   profil: () => appel<VueProfil>("GET", "/profil"),
+  choisirMaillot: (maillot: string) => appel<VueProfil>("POST", "/maillot", { maillot }),
   optionsInscription: () => appel<OptionsInscription>("GET", "/inscription"),
   creerJoueur: (inscription: { pseudo: string; cycliste: Cycliste; trancheAge: string; pays?: string; emailParent?: string }) =>
     appel<ResultatInscription>("POST", "/joueur", { ...inscription, decalageHoraireMin: -new Date().getTimezoneOffset() }),
