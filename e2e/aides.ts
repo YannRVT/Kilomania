@@ -5,7 +5,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after } from "node:test";
 import { fileURLToPath } from "node:url";
-import { createClient, isAuthRetryableFetchError } from "@supabase/supabase-js";
+import { createClient, isAuthRetryableFetchError, type SupabaseClient } from "@supabase/supabase-js";
 import { creerServeur } from "../serveur/serveur.ts";
 
 const RACINE = fileURLToPath(new URL("..", import.meta.url));
@@ -114,9 +114,23 @@ export async function nouveauCompte(base = BASE): Promise<Joueur> {
   const publique = createClient(env("SUPABASE_URL"), env("SUPABASE_PUBLISHABLE_KEY"), { auth: { persistSession: false } });
   const session = await authAvecReprise(() => publique.auth.signInWithPassword({ email, password: motDePasse }));
   if (session.error) throw session.error;
-  const jeton = session.data.session.access_token;
+  return joueurDeSession(base, cree.data.user.id, session.data.session.access_token);
+}
+
+/** Téléphone neuf : session anonyme Supabase, exactement comme au premier lancement de l'app. */
+export async function compteAnonyme(base = BASE): Promise<Joueur & { client: SupabaseClient }> {
+  const client = createClient(env("SUPABASE_URL"), env("SUPABASE_PUBLISHABLE_KEY"), { auth: { persistSession: false } });
+  const r = await authAvecReprise(() => client.auth.signInAnonymously());
+  if (r.error || !r.data.session) throw r.error ?? new Error("Session anonyme absente");
+  comptes.push(r.data.session.user.id);
+  return { ...joueurDeSession(base, r.data.session.user.id, r.data.session.access_token), client };
+}
+
+/** Joueur qui appelle le serveur avec ce jeton (session d'un téléphone). */
+export function joueurDeSession(base: string | undefined, id: string, jeton: string): Joueur {
+  base ??= BASE;
   return {
-    id: cree.data.user.id,
+    id,
     async appel(methode, chemin, corps, maintenant) {
       const r = await fetch(base + chemin, {
         method: methode,

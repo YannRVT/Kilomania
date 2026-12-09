@@ -5,6 +5,7 @@ import { GeoJSONSource, Layer } from "@maplibre/maplibre-react-native";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api, type VueCalqueMeteo } from "./api";
+import { enUnites, formatVitesse } from "./trace";
 
 type Prevision = VueCalqueMeteo["cellules"][number]["prevision"];
 type Zone = [number, number, number, number];
@@ -17,8 +18,8 @@ const pluie = (p: Prevision) => ("oui" in p.pluie ? (p.pluie.oui ? 1 : 0) : p.pl
 
 /** Texte d'une cellule : « vent 22 km/h », « vent de 15 à 30 km/h » ou « vent fort ». */
 export function texteVent(p: Prevision): string {
-  if ("kmh" in p.vent) return `vent ${p.vent.kmh} km/h`;
-  if ("min" in p.vent) return `vent de ${p.vent.min} à ${p.vent.max} km/h`;
+  if ("kmh" in p.vent) return `vent ${formatVitesse(p.vent.kmh)}`;
+  if ("min" in p.vent) return `vent de ${Math.round(enUnites(p.vent.min))} à ${formatVitesse(p.vent.max)}`;
   return `vent ${p.vent.tendance}`;
 }
 

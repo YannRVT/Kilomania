@@ -140,6 +140,12 @@
     { "id": "trace-turquoise", "type": "trace", "nom": "Trace turquoise", "couleur": "#1b998b", "prix": 1500 },
     { "id": "trace-or", "type": "trace", "nom": "Trace dorée", "couleur": "#bf8700", "prix": 4000 }
   ],
+  "compte": {
+    "codeValiditeMin": 15,
+    "codeEssaisMax": 5,
+    "renvoiMin": 1,
+    "suppressionDelaiJours": 7
+  },
   "packs": [
     { "nom": "Bidon", "produit": "pignons_bidon", "euros": 0.99, "pignons": 1000 },
     { "nom": "Musette", "produit": "pignons_musette", "euros": 4.99, "pignons": 5500 },

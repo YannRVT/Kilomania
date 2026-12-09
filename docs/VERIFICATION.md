@@ -179,17 +179,6 @@
 | P20-C8 | Réinstallation et restauration : solde intact | e2e/p20-c1-c8-boutique.test.ts |
 | Invariants P20 | Un reçu crédité une fois ; bonus du premier achat une fois par compte | e2e/p20-c1-c8-boutique.test.ts ; clé primaire de `achats` et `crediter_achat` (migration 20261211090000) |
 | Invariants P7 | Même zone et même heure, même météo ; constatée = prévue | tests/meteo.test.ts, e2e/p7-c2-c6-prevision.test.ts |
-| P8-C1 … P8-C9 | Phase 8 : Notifications push (9 critères) | pas encore de test |
-| P9-C1 … P9-C7 | Phase 9 : Inscription complète et comptes « jeune » (7 critères) | pas encore de test |
-| P10-C1 … P10-C6 | Phase 10 : Peloton anonyme et suivi sans réseau (6 critères) | pas encore de test |
-| P11-C1 … P11-C7 | Phase 11 : Badges et carte palmarès (7 critères) | pas encore de test |
-| P12-C1 … P12-C6 | Phase 12 : Première semaine et défis quotidiens (6 critères) | pas encore de test |
-| P13-C1 … P13-C6 | Phase 13 : Amis, fil d'activité (6 critères) | pas encore de test |
-| P14-C1 … P14-C6 | Phase 14 : Ligues (6 critères) | pas encore de test |
-| P15-C1 … P15-C6 | Phase 15 : Classements amis, pays et monde (6 critères) | pas encore de test |
-| P16-C1 … P16-C4 | Phase 16 : Amis et rivaux sur la carte (4 critères) | pas encore de test |
-| P17-C1 … P17-C6 | Phase 17 : Calque météo à 48 h et événements rares (6 critères) | pas encore de test |
-| P18-C1 … P18-C6 | Phase 18 : Profils Grimpeur, Baroudeur et Aventurier (6 critères) | pas encore de test |
 | P21-C1 | Niveau 1 : vélo disponible, autres emplacements verrouillés avec leur niveau | e2e/p21-c1-c6-garage.test.ts ; écran : contrôle sur iPhone |
 | P21-C2 | Vélo niveau 1 pour 1 500 pignons : équipé, vitesse augmentée | e2e/p21-c1-c6-garage.test.ts (même instant, même endroit) |
 | P21-C3 | Objet ouvert : bonus apporté et bonus restant avant le plafond | e2e/p21-c1-c6-garage.test.ts (vue /garage) ; écran : contrôle sur iPhone |
@@ -209,9 +198,12 @@
 | P23-C5 | Export d'une étape : fichier de trace téléchargeable | e2e/p23-c1-c6-options.test.ts (GPX, en-têtes de téléchargement) ; enregistrement sur le téléphone : contrôle sur iPhone |
 | P23-C6 | Partage d'une étape : feuille de partage avec un visuel | e2e/p23-c1-c6-options.test.ts (données du visuel) ; feuille de partage : contrôle sur iPhone (development build) |
 | Invariant P23 | Le ravito auto ne dépasse jamais la capacité de l'estomac | tests/moteur.test.ts (48 h, trois musettes) |
-| P24-C1 … P24-C4 | Phase 24 : Réglages et compte (4 critères) | pas encore de test |
+| P24-C1 | Unités en miles : distances et vitesses en miles | e2e/p24-c1-c4-compte.test.ts (réglage enregistré sur le compte) ; affichage : contrôle sur iPhone |
+| P24-C2 | Nouveau téléphone : même coureur, même position, même solde | e2e/p24-c1-c4-compte.test.ts (vraie session anonyme puis code vérifié par Supabase Auth) |
+| P24-C3 | Suppression demandée : confirmation, plus de connexion, absent des classements et de la carte | e2e/p24-c1-c4-compte.test.ts (classement monde, connus, amis, autre téléphone déconnecté, effacement à 7 jours) |
+| P24-C4 | Suppression annulée : compte intact | e2e/p24-c1-c4-compte.test.ts (position, solde, classement) |
 
-Couverture : 152/156 parcours (phases 1 à 23) : 149 par tests automatiques ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
+Couverture : 156/156 parcours (phases 1 à 24) : 153 par tests automatiques ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
 
 ## Parcours
 

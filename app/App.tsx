@@ -30,7 +30,8 @@ import { EcranAmis } from "./src/Amis";
 import { EcranClassements } from "./src/Classements";
 import { EcranPalmares } from "./src/Palmares";
 import { EcranReglages } from "./src/Reglages";
-import { finChronologie, formatDuree, formatHeure, formatKm, instant, messageHorsLigne, positionAnonyme, positionSurTrace, traceParcourue } from "./src/trace";
+import { EcranConnexion, EcranSuppression } from "./src/Compte";
+import { finChronologie, formatDuree, formatHeure, formatKm, formatKmEntiers, formatVitesse, instant, messageHorsLigne, positionAnonyme, positionSurTrace, reglerUnites, traceParcourue } from "./src/trace";
 
 const STYLE_CARTE = "https://tiles.openfreemap.org/styles/liberty";
 const STATUTS: Record<string, string> = {
@@ -62,10 +63,22 @@ function message(e: unknown): string {
 }
 
 function Jeu() {
-  const [vue, setVue] = useState<VueEtat | null>(null);
+  const [vue, setVueBrute] = useState<VueEtat | null>(null);
+  // Les unités du joueur s'appliquent à tout l'affichage dès qu'une vue arrive.
+  const setVue = useCallback((v: VueEtat | null | ((x: VueEtat | null) => VueEtat | null)) => {
+    setVueBrute((avant) => {
+      const apres = typeof v === "function" ? v(avant) : v;
+      if (apres) reglerUnites(apres.joueur.unites);
+      return apres;
+    });
+  }, []);
   const [sansJoueur, setSansJoueur] = useState(false);
   /** Moins de 15 ans sans accord parental : adresse masquée du parent (ou "" si inconnue). */
   const [attente, setAttente] = useState<string | null>(null);
+  /** Suppression du compte demandée : date d'effacement (ou "" si inconnue). */
+  const [suppression, setSuppression] = useState<string | null>(null);
+  /** Écran d'inscription : « J'ai déjà un compte » ouvre la connexion par e-mail. */
+  const [connexion, setConnexion] = useState(false);
   /** Juste après l'inscription : tutoriel, puis choix de la première étape. */
   const [tutoriel, setTutoriel] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
@@ -121,12 +134,15 @@ function Jeu() {
       setVue(v);
       setSansJoueur(false);
       setAttente(null);
+      setSuppression(null);
+      setConnexion(false);
       setErreur(null);
       setHorsLigne(false);
     } catch (e) {
       if (e instanceof ErreurServeur && e.code === "reseau") setHorsLigne(true);
       else if (e instanceof ErreurServeur && e.code === "sans_joueur") setSansJoueur(true);
       else if (e instanceof ErreurServeur && e.code === "attente_consentement") (setAttente(e.emailParent ?? ""), setSansJoueur(false));
+      else if (e instanceof ErreurServeur && e.code === "suppression_demandee") (setSuppression(e.effacementLe ?? ""), setVue(null));
       else setErreur(message(e));
     } finally {
       setChargement(false);
@@ -312,9 +328,22 @@ function Jeu() {
         <ActivityIndicator />
       </View>
     );
+  if (suppression !== null)
+    return (
+      <SafeAreaView style={styles.plein}>
+        <EcranSuppression effacementLe={suppression || null} onAnnule={() => (setSuppression(null), void rafraichir())} />
+      </SafeAreaView>
+    );
+  if (sansJoueur && connexion)
+    return (
+      <SafeAreaView style={styles.plein}>
+        <EcranConnexion onConnecte={() => void rafraichir()} onRetour={() => setConnexion(false)} />
+      </SafeAreaView>
+    );
   if (sansJoueur)
     return (
       <EcranInscription
+        onDejaUnCompte={() => setConnexion(true)}
         onFini={(r) => {
           setSansJoueur(false);
           if ("joueur" in r) (setVue(r), setTutoriel(true));
@@ -381,7 +410,7 @@ function Jeu() {
     return (
       <View style={styles.plein}>
         <StatusBar style="dark" />
-        <EcranReglages />
+        <EcranReglages onCompte={() => void rafraichir()} />
         <Onglets actif={onglet} onChange={setOnglet} />
       </View>
     );
@@ -645,7 +674,7 @@ function Jeu() {
                 )}
                 {!arrive && (
                   <Text style={styles.ligne}>
-                    {Math.round(ici.inst.vitesseKmh)} km/h · {STATUTS[ici.inst.statut] ?? ici.inst.statut} · reste {formatKm(etape.distanceM - ici.inst.parcouruM)}
+                    {formatVitesse(ici.inst.vitesseKmh)} · {STATUTS[ici.inst.statut] ?? ici.inst.statut} · reste {formatKm(etape.distanceM - ici.inst.parcouruM)}
                   </Text>
                 )}
                 {vue.coureur.colFerme && !arrive && (
@@ -751,7 +780,7 @@ function Jeu() {
                 renderItem={({ item }) => (
                   <Pressable style={styles.ville} onPress={() => void demanderApercu({ ville: item.code })}>
                     <Text style={styles.ligne}>{item.nom}</Text>
-                    <Text style={styles.petit}>{item.distanceKm.toFixed(0)} km</Text>
+                    <Text style={styles.petit}>{formatKmEntiers(item.distanceKm)}</Text>
                   </Pressable>
                 )}
               />
@@ -803,7 +832,7 @@ function Jeu() {
                 <Text style={styles.sousTitre}>{variante.cols.length ? "Cols et côtes" : "Aucun col classé"}</Text>
                 {variante.cols.map((c) => (
                   <Text key={c.id} style={styles.petit}>
-                    {c.nom} · cat. {c.categorie} · {formatKm(c.longueurM)} à {c.pentePct.toFixed(1).replace(".", ",")} % · sommet {Math.round(c.altitude)} m (km {(c.sommetM / 1000).toFixed(1).replace(".", ",")})
+                    {c.nom} · cat. {c.categorie} · {formatKm(c.longueurM)} à {c.pentePct.toFixed(1).replace(".", ",")} % · sommet {Math.round(c.altitude)} m (sommet à {formatKm(c.sommetM)} du départ)
                   </Text>
                 ))}
                 <Prevision heures={variante.prevision} />

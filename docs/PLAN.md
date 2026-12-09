@@ -689,12 +689,14 @@ Le ravito automatique (24 h ou 30 jours) fait manger le coureur au bon moment da
 
 L'écran Réglages (notifications, unités, compte, confidentialité), la connexion au même compte depuis un nouveau téléphone, et la suppression du compte et des données.
 
+*Décisions (8 décembre 2026)* : connexion sur un nouveau téléphone par un code envoyé par e-mail (6 chiffres pour le rattachement, longueur réglée dans Supabase Auth pour la connexion, 8 aujourd'hui) (adresse rattachée au compte depuis les Réglages ; le serveur envoie le code par Resend, Supabase Auth le vérifie). Suppression : le compte est caché tout de suite (classements, carte, amis, ligue), les autres téléphones sont déconnectés, et tout est effacé après 7 jours sauf annulation depuis le téléphone de la demande.
+
 ### Critères d'acceptation
 
-- [ ] **P24-C1** : Un joueur change les unités en miles, il voit distances et vitesses affichées en miles.
-- [ ] **P24-C2** : Un joueur se connecte sur un nouveau téléphone, il retrouve son coureur, sa position et son solde.
-- [ ] **P24-C3** : Un joueur demande la suppression de son compte, il voit une confirmation ; après validation, il ne peut plus se connecter et disparaît des classements et de la carte.
-- [ ] **P24-C4** : Un joueur annule la demande de suppression, il voit son compte intact.
+- [x] **P24-C1** : Un joueur change les unités en miles, il voit distances et vitesses affichées en miles.
+- [x] **P24-C2** : Un joueur se connecte sur un nouveau téléphone, il retrouve son coureur, sa position et son solde.
+- [x] **P24-C3** : Un joueur demande la suppression de son compte, il voit une confirmation ; après validation, il ne peut plus se connecter et disparaît des classements et de la carte.
+- [x] **P24-C4** : Un joueur annule la demande de suppression, il voit son compte intact.
 
 ## Bloquée par
 

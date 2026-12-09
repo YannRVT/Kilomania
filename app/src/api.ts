@@ -14,6 +14,8 @@ import type { VueAchats, VueBoutique, VuePack } from "../../serveur/achats.ts";
 import type { VueGarage, VueObjet } from "../../serveur/garage.ts";
 import type { VueCosmetique, VueCosmetiques } from "../../serveur/cosmetiques.ts";
 import type { Apparence } from "../../serveur/jeu.ts";
+import type { VueCompte } from "../../serveur/compte.ts";
+export type { VueCompte };
 import type { EtapeDetaillee, JourStats, VuePartage, VueStats } from "../../serveur/stats.ts";
 export type { EtapeDetaillee, JourStats, VuePartage, VueStats };
 export type { Apparence };
@@ -102,6 +104,8 @@ export class ErreurServeur extends Error {
     readonly manque?: number,
     /** Adresse masquée du parent (compte en attente de consentement). */
     readonly emailParent?: string,
+    /** Suppression demandée : date d'effacement définitif (ISO). */
+    readonly effacementLe?: string,
   ) {
     super(message);
   }
@@ -162,6 +166,16 @@ async function fichier(chemin: string): Promise<string> {
   return r.text();
 }
 
+/**
+ * Nouveau téléphone : vérifie le code reçu par e-mail auprès de Supabase Auth. La session du compte
+ * remplace la session anonyme de ce téléphone (abandonnée : elle n'avait pas encore de coureur).
+ */
+async function seConnecter(email: string, code: string): Promise<void> {
+  const s = await client();
+  const { error } = await s.auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.trim(), type: "email" });
+  if (error) throw new ErreurServeur(400, "code_faux", "Ce code n'est pas le bon, ou il a expiré : demandes-en un nouveau.");
+}
+
 async function appel<T>(methode: "GET" | "POST", chemin: string, corps?: unknown): Promise<T> {
   let r: Response;
   try {
@@ -175,9 +189,9 @@ async function appel<T>(methode: "GET" | "POST", chemin: string, corps?: unknown
     // Sans réseau, rien ne se décide : le serveur seul fait avancer le jeu.
     throw new ErreurServeur(0, "reseau", "Pas de réseau : il faut être connecté pour cette action. Ton coureur continue d'avancer.");
   }
-  const json = (await r.json().catch(() => ({}))) as { code?: string; message?: string; attenteMin?: number; manque?: number; emailParent?: string };
+  const json = (await r.json().catch(() => ({}))) as { code?: string; message?: string; attenteMin?: number; manque?: number; emailParent?: string; effacementLe?: string };
   if (!r.ok)
-    throw new ErreurServeur(r.status, json.code ?? "inconnue", json.message ?? `Erreur ${r.status}`, json.attenteMin, json.manque, json.emailParent);
+    throw new ErreurServeur(r.status, json.code ?? "inconnue", json.message ?? `Erreur ${r.status}`, json.attenteMin, json.manque, json.emailParent, json.effacementLe);
   return json as T;
 }
 
@@ -190,6 +204,14 @@ export const api = {
   boutique: () => appel<VueBoutique>("GET", "/boutique"),
   garage: () => appel<VueGarage>("GET", "/garage"),
   stats: () => appel<VueStats>("GET", "/stats"),
+  compte: () => appel<VueCompte>("GET", "/compte"),
+  reglerUnites: (unites: "km" | "mi") => appel<VueCompte>("POST", "/compte/unites", { unites }),
+  rattacherEmail: (email: string) => appel<VueCompte>("POST", "/compte/email", { email }),
+  validerEmail: (code: string) => appel<VueCompte>("POST", "/compte/email/valider", { code }),
+  codeConnexion: (email: string) => appel<{ envoye: true }>("POST", "/connexion/code", { email }),
+  seConnecter,
+  demanderSuppression: () => appel<VueCompte>("POST", "/compte/suppression"),
+  annulerSuppression: () => appel<VueCompte>("POST", "/compte/suppression/annuler"),
   acheterStats: () => appel<VueEtat>("POST", "/actions", { type: "acheterStats" }),
   acheterRavitoAuto: (duree: "24h" | "30j") => appel<VueEtat>("POST", "/actions", { type: "acheterRavitoAuto", duree }),
   gpx: (etapeId: string) => fichier(`/etapes/${etapeId}/gpx`),

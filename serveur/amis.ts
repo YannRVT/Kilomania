@@ -33,7 +33,7 @@ export const lienAmi = (urlPublique: string, code: string) => `${urlPublique}/am
 async function parCode(j: Jeu, brut: unknown): Promise<{ id: string; pseudo: string; code_ami: string }> {
   const code = normaliser(brut);
   const trouve = FORMAT_CODE.test(code)
-    ? verifier(await j.db.from("joueurs").select("id, pseudo, code_ami").eq("code_ami", code).maybeSingle(), "Recherche du code ami")
+    ? verifier(await j.db.from("joueurs").select("id, pseudo, code_ami").eq("code_ami", code).is("suppression_le", null).maybeSingle(), "Recherche du code ami")
     : null;
   if (!trouve) throw new ErreurJeu(404, "code_inconnu", "Aucun joueur avec ce code ami. Vérifie les 6 caractères.");
   return trouve as { id: string; pseudo: string; code_ami: string };
@@ -44,7 +44,15 @@ export async function idsAmis(j: Jeu, joueurId: string): Promise<{ id: string; d
     await j.db.from("amities").select("joueur_a, joueur_b, cree_le").or(`joueur_a.eq.${joueurId},joueur_b.eq.${joueurId}`),
     "Liste des amis",
   ) as { joueur_a: string; joueur_b: string; cree_le: string }[];
-  return lignes.map((l) => ({ id: l.joueur_a === joueurId ? l.joueur_b : l.joueur_a, depuis: l.cree_le }));
+  const amis = lignes.map((l) => ({ id: l.joueur_a === joueurId ? l.joueur_b : l.joueur_a, depuis: l.cree_le }));
+  if (!amis.length) return amis;
+  // Un ami dont la suppression est demandée disparaît (carte, classement, liste) ; il revient s'il annule.
+  const actifs = new Set(
+    (
+      verifier(await j.db.from("joueurs").select("id").in("id", amis.map((a) => a.id)).is("suppression_le", null), "Amis actifs") as { id: string }[]
+    ).map((x) => x.id),
+  );
+  return amis.filter((a) => actifs.has(a.id));
 }
 
 /** « Col du Tourmalet » → « le col du Tourmalet » ; un nom sans type reste entre guillemets. */
