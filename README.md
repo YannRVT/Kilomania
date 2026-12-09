@@ -54,6 +54,8 @@ Achats de pignons : l'app achète par RevenueCat (development build, pas Expo Go
 
 L'altitude vient de la BD ALTI 25 m de l'IGN, lue sur le disque du serveur (aucun service en ligne pendant le jeu) : pentes, D+ et côtes sont calculés par le serveur et figés avec l'étape.
 
+Tests de bout en bout : ils tournent sur une base Supabase **locale** (Docker), jamais sur le projet en ligne. `npm run e2e:base` la démarre, applique les migrations, importe les communes et écrit `.env.e2e` (jamais commité) ; puis `npm run e2e`, routeur lancé (environ 1 min 20). `npm run e2e:base -- --reset` repart d'une base vide. Une nouvelle migration s'essaie là avant `supabase db push`. Le script retire `supabase/.temp/rest-version` : `supabase link` y recopie la version de PostgREST du projet en ligne, qui n'existe pas en image Docker.
+
 ## Tester sur iPhone (à partir de la phase 2)
 
 L'app est prévue en React Native avec Expo. Deux façons de l'ouvrir sur ton iPhone pendant le développement :
