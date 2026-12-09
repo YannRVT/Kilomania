@@ -19,6 +19,7 @@ import { api, ErreurServeur, type Aliment, type Apercu, type CyclisteAnonyme, ty
 import { AvertissementCols, AvertissementMeteo, IconeMeteo, Prevision } from "./src/Meteo";
 import { CommandesMeteo, CouchesMeteo, useCalqueMeteo } from "./src/CalqueMeteo";
 import { EcranNuit } from "./src/Nuit";
+import { EcranGarage } from "./src/Garage";
 import { EcranRavito, Jauges } from "./src/Ravito";
 import { Profil } from "./src/Profil";
 import { EcranProfil } from "./src/ProfilCoureur";
@@ -46,7 +47,7 @@ const GAIN_AFFICHE_MS = 60 * 60_000;
 
 type Panneau = "etat" | "villes" | "apercu";
 type Onglet = "carte" | "ravito" | "nuit" | "profil" | "reglages";
-type VoletProfil = "coureur" | "classements" | "palmares" | "amis";
+type VoletProfil = "coureur" | "garage" | "classements" | "palmares" | "amis";
 
 export default function App() {
   return (
@@ -347,7 +348,7 @@ function Jeu() {
         <StatusBar style="dark" />
         <SafeAreaView edges={["top"]} style={styles.plein}>
           <View accessibilityRole="tablist" style={styles.volets}>
-            {(["coureur", "classements", "palmares", "amis"] as const).map((v) => (
+            {(["coureur", "garage", "classements", "palmares", "amis"] as const).map((v) => (
               <Pressable
                 key={v}
                 accessibilityRole="tab"
@@ -355,11 +356,12 @@ function Jeu() {
                 onPress={() => setVolet(v)}
                 style={[styles.volet, volet === v && styles.voletActif]}
               >
-                <Text style={[styles.voletTexte, volet === v && styles.voletTexteActif]}>{{ coureur: "Coureur", classements: "Classements", palmares: "Palmarès", amis: "Amis" }[v]}</Text>
+                <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.voletTexte, volet === v && styles.voletTexteActif]}>{{ coureur: "Coureur", garage: "Garage", classements: "Classements", palmares: "Palmarès", amis: "Amis" }[v]}</Text>
               </Pressable>
             ))}
           </View>
           {volet === "coureur" && <EcranProfil onChoisirEtape={() => (setOnglet("carte"), void ouvrirVilles("remplacer"))} />}
+          {volet === "garage" && <EcranGarage />}
           {volet === "classements" && <EcranClassements />}
           {volet === "palmares" && <EcranPalmares />}
           {volet === "amis" && (

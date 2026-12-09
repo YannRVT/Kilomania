@@ -3,7 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { neigeA, type Meteo, type SourceMeteo } from "../moteur/meteo.ts";
 import { alertesMeteo, appliquer, avancer, chronologie, nouveauCoureur, transactionsDeDepart, type Action, type AlerteMeteo, type Contexte, type Refus } from "../moteur/moteur.ts";
-import type { Parametres } from "../moteur/parametres.ts";
+import { EMPLACEMENTS, type Parametres } from "../moteur/parametres.ts";
 import { DIFFICULTES, intituleDefi, type TypeDefi } from "../moteur/defis.ts";
 import { nomBadge, type Famille, type Progression as ProgressionBadge } from "../moteur/badges.ts";
 import { fileMax, vitessePlat, xpCumulee } from "../moteur/regles.ts";
@@ -1291,8 +1291,13 @@ const ALIMENTS = ["gel", "barre"] as const;
 const QUANTITE_MAX = 20;
 
 function lireAction(corps: unknown): Action {
-  const b = (corps ?? {}) as { type?: unknown; aliment?: unknown; quantite?: unknown; minutes?: unknown; decalageMin?: unknown };
+  const b = (corps ?? {}) as { type?: unknown; aliment?: unknown; quantite?: unknown; minutes?: unknown; decalageMin?: unknown; emplacement?: unknown };
   switch (b.type) {
+    case "acheterEquipement": {
+      const emplacement = EMPLACEMENTS.find((x) => x === b.emplacement);
+      if (!emplacement) throw new ErreurJeu(400, "emplacement", "Emplacement d'équipement inconnu.");
+      return { type: "acheterEquipement", emplacement };
+    }
     case "manger":
     case "acheterRavito": {
       const aliment = ALIMENTS.find((a) => a === b.aliment);
