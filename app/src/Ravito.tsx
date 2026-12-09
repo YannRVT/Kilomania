@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { EcranBoutique, PignonsManquants } from "./Boutique";
 import { api, ErreurServeur, type Aliment, type VueEtat } from "./api";
 import type { Instant } from "./trace";
 
@@ -31,16 +32,20 @@ export function Jauges({ energie, estomac, capacite }: { energie: number; estoma
 
 export function EcranRavito({ vue, jauges, onVue }: { vue: VueEtat; jauges: Instant; onVue: (v: VueEtat) => void }) {
   const [erreur, setErreur] = useState<string | null>(null);
+  const [manque, setManque] = useState<number | null>(null);
+  const [boutique, setBoutique] = useState(false);
   const [occupe, setOccupe] = useState(false);
   const r = vue.ravito;
 
   async function acheter(aliment: Aliment) {
     setErreur(null);
+    setManque(null);
     try {
       setOccupe(true);
       onVue(await api.acheter(aliment, 1));
     } catch (e) {
-      setErreur(e instanceof ErreurServeur && e.manque ? `Il te manque ${e.manque} pignons.` : e instanceof Error ? e.message : String(e));
+      if (e instanceof ErreurServeur && e.manque) setManque(e.manque);
+      else setErreur(e instanceof Error ? e.message : String(e));
     } finally {
       setOccupe(false);
     }
@@ -51,13 +56,27 @@ export function EcranRavito({ vue, jauges, onVue }: { vue: VueEtat; jauges: Inst
     { aliment: "barre" as const, nom: "Barre", effet: `+${r.barre.energie} % d'énergie en ${r.barre.dureeH} h · ${r.barre.estomac} points d'estomac`, prix: r.barre.prix },
   ];
 
+  if (boutique)
+    return (
+      <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
+        <EcranBoutique
+          onFermer={() => (setBoutique(false), setManque(null))}
+          onCredit={() => void api.etat().then(onVue).catch(() => {})}
+        />
+      </SafeAreaView>
+    );
+
   return (
     <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={styles.page}>
         <Text style={styles.titre}>Ravito</Text>
         <Text style={styles.solde}>{vue.coureur.pignons} pignons</Text>
         <Jauges energie={jauges.energie} estomac={jauges.estomac} capacite={r.estomacCapacite} />
+        <Pressable accessibilityRole="button" onPress={() => setBoutique(true)} hitSlop={8}>
+          <Text style={styles.lien}>Acheter des pignons</Text>
+        </Pressable>
         {erreur && <Text style={styles.erreur}>{erreur}</Text>}
+        {manque !== null && <PignonsManquants manque={manque} onPacks={() => setBoutique(true)} />}
         {articles.map((a) => (
           <View key={a.aliment} style={styles.article}>
             <View style={{ flex: 1, gap: 2 }}>
@@ -97,6 +116,7 @@ const styles = StyleSheet.create({
   acheter: { backgroundColor: "#d1242f", borderRadius: 10, paddingVertical: 10, paddingHorizontal: 14 },
   acheterTexte: { color: "#fff", fontWeight: "700", fontSize: 14 },
   aide: { fontSize: 13, color: "#59636e" },
+  lien: { fontSize: 14, fontWeight: "600", color: "#0969da" },
   jauge: { flexDirection: "row", alignItems: "center", gap: 8 },
   jaugeLibelle: { width: 62, fontSize: 12, color: "#59636e" },
   jaugeFond: { flex: 1, height: 8, borderRadius: 4, backgroundColor: "#eaeef2", overflow: "hidden" },

@@ -37,9 +37,11 @@ export async function demarrerServeur(
   urlRouteur = process.env.GRAPHHOPPER_URL ?? "http://localhost:8989",
   surcharges: string[] = [],
   urlPush?: string,
+  revenueCat?: { url: string; cle: string },
 ): Promise<string> {
   const s = creerServeur({
     urlPush,
+    revenueCat,
     email: { url: (await fauxEmail()).url, cle: "cle-de-test", expediteur: "Kilomania <test@kilomania.test>" },
     supabaseUrl: env("SUPABASE_URL"),
     cleSecrete: env("SUPABASE_SECRET_KEY"),

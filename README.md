@@ -50,6 +50,8 @@ E-mails (accord parental des moins de 15 ans) : envoyés par Resend avec `RESEND
 
 Notifications push : le serveur les programme et les envoie chaque minute par le service push d'Expo. Pour les recevoir sur un téléphone, il faut un development build (pas Expo Go), une autorisation donnée au premier lancement et l'identifiant du projet EAS dans `app/.env` : `EXPO_PUBLIC_EAS_PROJECT_ID=<uuid>` (`eas init` le crée). Sans cet identifiant, l'app joue normalement sans push ; l'onglet Réglages montre quand même les notifications reçues et à venir.
 
+Achats de pignons : l'app achète par RevenueCat (development build, pas Expo Go) avec les clés publiques `EXPO_PUBLIC_REVENUECAT_IOS` et `EXPO_PUBLIC_REVENUECAT_ANDROID` dans `app/.env` ; les 5 produits consommables (`pignons_bidon`, `pignons_musette`, `pignons_sacoche`, `pignons_coffre`, `pignons_camion`) sont déclarés dans App Store Connect, la Play Console et RevenueCat. Le serveur ne crédite qu'après avoir vérifié l'achat auprès de RevenueCat, avec la clé secrète `REVENUECAT_SECRET_KEY` dans `.env.local` ; sans clé, la boutique affiche les packs mais aucun achat n'est crédité.
+
 L'altitude vient de la BD ALTI 25 m de l'IGN, lue sur le disque du serveur (aucun service en ligne pendant le jeu) : pentes, D+ et côtes sont calculés par le serveur et figés avec l'étape.
 
 ## Tester sur iPhone (à partir de la phase 2)

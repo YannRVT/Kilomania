@@ -169,6 +169,15 @@
 | P19-C1 | Dans un port relié : destinations en Corse, ferry compris | e2e/p19-c1-c3-corse.test.ts |
 | P19-C2 | Étape avec ferry : traversée affichée, coureur aussitôt en Corse | e2e/p19-c1-c3-corse.test.ts |
 | P19-C3 | En Corse, aucun km ajouté pour la traversée | e2e/p19-c1-c3-corse.test.ts ; tests/ferry.test.ts (invariant) |
+| P20-C1 | Boutique : 5 packs, pignons et prix en euros | e2e/p20-c1-c8-boutique.test.ts ; affichage : contrôle sur iPhone |
+| P20-C2 | Premier Bidon : 2 000 pignons crédités | e2e/p20-c1-c8-boutique.test.ts (faux RevenueCat) |
+| P20-C3 | Deuxième Bidon : 1 000 pignons crédités | e2e/p20-c1-c8-boutique.test.ts (faux RevenueCat) |
+| P20-C4 | Achat annulé : message clair, solde inchangé | e2e/p20-c1-c8-boutique.test.ts (rien crédité) ; message et fenêtre du store : contrôle sur iPhone (development build, sandbox) |
+| P20-C5 | Échec côté store : erreur, rien crédité ni débité | e2e/p20-c1-c8-boutique.test.ts (RevenueCat en panne) |
+| P20-C6 | Pignons insuffisants : combien il manque, comment en gagner, lien vers les packs | e2e/p20-c1-c8-boutique.test.ts (montant manquant) ; texte et lien : contrôle sur iPhone |
+| P20-C7 | Mineur sous contrôle parental : demande d'autorisation du store | e2e/p20-c1-c8-boutique.test.ts (achat en attente, rien crédité) ; demande du store : contrôle sur iPhone (Ask to Buy en sandbox) |
+| P20-C8 | Réinstallation et restauration : solde intact | e2e/p20-c1-c8-boutique.test.ts |
+| Invariants P20 | Un reçu crédité une fois ; bonus du premier achat une fois par compte | e2e/p20-c1-c8-boutique.test.ts ; clé primaire de `achats` et `crediter_achat` (migration 20261211090000) |
 | Invariants P7 | Même zone et même heure, même météo ; constatée = prévue | tests/meteo.test.ts, e2e/p7-c2-c6-prevision.test.ts |
 | P8-C1 … P8-C9 | Phase 8 : Notifications push (9 critères) | pas encore de test |
 | P9-C1 … P9-C7 | Phase 9 : Inscription complète et comptes « jeune » (7 critères) | pas encore de test |
@@ -181,14 +190,12 @@
 | P16-C1 … P16-C4 | Phase 16 : Amis et rivaux sur la carte (4 critères) | pas encore de test |
 | P17-C1 … P17-C6 | Phase 17 : Calque météo à 48 h et événements rares (6 critères) | pas encore de test |
 | P18-C1 … P18-C6 | Phase 18 : Profils Grimpeur, Baroudeur et Aventurier (6 critères) | pas encore de test |
-| P19-C1 … P19-C3 | Phase 19 : Corse par ferry (3 critères) | pas encore de test |
-| P20-C1 … P20-C8 | Phase 20 : Boutique de packs de pignons (8 critères) | pas encore de test |
 | P21-C1 … P21-C6 | Phase 21 : Garage et équipement (6 critères) | pas encore de test |
 | P22-C1 … P22-C4 | Phase 22 : Cosmétiques (4 critères) | pas encore de test |
 | P23-C1 … P23-C6 | Phase 23 : Options en pignons et partage d'étape (6 critères) | pas encore de test |
 | P24-C1 … P24-C4 | Phase 24 : Réglages et compte (4 critères) | pas encore de test |
 
-Couverture : 128/156 parcours (phases 1 à 19) : 125 par tests automatiques ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
+Couverture : 136/156 parcours (phases 1 à 20) : 133 par tests automatiques ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
 
 ## Parcours
 

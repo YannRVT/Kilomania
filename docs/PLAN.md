@@ -580,14 +580,14 @@ La boutique vend les 5 packs de pignons avec le prix en euros. Le premier achat 
 
 ### Critères d'acceptation
 
-- [ ] **P20-C1** : Un joueur ouvre la boutique, il voit les 5 packs avec leur nombre de pignons et leur prix en euros.
-- [ ] **P20-C2** : Un joueur achète son premier pack Bidon, il voit 2 000 pignons crédités.
-- [ ] **P20-C3** : Le même joueur achète un deuxième pack Bidon, il voit 1 000 pignons crédités.
-- [ ] **P20-C4** : Un joueur annule l'achat dans la fenêtre du store, il voit un message clair et son solde inchangé.
-- [ ] **P20-C5** : Un achat échoue côté store, le joueur voit un message d'erreur et aucun pignon crédité ni débité.
-- [ ] **P20-C6** : Un joueur sans pignons suffisants pour un article voit combien il lui en manque, comment en gagner, et un lien vers les packs.
-- [ ] **P20-C7** : Un joueur mineur soumis au contrôle parental lance un achat, il voit la demande d'autorisation du store.
-- [ ] **P20-C8** : Un joueur réinstalle l'app et restaure ses achats, il voit son solde de pignons intact.
+- [x] **P20-C1** : Un joueur ouvre la boutique, il voit les 5 packs avec leur nombre de pignons et leur prix en euros.
+- [x] **P20-C2** : Un joueur achète son premier pack Bidon, il voit 2 000 pignons crédités.
+- [x] **P20-C3** : Le même joueur achète un deuxième pack Bidon, il voit 1 000 pignons crédités.
+- [x] **P20-C4** : Un joueur annule l'achat dans la fenêtre du store, il voit un message clair et son solde inchangé.
+- [x] **P20-C5** : Un achat échoue côté store, le joueur voit un message d'erreur et aucun pignon crédité ni débité.
+- [x] **P20-C6** : Un joueur sans pignons suffisants pour un article voit combien il lui en manque, comment en gagner, et un lien vers les packs.
+- [x] **P20-C7** : Un joueur mineur soumis au contrôle parental lance un achat, il voit la demande d'autorisation du store.
+- [x] **P20-C8** : Un joueur réinstalle l'app et restaure ses achats, il voit son solde de pignons intact.
 
 ### Invariants
 
