@@ -548,13 +548,13 @@ Les trois profils se débloquent en jouant, chacun en trois paliers, avec leur e
 
 ### Ce qu'on livre
 
-Le joueur peut choisir une étape vers la Corse depuis un port du continent : le coureur prend le ferry (temps de traversée, sans kilomètres) puis roule en Corse.
+Le joueur peut choisir une étape vers la Corse depuis un port du continent : le coureur prend le ferry (traversée instantanée, sans kilomètres) puis roule en Corse.
 
 ### Critères d'acceptation
 
-- [ ] **P19-C1** : Un joueur dans un port relié à la Corse ouvre le choix d'étape, il voit des destinations en Corse avec la durée de traversée.
-- [ ] **P19-C2** : Un joueur valide une étape avec ferry, il voit son coureur au statut « ferry » pendant la traversée.
-- [ ] **P19-C3** : La traversée se termine, le joueur voit le coureur en Corse, sans km ajoutés pour la traversée.
+- [x] **P19-C1** : Un joueur dans un port relié à la Corse ouvre le choix d'étape, il voit des destinations en Corse, traversée en ferry comprise.
+- [x] **P19-C2** : Un joueur valide une étape avec ferry, il voit la traversée sur son étape et son coureur repartir aussitôt du port corse.
+- [x] **P19-C3** : La traversée se termine, le joueur voit le coureur en Corse, sans km ajoutés pour la traversée.
 
 ### Invariants
 

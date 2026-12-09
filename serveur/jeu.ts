@@ -7,9 +7,10 @@ import type { Parametres } from "../moteur/parametres.ts";
 import { DIFFICULTES, intituleDefi, type TypeDefi } from "../moteur/defis.ts";
 import { nomBadge, type Famille, type Progression as ProgressionBadge } from "../moteur/badges.ts";
 import { fileMax, vitessePlat, xpCumulee } from "../moteur/regles.ts";
-import type { EtatCoureur, Evenement, Itineraire, Minute, Statut, Transaction } from "../moteur/types.ts";
+import type { EtatCoureur, Evenement, Itineraire, Minute, Segment, Statut, Transaction } from "../moteur/types.ts";
 import { regionDe } from "./regions.ts";
 import { noterSemaines } from "./classements.ts";
+import { destinationsFerry, segmentFerry, traversee, type Traversee } from "./ferry.ts";
 import { changerMaillot, maillotsPortables, vueProfils, type VueProfilCoureur } from "./profils.ts";
 import { misesEnAvant } from "./premiere-semaine.ts";
 import {
@@ -398,16 +399,18 @@ async function persister(
  * (cumul des segments) : le coureur est toujours sur le tracé.
  */
 export function positionSurTrace(points: PointTrace[], d: number): LonLat {
-  if (d <= points[0][3]) return [points[0][0], points[0][1]];
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1];
+  if (points.length === 0) return [0, 0];
+  for (let i = 0; i < points.length; i++) {
     const b = points[i];
-    if (d <= b[3]) {
-      const f = b[3] > a[3] ? (d - a[3]) / (b[3] - a[3]) : 0;
-      return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
-    }
+    if (d > b[3]) continue;
+    // Plusieurs points à la même distance (traversée en ferry, sans km) : le dernier, sur l'autre rive.
+    if (d === b[3] && points[i + 1]?.[3] === b[3]) continue;
+    if (i === 0 || d === b[3]) return [b[0], b[1]];
+    const a = points[i - 1];
+    const f = (d - a[3]) / (b[3] - a[3]);
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
   }
-  const z = points.at(-1)!;
+  const z = points[points.length - 1];
   return [z[0], z[1]];
 }
 
@@ -585,6 +588,8 @@ export interface VueEtat {
     parcouruM: number;
     points: PointTrace[];
     cols: ColEtape[];
+    /** Traversée en ferry en tête d'étape (instantanée, sans km) ; null sinon. */
+    ferry: { depart: string; arrivee: string } | null;
     arriveePrevue: string | null;
   };
   /** Étapes en file, dans l'ordre ; chacune part de l'arrivée de la précédente. */
@@ -764,6 +769,8 @@ function construireVue(j: Jeu, c: Charge, gains: Gain[]): VueEtat {
       parcouruM: parcouruSurEtape(etape, etat),
       points: etape.points,
       cols: etape.cols,
+      /** Traversée en ferry en tête d'étape (instantanée, sans km) ; null sinon. */
+      ferry: etape.itineraire.segments[0]?.ferry ?? null,
       arriveePrevue: prevue === null ? null : iso(prevue),
     },
     file: c.file.map((f) => ({
@@ -876,7 +883,13 @@ export async function villesProches(j: Jeu, joueurId: string, t: Minute, mode: M
     lat: v.lat,
     distanceKm: Math.round(v.distance_m / 100) / 10,
   }));
-  return { depart: ici, villes: liste, misesEnAvant: await misesEnAvant(j, c, t, ici, liste) };
+  return {
+    depart: ici,
+    villes: liste,
+    misesEnAvant: await misesEnAvant(j, c, t, ici, liste),
+    /** Dans un port relié : les ports de l'autre rive, traversée instantanée et sans km. */
+    ferry: await destinationsFerry(j, ici),
+  };
 }
 
 /** Mises en avant du choix d'étape (voir premiere-semaine.ts). */
@@ -932,16 +945,19 @@ export async function apercu(j: Jeu, joueurId: string, corps: unknown, t: Minute
   } else {
     arrivee = { code: null, nom: "Point choisi", lon: dest.lon, lat: dest.lat };
   }
-  const volOiseau = distanceM([depart.lon, depart.lat], [arrivee.lon, arrivee.lat]);
+  // Autre rive (Corse) : depuis un port relié, la route commence au port d'arrivée ; la traversée ne compte pas.
+  const ferry = await traversee(j, depart, arrivee);
+  const debutRoute = ferry ? ferry.arrivee : depart;
+  const volOiseau = distanceM([debutRoute.lon, debutRoute.lat], [arrivee.lon, arrivee.lat]);
   const { distanceMinKm, distanceMaxKm } = j.p.etapes;
-  if ((volOiseau < distanceMinKm * 1000 && !objectif) || volOiseau > distanceMaxKm * 1000)
+  if ((volOiseau < distanceMinKm * 1000 && !objectif && !ferry) || volOiseau > distanceMaxKm * 1000)
     throw new ErreurJeu(
       422,
       "hors_rayon",
       `Une étape va de ${distanceMinKm} à ${distanceMaxKm} km à vol d'oiseau (ici ${Math.round(volOiseau / 1000)} km).`,
     );
 
-  const variantes = await calculerVariantes(j, depart, arrivee);
+  const variantes = ferry ? await variantesFerry(j, ferry, arrivee) : await calculerVariantes(j, depart, arrivee);
   const etat = c.coureur.etat;
   // Pour l'estimation, on ignore la limite de changement (elle est vérifiée à la validation).
   const libre: EtatCoureur = { ...etat, dernierChangementItineraire: null };
@@ -1003,6 +1019,8 @@ export async function apercu(j: Jeu, joueurId: string, corps: unknown, t: Minute
       prevision,
       /** Cols que le coureur trouvera fermés par la neige : il s'arrêtera au pied jusqu'à leur réouverture. */
       colsFermes,
+      /** Traversée en ferry (instantanée, sans km) en tête d'étape ; null sinon. */
+      ferry: brut.itineraire.segments[0]?.ferry ?? null,
       /** Tempête ou canicule sur l'étape, annoncées avant de la valider. */
       alertes: vuesAlertes(
         essai.etat,
@@ -1020,6 +1038,30 @@ export async function coordVille(j: Jeu, code: string): Promise<Point> {
   const r = verifier(await j.db.rpc("ville_coord", { code_ville: code }), "Position de la ville") as Point[];
   if (!r[0]) throw new ErreurJeu(404, "ville_inconnue", "Ville inconnue.");
   return r[0];
+}
+
+/**
+ * Étape avec traversée : la route (ses variantes) depuis le port d'arrivée, précédée du segment de ferry.
+ * Destination = le port lui-même : aucune route, la traversée seule.
+ */
+async function variantesFerry(j: Jeu, t: Traversee, arrivee: { code: string | null; lon: number; lat: number }) {
+  const routes =
+    distanceM([t.arrivee.lon, t.arrivee.lat], [arrivee.lon, arrivee.lat]) < j.p.etapes.segmentM
+      ? [{ points: [] as PointTrace[], distanceM: 0, dplusM: 0, itineraire: { id: "brouillon", segments: [] as Segment[] }, cols: [] as ColEtape[], variante: "le plus court" }]
+      : await calculerVariantes(j, t.arrivee, arrivee);
+  return routes.map((r) => {
+    const alt = r.points[0]?.[2] ?? 0;
+    const traversee = segmentFerry(t, alt);
+    // Sans route, la ville d'arrivée est atteinte au bout de la traversée.
+    if (!r.itineraire.segments.length && arrivee.code !== null) traversee.ville = arrivee.code;
+    const depart: PointTrace = [t.depart.lon, t.depart.lat, alt, 0];
+    const quai: PointTrace = [t.arrivee.lon, t.arrivee.lat, alt, 0];
+    return {
+      ...r,
+      points: [depart, ...(r.points.length ? r.points : [quai])],
+      itineraire: { ...r.itineraire, segments: [traversee, ...r.itineraire.segments] },
+    };
+  });
 }
 
 /** Calcule les variantes d'une étape : « le plus court », et « le plus montagneux » s'il grimpe nettement plus. */

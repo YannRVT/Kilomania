@@ -9,14 +9,15 @@ export type LonLat = [number, number];
 /** Point du tracé à `d` mètres du départ ; toujours sur le tracé (bornes comprises). */
 export function positionSurTrace(points: PointTrace[], d: number): LonLat {
   if (points.length === 0) return [0, 0];
-  if (d <= points[0][3]) return [points[0][0], points[0][1]];
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1];
+  for (let i = 0; i < points.length; i++) {
     const b = points[i];
-    if (d <= b[3]) {
-      const f = b[3] > a[3] ? (d - a[3]) / (b[3] - a[3]) : 0;
-      return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
-    }
+    if (d > b[3]) continue;
+    // Plusieurs points à la même distance (traversée en ferry, sans km) : le dernier, sur l'autre rive.
+    if (d === b[3] && points[i + 1]?.[3] === b[3]) continue;
+    if (i === 0 || d === b[3]) return [b[0], b[1]];
+    const a = points[i - 1];
+    const f = (d - a[3]) / (b[3] - a[3]);
+    return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
   }
   const z = points[points.length - 1];
   return [z[0], z[1]];

@@ -1,10 +1,10 @@
 // P5-C1 : une étape qui a deux variantes montre « le plus court » et « le plus montagneux » avec distances et D+.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CHARTRES, iso, joueurAvecApercu, T0, VERSAILLES } from "./aides.ts";
+import { iso, joueurAvecApercu, RAMBOUILLET, T0, VERSAILLES } from "./aides.ts";
 
-test("P5-C1 : Paris → Chartres propose le plus court et le plus montagneux ; on peut valider l'un ou l'autre", async () => {
-  const { j, apercu } = await joueurAvecApercu(CHARTRES);
+test("P5-C1 : Paris → Rambouillet propose le plus court et le plus montagneux ; on peut valider l'un ou l'autre", async () => {
+  const { j, apercu } = await joueurAvecApercu(RAMBOUILLET);
   assert.equal(apercu.statut, 200, JSON.stringify(apercu.corps));
   const [court, montagne] = apercu.corps.variantes;
   assert.equal(apercu.corps.variantes.length, 2);
