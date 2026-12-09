@@ -9,16 +9,28 @@ import { createClient, isAuthRetryableFetchError, type SupabaseClient } from "@s
 import { creerServeur } from "../serveur/serveur.ts";
 
 const RACINE = fileURLToPath(new URL("..", import.meta.url));
+// Base Supabase locale (npm run e2e:base écrit .env.e2e), jamais le projet en ligne.
 try {
-  process.loadEnvFile(`${RACINE}.env.local`);
+  process.loadEnvFile(`${RACINE}.env.e2e`);
 } catch {
-  // variables déjà présentes
+  // variables déjà présentes, sinon refus ci-dessous
 }
+
+const DEMARRER = "Démarre Supabase local : npm run e2e:base (Docker doit tourner).";
 
 function env(nom: string): string {
   const v = process.env[nom];
-  if (!v) throw new Error(`${nom} manquant (.env.local) : les tests de bout en bout ont besoin de la vraie pile.`);
+  if (!v) throw new Error(`${nom} manquant (.env.e2e). ${DEMARRER}`);
   return v;
+}
+
+const hote = new URL(env("SUPABASE_URL")).hostname;
+if (hote !== "127.0.0.1" && hote !== "localhost")
+  throw new Error(`Les tests de bout en bout ne tournent que sur Supabase local, pas sur ${hote}. ${DEMARRER}`);
+try {
+  await fetch(`${env("SUPABASE_URL")}/auth/v1/health`, { signal: AbortSignal.timeout(3000) });
+} catch {
+  throw new Error(`Supabase local ne répond pas sur ${env("SUPABASE_URL")}. ${DEMARRER}`);
 }
 
 const admin = createClient(env("SUPABASE_URL"), env("SUPABASE_SECRET_KEY"), {

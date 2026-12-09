@@ -24,6 +24,8 @@ Décisions durables qui s'appliquent à toutes les phases :
 - **Statuts du coureur** : `roule`, `fringale`, `pause`, `repos` (arrivé sans étape), `nuit`, `ferry`.
 - **Données géographiques** : villes et cols de France métropolitaine importés une fois, mise à jour mensuelle ; liste des lieux mythiques saisie à la main.
 - **Comptes** : authentification Supabase ; pseudo obligatoire ; tranche d'âge stockée (moins de 15 ans = compte « jeune »).
+- **Environnements Supabase (9 décembre 2026)** : les tests de bout en bout tournent sur une base Supabase locale (Docker, `supabase start`), migrations comprises ; le projet en ligne ne sert qu'à l'app. Raison : une suite complète relit des itinéraires de 200 Ko des milliers de fois, et 6 lancements ont épuisé les 5 Go de transfert du plan gratuit. Une migration s'essaie en local avant d'être poussée en ligne.
+- **Design (9 décembre 2026)** : `docs/DESIGN.md` est la référence visuelle des phases 26 à 31 (thème sombre unique, turquoise réservé au coureur, Barlow Condensed et DM Sans, carte sombre puis photo aérienne IGN, vue coureur en aplats). Les règles qui décident d'un rendu (aspect du coureur, décor, ciel, seuil de zoom) sont des fonctions pures testées automatiquement ; le rendu lui-même est contrôlé sur iPhone.
 
 ---
 
@@ -705,3 +707,181 @@ L'écran Réglages (notifications, unités, compte, confidentialité), la connex
 ---
 
 > **Jalon : v0.3, puis lancement v1.0 France** (phases 20 à 24 et publication sur les stores).
+
+---
+
+## Phase 25 : Tests de bout en bout sur Supabase local
+
+**User stories** : aucune (outillage)
+
+### Ce qu'on livre
+
+La suite E2E tourne contre une base Supabase locale, lancée par Docker : les migrations y sont appliquées et les communes importées, et les tests lisent leurs clés dans une configuration à part. Le projet en ligne n'est plus touché par les tests. La procédure (démarrer, remettre à zéro, importer, lancer) est documentée dans `docs/VERIFICATION.md` et le README.
+
+### Critères d'acceptation
+
+- [x] **P25-C1** : Un développeur démarre Supabase local, applique les migrations et importe les communes, il voit la base prête (`supabase status` répond, la table des villes est remplie).
+- [x] **P25-C2** : Un développeur lance la suite E2E, il voit tous les tests passer contre la base locale.
+- [ ] **P25-C3** : Un développeur lance la suite E2E, il voit dans la page Usage du projet en ligne que le transfert sortant n'a pas bougé pendant le lancement.
+- [x] **P25-C4** : Un développeur lance la suite E2E sans Supabase local démarré, il voit un message clair qui lui dit de le démarrer, et aucun test ne touche le projet en ligne.
+
+## Bloquée par
+
+Aucune — démarrable immédiatement.
+
+---
+
+## Phase 26 : Fondations visuelles et nouvelle organisation des écrans
+
+**User stories** : habillage des US existantes (référence : `docs/DESIGN.md`)
+
+### Ce qu'on livre
+
+L'app adopte le système de design : polices, palette, thème sombre unique, icônes, logo à l'écran de démarrage. La navigation passe à 4 onglets (Carte, Classements, Garage, Profil ; Réglages derrière une icône du Profil). Sur la carte, un panneau du bas tirable montre le statut et la vitesse, les jauges d'énergie et d'estomac, l'étape en cours avec son profil d'altitude, et les actions Manger, Ravito et Nuit ; Ravito et Nuit s'ouvrent en feuille depuis ce panneau au lieu d'être des onglets.
+
+### Critères d'acceptation
+
+- [ ] **P26-C1** : Un joueur ouvre l'app, il voit l'écran de démarrage au logo Kilomania puis la carte avec le panneau du bas, dans le thème sombre.
+- [ ] **P26-C2** : Un joueur regarde la barre d'onglets, il voit Carte, Classements, Garage et Profil, et retrouve les Réglages depuis le Profil.
+- [ ] **P26-C3** : Un joueur dont le coureur roule regarde le panneau, il voit le statut, la vitesse, l'énergie, l'estomac et le profil de l'étape avec sa position.
+- [ ] **P26-C4** : Un joueur touche Manger, Ravito ou Nuit dans le panneau, il voit l'action correspondante sans quitter la carte.
+- [ ] **P26-C5** : Un joueur dont le coureur a moins de 30 % d'énergie voit la jauge en ambre ; en fringale, il voit une alerte corail.
+- [ ] **P26-C6** : Un joueur sans étape en cours regarde le panneau, il voit un appel à choisir sa prochaine étape au lieu du profil.
+
+### Invariants
+
+- La couleur d'une jauge ne dépend que de sa valeur et du statut : turquoise au-dessus de 30 %, ambre en dessous, corail en fringale.
+
+## Bloquée par
+
+- Phase 24 (les PR #20 à #26 fusionnées)
+
+---
+
+## Phase 27 : La carte
+
+**User stories** : habillage des US existantes (référence : `docs/DESIGN.md`)
+
+### Ce qu'on livre
+
+En vue large, une carte vectorielle redessinée dans la palette sombre ; en zoomant sur le coureur, un fondu vers la photo aérienne de l'IGN, assombrie d'un voile, avec les noms des villes et des cols par-dessus. La trace parcourue est en trait plein turquoise (ou dans la couleur de trace achetée), la trace à venir en pointillés. Les amis et le peloton sont des points à la couleur de leur maillot.
+
+### Critères d'acceptation
+
+- [ ] **P27-C1** : Un joueur voit la France entière, il voit la carte sombre aux couleurs de l'app.
+- [ ] **P27-C2** : Un joueur zoome sur son coureur, il voit la photo aérienne de la route à partir de l'échelle de la commune, avec les noms de lieux lisibles.
+- [ ] **P27-C3** : Un joueur regarde son étape, il voit la partie parcourue en trait plein et la partie à venir en pointillés.
+- [ ] **P27-C4** : Un joueur qui a acheté une couleur de trace la voit sur la partie parcourue.
+- [ ] **P27-C5** : Un joueur sans réseau regarde la carte, il voit la carte déjà chargée et le bandeau hors ligne, sans écran vide.
+
+### Invariants
+
+- Sous le seuil de zoom, la photo aérienne est invisible ; au-dessus du seuil plus la durée du fondu, la carte vectorielle n'est plus visible sous la photo.
+
+## Bloquée par
+
+- Phase 26
+
+---
+
+## Phase 28 : Le coureur sur la carte
+
+**User stories** : habillage des US existantes (référence : `docs/DESIGN.md`)
+
+### Ce qu'on livre
+
+Le coureur devient un pictogramme de cycliste vu du dessus, orienté selon le cap de la route, aux couleurs de son maillot et de son casque, avec un contour turquoise. Il pédale quand il roule. Son aspect suit son statut : pied à terre en pause ou au repos, tente la nuit, halo corail en fringale. En vue large, il redevient un point. Avec « Réduire les animations », il ne pédale pas.
+
+### Critères d'acceptation
+
+- [ ] **P28-C1** : Un joueur dont le coureur roule zoome sur lui, il voit un cycliste orienté dans le sens de la route, qui pédale.
+- [ ] **P28-C2** : Un joueur dont le coureur est en pause ou au repos le voit pied à terre.
+- [ ] **P28-C3** : Un joueur dont le coureur dort la nuit le voit sous une tente.
+- [ ] **P28-C4** : Un joueur dont le coureur est en fringale voit un halo corail autour de lui.
+- [ ] **P28-C5** : Un joueur qui change de maillot ou de casque voit son cycliste avec les nouvelles couleurs.
+- [ ] **P28-C6** : Un joueur qui a activé « Réduire les animations » voit son cycliste immobile, toujours orienté.
+
+### Invariants
+
+- L'orientation du cycliste est le cap du segment de trace où il se trouve.
+- À chaque statut correspond un seul aspect.
+
+## Bloquée par
+
+- Phase 27
+
+---
+
+## Phase 29 : La vue coureur
+
+**User stories** : habillage des US existantes (référence : `docs/DESIGN.md`)
+
+### Ce qu'on livre
+
+Une bascule « Carte / Coureur » sur l'onglet Carte ouvre une scène où l'on voit son coureur de dos, en aplats. Le décor suit la pente (plat : champs ; montée : virages et montagne ; col : panneau avec nom et altitude), le ciel suit l'heure locale et la météo (aube, jour, crépuscule, nuit, pluie, vent), et les plans défilent à la vitesse du coureur. La nuit, il dort sous une tente. Le panneau du bas est le même que sur la carte. Rien n'est animé en arrière-plan ; avec « Réduire les animations », la scène est une image fixe mise à jour chaque minute.
+
+### Critères d'acceptation
+
+- [ ] **P29-C1** : Un joueur touche « Coureur », il voit son coureur de dos avec son maillot et son casque, et le même panneau du bas.
+- [ ] **P29-C2** : Un joueur dont le coureur monte un col voit une route en lacets vers la montagne ; sur le plat, il voit des champs.
+- [ ] **P29-C3** : Un joueur dont le coureur approche d'un sommet voit le panneau du col avec son nom et son altitude.
+- [ ] **P29-C4** : Un joueur regarde la scène à l'aube, en plein jour, au crépuscule puis la nuit, il voit le ciel changer selon l'heure locale du coureur.
+- [ ] **P29-C5** : Un joueur dont le coureur roule sous la pluie ou face au vent le voit dans la scène.
+- [ ] **P29-C6** : Un joueur dont le coureur dort voit la tente sous un ciel de nuit.
+- [ ] **P29-C7** : Un joueur qui a activé « Réduire les animations » voit une scène fixe, mise à jour chaque minute.
+
+### Invariants
+
+- La scène ne dépend que de l'état du coureur à l'instant affiché (pente, statut, heure locale, météo, vitesse) : même état, même scène.
+
+## Bloquée par
+
+- Phase 26
+
+---
+
+## Phase 30 : Les célébrations
+
+**User stories** : habillage des US existantes (référence : `docs/DESIGN.md`)
+
+### Ce qu'on livre
+
+Les grands moments ont une courte animation d'environ une seconde, sur la carte comme dans la vue coureur : col franchi (le panneau du col passe), nouvelle ville, badge, montée en ligue. Avec « Réduire les animations », ce sont de simples fondus.
+
+### Critères d'acceptation
+
+- [ ] **P30-C1** : Un joueur dont le coureur franchit un col pendant qu'il regarde voit le panneau du col passer.
+- [ ] **P30-C2** : Un joueur dont le coureur entre dans une nouvelle ville ou gagne un badge voit une courte célébration avec son nom.
+- [ ] **P30-C3** : Un joueur qui rouvre l'app après plusieurs cols franchis voit une seule célébration récapitulative, pas une file d'animations.
+- [ ] **P30-C4** : Un joueur qui a activé « Réduire les animations » voit les célébrations en simple fondu.
+
+### Invariants
+
+- Un événement donné n'est célébré qu'une fois.
+
+## Bloquée par
+
+- Phase 29
+
+---
+
+## Phase 31 : Rhabillage des autres écrans
+
+**User stories** : habillage des US existantes (référence : `docs/DESIGN.md`)
+
+### Ce qu'on livre
+
+Classements, Garage (avec la boutique et les cosmétiques), Profil, Réglages, inscription, connexion et écrans d'attente adoptent le système de design. L'image de partage d'étape porte le logo et les couleurs de Kilomania.
+
+### Critères d'acceptation
+
+- [ ] **P31-C1** : Un joueur ouvre Classements, il voit sa ligne en turquoise et les montées ou descentes de ligue en or ou en corail.
+- [ ] **P31-C2** : Un joueur ouvre le Garage, il voit l'équipement, les cosmétiques et les packs de pignons, les prix en or.
+- [ ] **P31-C3** : Un joueur ouvre son Profil puis les Réglages, il voit les mêmes polices, couleurs et surfaces que sur la carte.
+- [ ] **P31-C4** : Un nouveau joueur ouvre l'app, il voit l'inscription avec le logo et le lien « J'ai déjà un compte ».
+- [ ] **P31-C5** : Un joueur partage une étape, il voit une image avec le logo Kilomania, ses km, son D+ et ses cols.
+
+## Bloquée par
+
+- Phase 26
+

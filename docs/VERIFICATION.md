@@ -16,7 +16,7 @@
 - Routeur : `npm run routeur`, prêt quand `curl localhost:8989/health` répond `OK`
 - Serveur : `npm run serveur` → http://localhost:8787 (`GET /sante`)
 - App : `cd app && npx expo start` (development build sur iPhone, voir README)
-- Comptes de test : créés et supprimés par chaque test E2E (adresses `e2e-…@kilomania.test`)
+- Comptes de test : créés et supprimés par chaque test E2E dans la base locale (adresses `e2e-…@kilomania.test`)
 
 ## Contrôles rapides
 
@@ -28,7 +28,9 @@
 
 ## Tests de bout en bout (API)
 
-- Commande : `npm run e2e` (routeur lancé ; le serveur de jeu est démarré par les tests, avec l'horloge de test `x-kilomania-maintenant` pour avancer le temps sans attendre)
+- Base : **Supabase local**, jamais le projet en ligne (phase 25). `npm run e2e:base` démarre Supabase dans Docker, applique les migrations en attente, importe les communes si la table est vide et écrit `.env.e2e` ; `npm run e2e:base -- --reset` repart d'une base vide. Les tests refusent de tourner si `SUPABASE_URL` n'est pas `127.0.0.1` ou `localhost`, ou si Supabase local ne répond pas.
+- Commande : `npm run e2e` (Docker et Supabase local démarrés, routeur lancé ; le serveur de jeu est démarré par les tests, avec l'horloge de test `x-kilomania-maintenant` pour avancer le temps sans attendre). Durée : environ 1 min 20.
+- Une nouvelle migration s'essaie d'abord ici (`npm run e2e:base` l'applique) avant `supabase db push` vers le projet en ligne.
 - Un fichier par critère : `e2e/p2-c<n>-….test.ts`
 
 ## Couverture des parcours
@@ -202,8 +204,12 @@
 | P24-C2 | Nouveau téléphone : même coureur, même position, même solde | e2e/p24-c1-c4-compte.test.ts (vraie session anonyme puis code vérifié par Supabase Auth) |
 | P24-C3 | Suppression demandée : confirmation, plus de connexion, absent des classements et de la carte | e2e/p24-c1-c4-compte.test.ts (classement monde, connus, amis, autre téléphone déconnecté, effacement à 7 jours) |
 | P24-C4 | Suppression annulée : compte intact | e2e/p24-c1-c4-compte.test.ts (position, solde, classement) |
+| P25-C1 | Supabase local prêt : migrations appliquées, communes importées | `npm run e2e:base` (sortie « ✓ Base locale prête », 34 836 communes) |
+| P25-C2 | Suite E2E verte contre la base locale | `npm run e2e` (127/127, 9 décembre 2026) |
+| P25-C3 | Aucun transfert sortant sur le projet en ligne pendant un lancement | garde-fou de `e2e/aides.ts` (URL locale obligatoire) ; page Usage du projet en ligne : contrôle à la main |
+| P25-C4 | Sans Supabase local : message clair, rien ne touche le projet en ligne | contrôlé : URL en ligne refusée, base locale arrêtée signalée (9 décembre 2026) |
 
-Couverture : 156/156 parcours (phases 1 à 24) : 153 par tests automatiques ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
+Couverture : 160/193 parcours (phases 1 à 25 ; phases 26 à 31 du design pas encore commencées) : 155 par tests automatiques ; P25-C1 et P25-C4 par la commande de préparation ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
 
 ## Parcours
 
