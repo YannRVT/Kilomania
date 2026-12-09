@@ -11,6 +11,7 @@ import { envoyeurResend, URL_RESEND, type EnvoyerEmail } from "./email.ts";
 import { boutique, synchroniserAchats, URL_REVENUECAT, type RevenueCat } from "./achats.ts";
 import { porterCosmetique, vueCosmetiques } from "./cosmetiques.ts";
 import { vueGarage } from "./garage.ts";
+import { exporterGpx, Fichier, partage, stats } from "./stats.ts";
 import { ajouterAmi, invitation, pageInvitation, retirerAmi, vueAmis } from "./amis.ts";
 import { choisirDirection } from "./premiere-semaine.ts";
 import { vueLigue } from "./ligues.ts";
@@ -177,6 +178,7 @@ export function creerServeur(o: Options) {
     if (route === "GET /villes") return villesProches(jeu, id, t, url.searchParams.get("mode") === "file" ? "file" : "remplacer");
     if (route === "POST /etapes/apercu") return apercu(jeu, id, await corps(req), t);
     if (route === "POST /actions") return programmeAJour(id, t, agir(jeu, id, await corps(req), t));
+    if (route === "GET /stats") return stats(jeu, id, t);
     if (route === "GET /garage") return vueGarage(jeu, id, t);
     if (route === "GET /cosmetiques") return vueCosmetiques(jeu, id, t);
     if (route === "POST /cosmetiques/porter") return porterCosmetique(jeu, id, await corps(req), t);
@@ -189,6 +191,10 @@ export function creerServeur(o: Options) {
     if (route === "POST /test/distribuer" && o.horlogeDeTest) return { envoyees: await distribuer(jeu, t, pousser, id) };
     const v = /^POST \/etapes\/([0-9a-f-]{36})\/valider$/.exec(route);
     if (v) return programmeAJour(id, t, valider(jeu, id, v[1], t));
+    const gpx = /^GET \/etapes\/([0-9a-f-]{36})\/gpx$/.exec(route);
+    if (gpx) return exporterGpx(jeu, id, gpx[1], t);
+    const pa = /^GET \/etapes\/([0-9a-f-]{36})\/partage$/.exec(route);
+    if (pa) return partage(jeu, id, pa[1], t);
     const r = /^POST \/etapes\/([0-9a-f-]{36})\/retirer$/.exec(route);
     if (r) return programmeAJour(id, t, retirer(jeu, id, r[1], t));
     throw new ErreurJeu(404, "route", `Route inconnue : ${route}`);
@@ -201,7 +207,11 @@ export function creerServeur(o: Options) {
     const debut = Date.now();
     try {
       const resultat = await router(req);
-      if (resultat instanceof Html)
+      if (resultat instanceof Fichier)
+        res
+          .writeHead(200, { "content-type": `${resultat.type}; charset=utf-8`, "content-disposition": `attachment; filename="${resultat.nom}"` })
+          .end(resultat.contenu);
+      else if (resultat instanceof Html)
         res
           .writeHead(resultat.statut, { "content-type": "text/html; charset=utf-8", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'" })
           .end(resultat.html);

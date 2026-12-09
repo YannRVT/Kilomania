@@ -370,6 +370,7 @@ function rouler(e: EtatCoureur, secondes: number, ctx: Contexte, s: Sortie): { v
     if (e.energie <= 1e-9) {
       e.energie = 0;
       e.fringale = true;
+      if (e.t < e.ravitoAutoJusqua && e.musette.gel === 0 && e.musette.barre === 0) s.evenements.push({ t: e.t, type: "stockVide" });
     }
   }
   return { v: vMax, pente: penteMax };
@@ -426,11 +427,11 @@ function energieAVenir(e: EtatCoureur): number {
 function ravitoAuto(e: EtatCoureur, p: Parametres, s: Sortie) {
   if (e.t >= e.ravitoAutoJusqua || e.statut === "nuit") return;
   if (e.fringale && !refusManger(e, "gel", p)) manger(e, "gel", true, p, s);
+  // Le gel agit tout de suite : surveillé à chaque minute, pour ne pas laisser venir la fringale entre deux passages.
+  if (e.energie < 20 && !refusManger(e, "gel", p) && energieAVenir(e) + p.ravito.gel.energie <= 100) manger(e, "gel", true, p, s);
   if (e.dernierRavitoAuto !== null && e.t - e.dernierRavitoAuto < p.options.ravitoAutoIntervalleMin) return;
   e.dernierRavitoAuto = e.t;
   while (!refusManger(e, "barre", p) && energieAVenir(e) + p.ravito.barre.energie <= 100) manger(e, "barre", true, p, s);
-  if (e.energie < 20 && !refusManger(e, "gel", p) && energieAVenir(e) + p.ravito.gel.energie <= 100)
-    manger(e, "gel", true, p, s);
 }
 
 // ---------------------------------------------------------------------------
@@ -626,6 +627,7 @@ export type Action =
   | { type: "acheterRavito"; aliment: Aliment; quantite: number }
   | { type: "acheterEquipement"; emplacement: Emplacement }
   | { type: "acheterCosmetique"; id: string }
+  | { type: "acheterStats" }
   | { type: "acheterRavitoAuto"; duree: "24h" | "30j" }
   | { type: "crediterPack"; pack: string }
   | { type: "manger"; aliment: Aliment }
@@ -735,6 +737,13 @@ function executer(e: EtatCoureur, a: Action, p: Parametres, s: Sortie): Refus | 
       const r = payer(e, def.prix[niveauActuel], "equipement", s, `${a.emplacement}:${niveauActuel + 1}`);
       if (r) return r;
       e.equipement[a.emplacement] = niveauActuel + 1;
+      return null;
+    }
+    case "acheterStats": {
+      if (e.statsAvancees) return { code: "possede", message: "Tu as déjà les stats avancées." };
+      const r = payer(e, p.options.statsAvanceesPrix, "stats", s);
+      if (r) return r;
+      e.statsAvancees = true;
       return null;
     }
     case "acheterCosmetique": {

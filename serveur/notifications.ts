@@ -7,7 +7,7 @@ import type { EtatCoureur, Minute } from "../moteur/types.ts";
 import { charger, ctx, ErreurJeu, iso, libelles, texteAlerte, verifier, type Charge, type Jeu } from "./jeu.ts";
 
 /** Types désactivables par le joueur. */
-export const TYPES = ["energie", "fringale", "arrivee", "colFerme", "meteo", "col", "ville", "reprise"] as const;
+export const TYPES = ["energie", "fringale", "stock", "arrivee", "colFerme", "meteo", "col", "ville", "reprise"] as const;
 export type TypeNotif = (typeof TYPES)[number];
 export type Niveau = "agir" | "fierte" | "info";
 
@@ -63,9 +63,12 @@ export function prevoir(etat: EtatCoureur, dureeMin: number, c: Contexte, noms: 
     const nom = a.type === "tempete" ? "Tempête" : "Canicule";
     faits.push({ t: Math.max(etat.t, a.t - c.p.evenements.prevenirAvantMin), type: "meteo", niveau: "agir", nom, texte: texteAlerte(a.type, a.t, etat.decalageHoraireMin) });
   }
+  // Fringale sous ravito automatique, musette vide : « stock vide » remplace la fringale (même minute).
+  const stockVide = new Set(r.evenements.flatMap((ev) => (ev.type === "stockVide" ? [ev.t] : [])));
   for (const ev of r.evenements) {
     // La nuit masque le statut : se coucher ou se lever en fringale n'est ni une reprise ni une nouvelle fringale.
-    if (ev.type === "statut" && ev.vers === "fringale" && ev.de !== "nuit") faits.push({ t: ev.t, type: "fringale", niveau: "agir" });
+    if (ev.type === "statut" && ev.vers === "fringale" && ev.de !== "nuit")
+      faits.push({ t: ev.t, type: stockVide.has(ev.t) ? "stock" : "fringale", niveau: "agir" });
     else if (ev.type === "statut" && ev.de === "fringale" && ev.vers !== "nuit") faits.push({ t: ev.t, type: "reprise", niveau: "info" });
     else if (ev.type === "arrivee" && ev.itineraire === derniere)
       faits.push({ t: ev.t, type: "arrivee", niveau: "agir", nom: noms.arrivees.get(ev.itineraire) });
@@ -139,6 +142,7 @@ function notification(f: Fait, p: Parametres): Envoi {
   const textes: Record<TypeNotif, [string, string]> = {
     energie: ["Énergie basse", `Ton coureur est passé sous ${p.notifications.energieBassePct} % d'énergie. Un gel ou une barre ?`],
     fringale: ["Fringale !", "Ton coureur n'a plus d'énergie et avance au ralenti. Nourris-le vite."],
+    stock: ["Musette vide", "Le ravito automatique n'a plus rien à donner : ton coureur est en fringale. Rachète des gels."],
     arrivee: [`Arrivé à ${de(f.nom, "destination")}`, "Ton coureur attend sa prochaine étape."],
     colFerme: ["Col fermé", `${de(f.nom, "Le col")} est fermé par la neige : ton coureur attend au pied.`],
     meteo: [`${de(f.nom, "Météo dangereuse")} sur ta route`, `${de(f.texte, "Météo dangereuse prévue sur ta route")}. Pause ou autre itinéraire ?`],

@@ -14,6 +14,8 @@ import type { VueAchats, VueBoutique, VuePack } from "../../serveur/achats.ts";
 import type { VueGarage, VueObjet } from "../../serveur/garage.ts";
 import type { VueCosmetique, VueCosmetiques } from "../../serveur/cosmetiques.ts";
 import type { Apparence } from "../../serveur/jeu.ts";
+import type { EtapeDetaillee, JourStats, VuePartage, VueStats } from "../../serveur/stats.ts";
+export type { EtapeDetaillee, JourStats, VuePartage, VueStats };
 export type { Apparence };
 export type { VueCosmetique, VueCosmetiques };
 export type { VueGarage, VueObjet };
@@ -144,6 +146,22 @@ export async function identifiantJoueur(): Promise<string> {
   return data.session.user.id;
 }
 
+/** Texte brut d'une route qui renvoie un fichier (export GPX). */
+async function fichier(chemin: string): Promise<string> {
+  let r: Response;
+  try {
+    r = await fetch(`${SERVEUR}${chemin}`, { headers: { authorization: `Bearer ${await jeton()}` } });
+  } catch (e) {
+    if (e instanceof ErreurServeur) throw e;
+    throw new ErreurServeur(0, "reseau", "Pas de réseau : il faut être connecté pour exporter une étape.");
+  }
+  if (!r.ok) {
+    const json = (await r.json().catch(() => ({}))) as { code?: string; message?: string };
+    throw new ErreurServeur(r.status, json.code ?? "inconnue", json.message ?? `Erreur ${r.status}`);
+  }
+  return r.text();
+}
+
 async function appel<T>(methode: "GET" | "POST", chemin: string, corps?: unknown): Promise<T> {
   let r: Response;
   try {
@@ -171,6 +189,11 @@ export const api = {
   ligue: () => appel<VueLigue>("GET", "/ligue"),
   boutique: () => appel<VueBoutique>("GET", "/boutique"),
   garage: () => appel<VueGarage>("GET", "/garage"),
+  stats: () => appel<VueStats>("GET", "/stats"),
+  acheterStats: () => appel<VueEtat>("POST", "/actions", { type: "acheterStats" }),
+  acheterRavitoAuto: (duree: "24h" | "30j") => appel<VueEtat>("POST", "/actions", { type: "acheterRavitoAuto", duree }),
+  gpx: (etapeId: string) => fichier(`/etapes/${etapeId}/gpx`),
+  partage: (etapeId: string) => appel<VuePartage>("GET", `/etapes/${etapeId}/partage`),
   cosmetiques: () => appel<VueCosmetiques>("GET", "/cosmetiques"),
   acheterCosmetique: (id: string) => appel<VueEtat>("POST", "/actions", { type: "acheterCosmetique", id }),
   porterCosmetique: (id: string) => appel<VueCosmetiques>("POST", "/cosmetiques/porter", { id }),

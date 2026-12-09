@@ -7,6 +7,7 @@ import { api, type TypeNotif, type VueNotifications } from "./api";
 const LIBELLES: Record<TypeNotif, [string, string]> = {
   energie: ["Énergie basse", "Il faut agir"],
   fringale: ["Fringale", "Il faut agir"],
+  stock: ["Musette vide sous ravito automatique", "Il faut agir"],
   arrivee: ["Arrivée sans étape suivante", "Il faut agir"],
   colFerme: ["Col fermé par la neige", "Il faut agir"],
   meteo: ["Tempête ou canicule sur ta route", "Il faut agir"],

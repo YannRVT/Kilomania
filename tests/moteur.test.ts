@@ -269,3 +269,38 @@ test("cosmétiques : achetés une fois, débités au journal, sans aucun effet s
   assert.deepEqual({ ...avecCos.etat, cosmetiques: undefined }, { ...sans.etat, cosmetiques: undefined });
   assert.deepEqual(chronologie(avec, 60, ctx), chronologie({ ...e, pignons: avec.pignons }, 60, ctx));
 });
+
+test("ravito automatique avec des gels seulement : le coureur mange avant la fringale (P23-C2)", () => {
+  const e = { ...coureurEnRoute(), musette: { gel: 10, barre: 0 }, ravitoAutoJusqua: T0 + 3 * 1440 };
+  const r = avancer(e, e.t + 8 * 60, ctx);
+  const gel = r.evenements.find((x) => x.type === "manger" && x.auto && x.aliment === "gel");
+  const fringale = r.evenements.find((x) => x.type === "statut" && x.vers === "fringale");
+  assert.ok(gel, "un gel mangé seul");
+  assert.ok(!fringale || gel.t < fringale.t, "avant la première fringale");
+  assert.ok(!r.evenements.some((x) => x.type === "stockVide"), "pas de stock vide avec des gels");
+});
+
+test("ravito automatique sans aliment : fringale et événement « stock vide » ; sans ravito auto, pas d'événement (P23-C3)", () => {
+  const vide = { ...coureurEnRoute(), musette: { gel: 0, barre: 0 } };
+  const avec = avancer({ ...vide, ravitoAutoJusqua: T0 + 3 * 1440 }, vide.t + 10 * 60, ctx).evenements;
+  const fringale = avec.find((x) => x.type === "statut" && x.vers === "fringale");
+  assert.ok(fringale && avec.some((x) => x.type === "stockVide" && x.t === fringale.t));
+  assert.ok(!avancer(vide, vide.t + 10 * 60, ctx).evenements.some((x) => x.type === "stockVide"));
+});
+
+test("ravito automatique : l'estomac ne dépasse jamais sa capacité (invariant P23)", () => {
+  for (const musette of [{ gel: 20, barre: 0 }, { gel: 0, barre: 20 }, { gel: 20, barre: 20 }]) {
+    let max = 0;
+    const e = { ...coureurEnRoute(), musette, ravitoAutoJusqua: T0 + 3 * 1440 };
+    avancer(e, e.t + 2 * 1440, { ...ctx, observateur: (i) => void (max = Math.max(max, i.estomac)) });
+    assert.ok(max <= p.estomac.capacite + 1e-9, `${JSON.stringify(musette)} : ${max}`);
+  }
+});
+
+test("stats avancées : achetées une fois, définitives", () => {
+  const e = { ...coureurEnRoute(), pignons: 10_000 };
+  const r = appliquer(e, { type: "acheterStats" }, ctx);
+  assert.equal(r.etat.pignons, 10_000 - p.options.statsAvanceesPrix);
+  assert.equal(r.etat.statsAvancees, true);
+  assert.equal(appliquer(r.etat, { type: "acheterStats" }, ctx).refus?.code, "possede");
+});

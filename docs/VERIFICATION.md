@@ -202,10 +202,16 @@
 | P22-C3 | Un ami voit le nouveau maillot sur la carte | e2e/p22-c1-c4-cosmetiques.test.ts (GET /connus) |
 | P22-C4 | Cosmétique équipé : vitesse et consommation inchangées | e2e/p22-c1-c4-cosmetiques.test.ts (vitesse, énergie, arrivée prévue, bonus) |
 | Invariant P22 | Aucun cosmétique ne modifie une stat de jeu | tests/moteur.test.ts (même course sur 30 h avec et sans cosmétiques) ; e2e/p22-c1-c4-cosmetiques.test.ts |
-| P23-C1 … P23-C6 | Phase 23 : Options en pignons et partage d'étape (6 critères) | pas encore de test |
+| P23-C1 | Ravito auto 24 h : 300 pignons débités et date de fin | e2e/p23-c1-c6-options.test.ts ; écran Ravito : contrôle sur iPhone |
+| P23-C2 | Ravito auto avec des gels : le coureur mange seul avant la fringale | e2e/p23-c1-c6-options.test.ts ; tests/moteur.test.ts (gels seulement) |
+| P23-C3 | Ravito auto sans aliment : fringale et notification « musette vide » | e2e/p23-c1-c6-options.test.ts (faux push) ; tests/moteur.test.ts |
+| P23-C4 | Stats avancées : graphiques et historique ; pas débité une seconde fois | e2e/p23-c1-c6-options.test.ts (GET /stats) ; graphiques : contrôle sur iPhone |
+| P23-C5 | Export d'une étape : fichier de trace téléchargeable | e2e/p23-c1-c6-options.test.ts (GPX, en-têtes de téléchargement) ; enregistrement sur le téléphone : contrôle sur iPhone |
+| P23-C6 | Partage d'une étape : feuille de partage avec un visuel | e2e/p23-c1-c6-options.test.ts (données du visuel) ; feuille de partage : contrôle sur iPhone (development build) |
+| Invariant P23 | Le ravito auto ne dépasse jamais la capacité de l'estomac | tests/moteur.test.ts (48 h, trois musettes) |
 | P24-C1 … P24-C4 | Phase 24 : Réglages et compte (4 critères) | pas encore de test |
 
-Couverture : 146/156 parcours (phases 1 à 22) : 143 par tests automatiques ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
+Couverture : 152/156 parcours (phases 1 à 23) : 149 par tests automatiques ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
 
 ## Parcours
 

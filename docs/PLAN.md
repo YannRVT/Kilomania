@@ -663,12 +663,12 @@ Le ravito automatique (24 h ou 30 jours) fait manger le coureur au bon moment da
 
 ### Critères d'acceptation
 
-- [ ] **P23-C1** : Un joueur active le ravito automatique 24 h, il voit 300 pignons débités et la date de fin.
-- [ ] **P23-C2** : Un joueur avec ravito automatique et des gels en stock voit son coureur manger seul avant la fringale.
-- [ ] **P23-C3** : Un joueur avec ravito automatique et sans aliment en stock voit son coureur tomber en fringale et reçoit une notification de stock vide.
-- [ ] **P23-C4** : Un joueur achète les stats avancées, il voit les graphiques et l'historique détaillé ; il n'est plus débité ensuite.
-- [ ] **P23-C5** : Un joueur exporte une étape, il obtient un fichier de trace téléchargeable.
-- [ ] **P23-C6** : Un joueur partage une étape, il voit la feuille de partage du téléphone avec un visuel de l'étape.
+- [x] **P23-C1** : Un joueur active le ravito automatique 24 h, il voit 300 pignons débités et la date de fin.
+- [x] **P23-C2** : Un joueur avec ravito automatique et des gels en stock voit son coureur manger seul avant la fringale.
+- [x] **P23-C3** : Un joueur avec ravito automatique et sans aliment en stock voit son coureur tomber en fringale et reçoit une notification de stock vide.
+- [x] **P23-C4** : Un joueur achète les stats avancées, il voit les graphiques et l'historique détaillé ; il n'est plus débité ensuite.
+- [x] **P23-C5** : Un joueur exporte une étape, il obtient un fichier de trace téléchargeable.
+- [x] **P23-C6** : Un joueur partage une étape, il voit la feuille de partage du téléphone avec un visuel de l'étape.
 
 ### Invariants
 
