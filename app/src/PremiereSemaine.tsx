@@ -3,6 +3,7 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { Ville, VueDefis, VueMisesEnAvant } from "./api";
 import { formatKmEntiers } from "./trace";
+import { C, F } from "./theme";
 
 type Destination = { ville: string } | { objectif: string };
 
@@ -102,19 +103,19 @@ export function Defis({ d }: { d: VueDefis }) {
 
 const styles = StyleSheet.create({
   bloc: { gap: 6 },
-  section: { fontSize: 14, fontWeight: "700", color: "#1f2328", marginTop: 4 },
+  section: { fontSize: 15, fontFamily: F.texteFort, color: C.texte, marginTop: 4 },
   rangee: { flexDirection: "row", gap: 8, alignItems: "center" },
-  carte: { flexDirection: "row", alignItems: "center", gap: 8, padding: 10, borderRadius: 10, backgroundColor: "#fff8e1", borderWidth: 1, borderColor: "#f0c36d" },
-  direction: { flex: 1, padding: 10, borderRadius: 10, backgroundColor: "#eef4ff", borderWidth: 1, borderColor: "#9dbdf5", gap: 2 },
-  nom: { fontSize: 15, fontWeight: "700", color: "#1f2328" },
-  km: { fontSize: 13, fontWeight: "600", color: "#59636e" },
-  petit: { fontSize: 12, color: "#59636e" },
-  ligne: { fontSize: 14, color: "#1f2328" },
-  barre: { color: "#59636e", textDecorationLine: "line-through" },
+  carte: { flexDirection: "row", alignItems: "center", gap: 8, padding: 10, borderRadius: 10, backgroundColor: C.releve, borderWidth: 1, borderColor: C.or },
+  direction: { flex: 1, padding: 10, borderRadius: 10, backgroundColor: C.releve, borderWidth: 1, borderColor: C.lisere, gap: 2 },
+  nom: { fontSize: 15, fontFamily: F.texteFort, color: C.texte },
+  km: { fontSize: 13, fontFamily: F.texteFort, fontVariant: ["tabular-nums"], color: C.texte2 },
+  petit: { fontSize: 13, fontFamily: F.texte, color: C.texte2 },
+  ligne: { fontSize: 15, fontFamily: F.texte, color: C.texte },
+  barre: { color: C.texte3, textDecorationLine: "line-through" },
   defi: { flexDirection: "row", alignItems: "center", gap: 8 },
-  coche: { fontSize: 16, width: 18, textAlign: "center", color: "#8c959f" },
-  cocheOk: { color: "#1a7f37", fontWeight: "700" },
-  pignons: { fontSize: 13, fontWeight: "700", color: "#9a6700" },
-  jauge: { height: 5, borderRadius: 3, backgroundColor: "#eaeef2", overflow: "hidden" },
-  remplie: { height: 5, backgroundColor: "#1f6feb" },
+  coche: { fontSize: 16, width: 18, textAlign: "center", color: C.texte3 },
+  cocheOk: { color: C.turquoise, fontWeight: "700" },
+  pignons: { fontSize: 13, fontFamily: F.texteFort, color: C.or },
+  jauge: { height: 5, borderRadius: 3, backgroundColor: C.lisere, overflow: "hidden" },
+  remplie: { height: 5, backgroundColor: C.info },
 });

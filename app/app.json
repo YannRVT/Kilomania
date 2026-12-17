@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "fr.kilomania.app",
@@ -32,7 +32,17 @@
     "plugins": [
       "@maplibre/maplibre-react-native",
       "expo-notifications",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/logo-kilomania.png",
+          "imageWidth": 260,
+          "resizeMode": "contain",
+          "backgroundColor": "#0E2A30"
+        }
+      ]
     ],
     "scheme": "kilomania"
   }

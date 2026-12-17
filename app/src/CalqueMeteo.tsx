@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { api, type VueCalqueMeteo } from "./api";
 import { enUnites, formatVitesse } from "./trace";
+import { C, F } from "./theme";
 
 type Prevision = VueCalqueMeteo["cellules"][number]["prevision"];
 type Zone = [number, number, number, number];
@@ -186,14 +187,14 @@ function Bouton({ titre, onPress, desactive, label }: { titre: string; onPress: 
 }
 
 const styles = StyleSheet.create({
-  bandeau: { backgroundColor: "#fff", borderRadius: 14, padding: 10, gap: 6 },
+  bandeau: { backgroundColor: C.releve, borderRadius: 12, padding: 10, gap: 6 },
   rangee: { flexDirection: "row", alignItems: "center", gap: 8 },
-  quand: { fontSize: 15, fontWeight: "700", color: "#1f2328" },
-  petit: { fontSize: 12, color: "#59636e" },
-  texte: { fontSize: 13, color: "#1f2328" },
-  erreur: { fontSize: 13, color: "#d1242f" },
-  bouton: { width: 40, height: 36, borderRadius: 10, backgroundColor: "#eaeef2", alignItems: "center", justifyContent: "center" },
-  boutonTexte: { fontSize: 18, fontWeight: "700", color: "#1f2328" },
-  jauge: { height: 4, borderRadius: 2, backgroundColor: "#eaeef2", overflow: "hidden" },
-  remplie: { height: 4, backgroundColor: "#0969da" },
+  quand: { fontSize: 15, fontFamily: F.texteFort, color: C.texte },
+  petit: { fontSize: 13, fontFamily: F.texte, color: C.texte2 },
+  texte: { fontSize: 13, fontFamily: F.texte, color: C.texte },
+  erreur: { fontSize: 13, fontFamily: F.texte, color: C.corail },
+  bouton: { width: 40, height: 36, borderRadius: 10, backgroundColor: C.panneauPlein, alignItems: "center", justifyContent: "center" },
+  boutonTexte: { fontSize: 18, fontWeight: "700", color: C.texte },
+  jauge: { height: 4, borderRadius: 2, backgroundColor: C.lisere, overflow: "hidden" },
+  remplie: { height: 4, backgroundColor: C.info },
 });

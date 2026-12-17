@@ -2,6 +2,7 @@
 import { StyleSheet, Text, View } from "react-native";
 import type { ColFermeApercu, PrevisionHeure, VueAlerte, VueMeteo } from "./api";
 import { formatVitesse } from "./trace";
+import { C, F } from "./theme";
 
 const POINTS_CARDINAUX = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
 
@@ -81,15 +82,15 @@ export function AvertissementMeteo({ alertes }: { alertes: VueAlerte[] }) {
 }
 
 const styles = StyleSheet.create({
-  icone: { alignItems: "center", backgroundColor: "#f6f8fa", borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4 },
+  icone: { alignItems: "center", backgroundColor: C.releve, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 4 },
   ciel: { fontSize: 18 },
-  temp: { fontSize: 13, fontWeight: "600", color: "#1f2328" },
-  fleche: { fontSize: 16, fontWeight: "700", color: "#0969da" },
-  vent: { fontSize: 11, color: "#57606a" },
-  sousTitre: { fontSize: 15, fontWeight: "600", marginTop: 10, marginBottom: 4, color: "#1f2328" },
+  temp: { fontSize: 13, fontFamily: F.texteFort, color: C.texte },
+  fleche: { fontSize: 16, fontWeight: "700", color: C.info },
+  vent: { fontSize: 11, fontFamily: F.texte, color: C.texte2 },
+  sousTitre: { fontSize: 15, fontFamily: F.texteFort, marginTop: 10, marginBottom: 4, color: C.texte },
   ligne: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 2 },
-  heure: { width: 44, fontSize: 13, fontVariant: ["tabular-nums"], color: "#1f2328" },
-  texte: { flex: 1, fontSize: 13, color: "#57606a" },
-  alerte: { backgroundColor: "#fff8c5", borderColor: "#d4a72c", borderWidth: 1, borderRadius: 8, padding: 8, marginVertical: 6 },
-  alerteTexte: { fontSize: 14, color: "#4d2d00" },
+  heure: { width: 44, fontSize: 13, fontFamily: F.texte, fontVariant: ["tabular-nums"], color: C.texte },
+  texte: { flex: 1, fontSize: 13, fontFamily: F.texte, color: C.texte2 },
+  alerte: { backgroundColor: "rgba(245,158,46,0.14)", borderColor: C.ambre, borderWidth: 1, borderRadius: 8, padding: 8, marginVertical: 6 },
+  alerteTexte: { fontSize: 14, fontFamily: F.texte, color: C.texte },
 });

@@ -64,8 +64,8 @@ Livre trois versions : 1. le logotype horizontal sur fond #0E2A30 ; 2. le même 
 - **Primary** : turquoise `#35E0C2` — **toi, maintenant** : ton coureur (contour), ta trace par défaut, ton bouton d'action principal, l'onglet actif, l'énergie au-dessus de 30 %. Pressé : `#22B89E`. Texte posé dessus : `#06231F` (9,9:1).
 - **Secondary** : or doux `#E6CC85` — pignons et récompenses (solde, prix, badges, montée en ligue).
 - **Neutrals** (du plus clair au plus sombre) : texte `#EAF6F4` · texte 2 `#9DBCBF` · texte 3 `#7FA5A9` · relevé `#1B4650` · panneau `#143840` (92 % d'opacité sur la carte) · nuit `#0E2A30` · abysse `#0A2126`. Liseré des surfaces : `#EAF6F4` à 12 %.
-- **Semantic** : attention (ambre) `#F59E2E` — énergie sous 30 %, estomac plein ; il faut agir (corail) `#FF6B5A` — fringale, tempête, col fermé, erreurs ; info `#8FB8C6` — nuit, informations neutres. Succès d'un achat : or.
-- **Contrastes** (sur nuit / panneau) : texte 13,6 / 11,4 ; texte 2 7,5 / 6,2 ; texte 3 5,6 / 4,7 ; turquoise 9,0 / 7,5 ; ambre 7,0 / 5,9 ; corail 5,4 / 4,5. **Texte 3 jamais sur relevé (3,9:1)** ; corail sur relevé seulement pour des formes, pas du texte.
+- **Semantic** : attention (ambre) `#F59E2E` — énergie sous 30 %, estomac plein ; il faut agir (corail) `#FF6E5D` — fringale, tempête, col fermé, erreurs ; info `#8FB8C6` — nuit, informations neutres. Succès d'un achat : or.
+- **Contrastes** (sur nuit / panneau) : texte 13,6 / 11,4 ; texte 2 7,5 / 6,2 ; texte 3 5,6 / 4,7 ; turquoise 9,0 / 7,5 ; ambre 7,0 / 5,9 ; corail 5,5 / 4,6. **Texte 3 jamais sur relevé (3,9:1)** ; corail sur relevé seulement pour des formes, pas du texte.
 - **Couleurs des joueurs** : maillots, casques et traces cosmétiques gardent leurs couleurs. Une trace achetée remplace le turquoise uniquement sur la trace ; le contour du coureur reste turquoise.
 - **Dark mode** : l'app est sombre en permanence. Pas de thème clair. Seules la scène et la carte suivent l'heure locale du coureur.
 
@@ -105,3 +105,4 @@ Livre trois versions : 1. le logotype horizontal sur fond #0E2A30 ; 2. le même 
 | 2026-12-09 | Panneaux presque opaques sans flou | L'allure des maquettes sans le coût ni la mauvaise lisibilité du flou dehors. |
 | 2026-12-09 | Logotype à trace turquoise, fait avec ChatGPT | Choix du porteur ; prompt consigné ci-dessus. |
 | 2026-12-09 | Logotype avec cycliste au sommet ; icône au profil seul, trait épaissi | Résultat ChatGPT retenu tel quel pour le logotype ; icône recomposée en carré plein (iOS et Android font l'arrondi) et épaissie pour les petites tailles. |
+| 2026-12-09 | Corail `#FF6B5A` → `#FF6E5D` | Mesuré à 4,49:1 sur le panneau (arrondi à 4,5 plus haut) ; éclairci d'un cran pour tenir 4,5:1, vérifié par tests/theme.test.ts. |

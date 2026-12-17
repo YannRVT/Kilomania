@@ -2,7 +2,6 @@
 // Plage, durée et limites viennent du serveur : l'app ne propose que ce qu'il accepte.
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { api, type VueEtat } from "./api";
 
 export const heureLocale = (min: number) => `${Math.floor(min / 60)} h${min % 60 ? ` ${String(min % 60).padStart(2, "0")}` : ""}`;
@@ -36,9 +35,8 @@ export function EcranNuit({ vue, onVue }: { vue: VueEtat; onVue: (v: VueEtat) =>
   }
 
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
+    <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={styles.page}>
-        <Text style={styles.titre}>Nuit</Text>
         <Text style={styles.grand}>
           Coucher {heureLocale(n.coucherMin)} · réveil {heureLocale(n.reveilMin)}
         </Text>
@@ -91,7 +89,7 @@ export function EcranNuit({ vue, onVue }: { vue: VueEtat; onVue: (v: VueEtat) =>
           </>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 

@@ -745,7 +745,7 @@ L'app adopte le système de design : polices, palette, thème sombre unique, ic�
 - [ ] **P26-C2** : Un joueur regarde la barre d'onglets, il voit Carte, Classements, Garage et Profil, et retrouve les Réglages depuis le Profil.
 - [ ] **P26-C3** : Un joueur dont le coureur roule regarde le panneau, il voit le statut, la vitesse, l'énergie, l'estomac et le profil de l'étape avec sa position.
 - [ ] **P26-C4** : Un joueur touche Manger, Ravito ou Nuit dans le panneau, il voit l'action correspondante sans quitter la carte.
-- [ ] **P26-C5** : Un joueur dont le coureur a moins de 30 % d'énergie voit la jauge en ambre ; en fringale, il voit une alerte corail.
+- [x] **P26-C5** : Un joueur dont le coureur a moins de 30 % d'énergie voit la jauge en ambre ; en fringale, il voit une alerte corail.
 - [ ] **P26-C6** : Un joueur sans étape en cours regarde le panneau, il voit un appel à choisir sa prochaine étape au lieu du profil.
 
 ### Invariants

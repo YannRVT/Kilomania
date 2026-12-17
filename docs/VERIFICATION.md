@@ -208,8 +208,14 @@
 | P25-C2 | Suite E2E verte contre la base locale | `npm run e2e` (127/127, 9 décembre 2026) |
 | P25-C3 | Aucun transfert sortant sur le projet en ligne pendant un lancement | garde-fou de `e2e/aides.ts` (URL locale obligatoire) ; page Usage du projet en ligne : contrôle à la main |
 | P25-C4 | Sans Supabase local : message clair, rien ne touche le projet en ligne | contrôlé : URL en ligne refusée, base locale arrêtée signalée (9 décembre 2026) |
+| P26-C1 | Démarrage au logo puis carte et panneau, thème sombre | contrôle sur iPhone (development build) |
+| P26-C2 | 4 onglets ; Réglages depuis le Profil | contrôle sur iPhone |
+| P26-C3 | Panneau : statut, vitesse, énergie, estomac, profil avec position | contrôle sur iPhone |
+| P26-C4 | Manger, Ravito, Nuit sans quitter la carte | contrôle sur iPhone ; actions serveur déjà couvertes (P3, P8) |
+| P26-C5 | Jauge turquoise / ambre sous 30 % / corail en fringale | tests/theme.test.ts (règle, invariant et contrastes 4,5:1) |
+| P26-C6 | Sans étape : appel à choisir sa prochaine étape | contrôle sur iPhone |
 
-Couverture : 160/193 parcours (phases 1 à 25 ; phases 26 à 31 du design pas encore commencées) : 155 par tests automatiques ; P25-C1 et P25-C4 par la commande de préparation ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
+Couverture : 166/193 parcours (phases 1 à 26 ; phases 27 à 31 pas encore commencées) : 156 par tests automatiques ; P26-C1 à C4 et C6 à contrôler sur iPhone ; P25-C1 et P25-C4 par la commande de préparation ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
 
 ## Parcours
 
