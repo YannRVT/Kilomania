@@ -43,6 +43,8 @@ import { BarreOnglets, Bouton, Feuille, Jauges, Lien, type Onglet } from "./src/
 import { C, F, R, T } from "./src/theme";
 import { styleCarte } from "./src/styleCarte";
 import { CoureurCarte, useReduireAnimations } from "./src/CoureurCarte";
+import { VueCoureur } from "./src/VueCoureur";
+import { heureLocale, scene } from "./src/scene";
 import { aspectCoureur, capSurTrace, enPictogramme, pedale, rotationEcran, ZOOM_PICTO } from "./src/reglesCoureur";
 import { finChronologie, formatDuree, formatHeure, formatKm, formatKmEntiers, formatVitesse, instant, messageHorsLigne, positionAnonyme, positionSurTrace, reglerUnites, traceAVenir, traceParcourue } from "./src/trace";
 
@@ -156,6 +158,8 @@ function Jeu() {
   /** Zoom et orientation de la carte : pictogramme ou point, et rotation du cycliste à l'écran. */
   const [camera2, setCamera2] = useState({ zoom: 11, orientation: 0 });
   const reduireAnimations = useReduireAnimations();
+  /** Bascule de l'onglet Carte : la carte, ou la scène où l'on voit son coureur de dos. */
+  const [vueCoureur, setVueCoureur] = useState(false);
   /** Calque météo à 48 h, ouvert en touchant l'icône météo. */
   const [calqueActif, setCalqueActif] = useState(false);
   const calqueMeteo = useCalqueMeteo(calqueActif, zone);
@@ -471,6 +475,20 @@ function Jeu() {
   const parcourue = etape && ici.inst ? traceParcourue(etape.points, ici.inst.parcouruM) : null;
   // Arrivé : pied à terre, même avant la réponse du serveur ; en route, le statut de l'instant affiché.
   const aspect = aspectCoureur(arrive ? "arrive" : etape ? jauges.statut : vue.coureur.statut);
+  // Scène de la vue coureur. Animations réduites : figée sur la minute en cours, redessinée chaque minute.
+  const tScene = reduireAnimations ? Math.floor(maintenant / 60_000) * 60_000 : maintenant;
+  const laScene = vueCoureur
+    ? scene({
+        points: etape?.points ?? null,
+        cols: etape?.cols ?? [],
+        parcouruM: ici.inst?.parcouruM ?? 0,
+        heureLocaleMin: heureLocale(tScene, vue.nuit.decalageHoraireMin),
+        meteo: vue.coureur.meteo,
+        cap: etape && ici.inst ? capSurTrace(etape.points, ici.inst.parcouruM) : 0,
+        aspect,
+        vitesseKmh: jauges.vitesseKmh,
+      })
+    : null;
   const aVenir = etape && ici.inst ? traceAVenir(etape.points, ici.inst.parcouruM) : traceEtape;
   const villesFiltrees = (villes ?? []).filter((v) => v.nom.toLowerCase().includes(filtre.trim().toLowerCase()));
 
@@ -663,6 +681,12 @@ function Jeu() {
           </Marker>
         )}
       </Map>
+      {/* La carte reste montée sous la scène : on y revient au même endroit et au même zoom. */}
+      {laScene && (
+        <View style={StyleSheet.absoluteFill}>
+          <VueCoureur s={laScene} maillot={vue.joueur.apparence.couleur} casque={vue.joueur.apparence.casque ?? C.texte} reduireAnimations={reduireAnimations} />
+        </View>
+      )}
 
       <SafeAreaView edges={["top"]} style={styles.bandeau} pointerEvents="box-none">
         <View style={styles.bandeauRangee} pointerEvents="box-none">
@@ -671,6 +695,19 @@ function Jeu() {
               {vue.joueur.pseudo} · niv. {vue.coureur.niveau}
             </Text>
             <Text style={[styles.pastilleTexte, { color: C.or }]}>{vue.coureur.pignons} pignons</Text>
+          </View>
+          <View accessibilityRole="tablist" style={styles.bascule}>
+            {([false, true] as const).map((v) => (
+              <Pressable
+                key={String(v)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: vueCoureur === v }}
+                onPress={() => setVueCoureur(v)}
+                style={[styles.basculeOption, vueCoureur === v && styles.basculeActive]}
+              >
+                <Text style={[styles.basculeTexte, vueCoureur === v && styles.basculeTexteActif]}>{v ? "Coureur" : "Carte"}</Text>
+              </Pressable>
+            ))}
           </View>
           <Pressable
             accessibilityRole="button"
@@ -1028,6 +1065,11 @@ const styles = StyleSheet.create({
   boutonAlimentActif: { backgroundColor: C.turquoise, borderColor: C.turquoise },
   boutonAlimentTexte: { color: C.texte, fontSize: T.texte, fontFamily: F.texteFort },
   meteoActive: { borderColor: C.info, borderWidth: 2 },
+  bascule: { flexDirection: "row", padding: 3, borderRadius: R.pilule, backgroundColor: C.panneauPlein, borderWidth: 1, borderColor: C.lisere },
+  basculeOption: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: R.pilule },
+  basculeActive: { backgroundColor: C.turquoise },
+  basculeTexte: { fontSize: T.aide, fontFamily: F.texteFort, color: C.texte2 },
+  basculeTexteActif: { color: C.surTurquoise },
   volets: { flex: 1, flexDirection: "row", marginLeft: 16, marginTop: 8, marginBottom: 8, padding: 3, borderRadius: R.md, backgroundColor: C.releve },
   volet: { flex: 1, alignItems: "center", paddingVertical: 7, borderRadius: R.sm },
   voletActif: { backgroundColor: C.panneauPlein },

@@ -823,12 +823,12 @@ Une bascule « Carte / Coureur » sur l'onglet Carte ouvre une scène où l'on v
 ### Critères d'acceptation
 
 - [ ] **P29-C1** : Un joueur touche « Coureur », il voit son coureur de dos avec son maillot et son casque, et le même panneau du bas.
-- [ ] **P29-C2** : Un joueur dont le coureur monte un col voit une route en lacets vers la montagne ; sur le plat, il voit des champs.
-- [ ] **P29-C3** : Un joueur dont le coureur approche d'un sommet voit le panneau du col avec son nom et son altitude.
-- [ ] **P29-C4** : Un joueur regarde la scène à l'aube, en plein jour, au crépuscule puis la nuit, il voit le ciel changer selon l'heure locale du coureur.
-- [ ] **P29-C5** : Un joueur dont le coureur roule sous la pluie ou face au vent le voit dans la scène.
-- [ ] **P29-C6** : Un joueur dont le coureur dort voit la tente sous un ciel de nuit.
-- [ ] **P29-C7** : Un joueur qui a activé « Réduire les animations » voit une scène fixe, mise à jour chaque minute.
+- [x] **P29-C2** : Un joueur dont le coureur monte un col voit une route en lacets vers la montagne ; sur le plat, il voit des champs.
+- [x] **P29-C3** : Un joueur dont le coureur approche d'un sommet voit le panneau du col avec son nom et son altitude.
+- [x] **P29-C4** : Un joueur regarde la scène à l'aube, en plein jour, au crépuscule puis la nuit, il voit le ciel changer selon l'heure locale du coureur.
+- [x] **P29-C5** : Un joueur dont le coureur roule sous la pluie ou face au vent le voit dans la scène.
+- [x] **P29-C6** : Un joueur dont le coureur dort voit la tente sous un ciel de nuit.
+- [x] **P29-C7** : Un joueur qui a activé « Réduire les animations » voit une scène fixe, mise à jour chaque minute.
 
 ### Invariants
 

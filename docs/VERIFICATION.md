@@ -225,8 +225,15 @@
 | P28-C4 | Fringale : halo corail | tests/coureur-carte.test.ts (aspect par statut) |
 | P28-C5 | Nouveau maillot ou casque : nouvelles couleurs | e2e/p22-c1-c4-cosmetiques.test.ts (apparence servie) ; rendu sur iPhone |
 | P28-C6 | « Réduire les animations » : immobile, toujours orienté | tests/coureur-carte.test.ts (pas de pédalage, cap inchangé) ; réglage système à essayer sur iPhone |
+| P29-C1 | Bascule « Coureur » : coureur de dos, même panneau | contrôle sur iPhone (rendu statique vérifié hors app) |
+| P29-C2 | Montée : lacets et montagne ; plat : champs | tests/scene.test.ts (terrain selon la pente devant le coureur) |
+| P29-C3 | Panneau du col avec nom et altitude à l'approche du sommet | tests/scene.test.ts (1 500 m avant, 200 m après) |
+| P29-C4 | Ciel selon l'heure locale du coureur | tests/scene.test.ts (aube, jour, crépuscule, nuit ; décalage horaire) |
+| P29-C5 | Pluie, neige et vent de face visibles | tests/scene.test.ts (vent de face, de dos, de travers, seuil 20 km/h) |
+| P29-C6 | Coureur qui dort : tente sous un ciel de nuit | tests/scene.test.ts |
+| P29-C7 | « Réduire les animations » : scène fixe, mise à jour chaque minute | tests/scene.test.ts (rien ne défile à l'arrêt) ; scène figée sur la minute dans l'app : contrôle sur iPhone |
 
-Couverture : 177/193 parcours (phases 1 à 28 ; phases 29 à 31 pas encore commencées) : 163 par tests automatiques ; P26-C1 à C4 et C6, P27-C4 et C5, P28-C1 et C5 à contrôler sur iPhone ; P25-C1 et P25-C4 par la commande de préparation ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
+Couverture : 184/193 parcours (phases 1 à 29 ; phases 30 et 31 pas encore commencées) : 169 par tests automatiques ; P26-C1 à C4 et C6, P27-C4 et C5, P28-C1 et C5, P29-C1 à contrôler sur iPhone ; P25-C1 et P25-C4 par la commande de préparation ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
 
 ## Parcours
 
