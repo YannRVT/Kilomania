@@ -106,3 +106,5 @@ Livre trois versions : 1. le logotype horizontal sur fond #0E2A30 ; 2. le même 
 | 2026-12-09 | Logotype à trace turquoise, fait avec ChatGPT | Choix du porteur ; prompt consigné ci-dessus. |
 | 2026-12-09 | Logotype avec cycliste au sommet ; icône au profil seul, trait épaissi | Résultat ChatGPT retenu tel quel pour le logotype ; icône recomposée en carré plein (iOS et Android font l'arrondi) et épaissie pour les petites tailles. |
 | 2026-12-09 | Corail `#FF6B5A` → `#FF6E5D` | Mesuré à 4,49:1 sur le panneau (arrondi à 4,5 plus haut) ; éclairci d'un cran pour tenir 4,5:1, vérifié par tests/theme.test.ts. |
+| 2026-12-17 | Carte : style propre (OpenFreeMap vectoriel + BD ORTHO IGN), fondu de 11,5 à 13, voile nuit à 28 % | Seuils testés (tests/carte.test.ts) ; photo chargée seulement près du seuil pour ne pas télécharger de tuiles invisibles. Noms des cols de l'étape posés au sommet. |
+| 2026-12-17 | Peloton anonyme en points neutres (texte 3), amis et ligue à la couleur du maillot | Le serveur ne transmet pas la couleur des anonymes (anonymat) ; le turquoise reste réservé à ton coureur, dont le contour passe en turquoise dès maintenant. |
