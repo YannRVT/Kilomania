@@ -232,8 +232,12 @@
 | P29-C5 | Pluie, neige et vent de face visibles | tests/scene.test.ts (vent de face, de dos, de travers, seuil 20 km/h) |
 | P29-C6 | Coureur qui dort : tente sous un ciel de nuit | tests/scene.test.ts |
 | P29-C7 | « Réduire les animations » : scène fixe, mise à jour chaque minute | tests/scene.test.ts (rien ne défile à l'arrêt) ; scène figée sur la minute dans l'app : contrôle sur iPhone |
+| P30-C1 | Col franchi pendant qu'on regarde : le panneau du col passe | tests/celebrations.test.ts (col nouveau célébré avec son nom) ; animation : contrôle sur iPhone |
+| P30-C2 | Nouvelle ville ou badge : courte célébration avec son nom | tests/celebrations.test.ts (ville, badge, montée en ligue ; pas pour un défi ni une ligue où l'on reste) |
+| P30-C3 | Retour après plusieurs cols : une seule célébration récapitulative | tests/celebrations.test.ts (récap avec compte et pignons ; premier lancement sans fête) |
+| P30-C4 | « Réduire les animations » : simple fondu | contrôle sur iPhone (réglage système) |
 
-Couverture : 184/193 parcours (phases 1 à 29 ; phases 30 et 31 pas encore commencées) : 169 par tests automatiques ; P26-C1 à C4 et C6, P27-C4 et C5, P28-C1 et C5, P29-C1 à contrôler sur iPhone ; P25-C1 et P25-C4 par la commande de préparation ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
+Couverture : 188/193 parcours (phases 1 à 30 ; phase 31 pas encore commencée) : 171 par tests automatiques ; P26-C1 à C4 et C6, P27-C4 et C5, P28-C1 et C5, P29-C1, P30-C1 et C4 à contrôler sur iPhone ; P25-C1 et P25-C4 par la commande de préparation ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
 
 ## Parcours
 

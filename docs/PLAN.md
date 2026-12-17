@@ -851,8 +851,8 @@ Les grands moments ont une courte animation d'environ une seconde, sur la carte 
 ### Critères d'acceptation
 
 - [ ] **P30-C1** : Un joueur dont le coureur franchit un col pendant qu'il regarde voit le panneau du col passer.
-- [ ] **P30-C2** : Un joueur dont le coureur entre dans une nouvelle ville ou gagne un badge voit une courte célébration avec son nom.
-- [ ] **P30-C3** : Un joueur qui rouvre l'app après plusieurs cols franchis voit une seule célébration récapitulative, pas une file d'animations.
+- [x] **P30-C2** : Un joueur dont le coureur entre dans une nouvelle ville ou gagne un badge voit une courte célébration avec son nom.
+- [x] **P30-C3** : Un joueur qui rouvre l'app après plusieurs cols franchis voit une seule célébration récapitulative, pas une file d'animations.
 - [ ] **P30-C4** : Un joueur qui a activé « Réduire les animations » voit les célébrations en simple fondu.
 
 ### Invariants
