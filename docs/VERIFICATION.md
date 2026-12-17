@@ -247,6 +247,11 @@ Voir docs/PLAN.md.
 
 - Diff dans `moteur/` ou `config/parametres.json` : relancer `npm run simule` et comparer la synthèse avec la précédente ; tout changement de verdict doit être voulu.
 
+### C-1 : un élément d'écran plein ne doit pas passer sous le panneau du bas ou la bande du haut
+- **Déclencheur** : diff dans une vue en plein écran derrière le panneau de la carte (`app/src/VueCoureur.tsx`, `app/src/scene.ts`, `app/src/Celebration.tsx`, la carte de `app/App.tsx`), ou dans la hauteur du panneau ou du bandeau.
+- **Vérification** : composer l'écran d'un iPhone (390 × 844 pt) avec le panneau replié (≈ 340 pt) et déplié (≈ 530 pt) et la bande du haut (≈ 110 pt) par-dessus ; le coureur (ou l'élément) doit rester entier et visible. Les tests de `tests/scene.test.ts` (cadrage) couvrent la vue coureur.
+- **Origine** : phase 29, coureur de la vue coureur caché par le panneau du bas, vu sur iPhone par le porteur (17 décembre 2026) ; un aperçu sans le panneau l'avait laissé passer.
+
 ## Tests retirés
 
 Aucun.

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Svg, { Circle, Defs, Ellipse, G, Line, LinearGradient, Path, Polygon, Rect, Stop, Text as SvgText } from "react-native-svg";
-import type { Scene, Moment } from "./scene";
+import { cadrageScene, type Moment, type Scene } from "./scene";
 import { C, F } from "./theme";
 
 const W = 400;
@@ -35,7 +35,7 @@ function Ciel({ s, t }: { s: Scene; t: (typeof TEINTES)[Moment] }) {
   ];
   return (
     <G>
-      <Rect x={0} y={0} width={W} height={HORIZON + 40} fill="url(#ciel)" />
+      <Rect x={-W} y={-H} width={3 * W} height={H + HORIZON + 40} fill="url(#ciel)" />
       {s.moment === "nuit" && etoiles.map(([x, y], i) => <Circle key={i} cx={x} cy={y} r={i % 3 ? 1.2 : 1.8} fill="#EAF6F4" opacity={s.pluie ? 0.2 : 0.8} />)}
       {!s.pluie && !s.neige && (
         <Circle
@@ -46,7 +46,7 @@ function Ciel({ s, t }: { s: Scene; t: (typeof TEINTES)[Moment] }) {
           opacity={0.95}
         />
       )}
-      {(s.pluie || s.neige) && <Rect x={0} y={0} width={W} height={HORIZON + 40} fill="#3A4A52" opacity={0.45} />}
+      {(s.pluie || s.neige) && <Rect x={-W} y={-H} width={3 * W} height={H + HORIZON + 40} fill="#3A4A52" opacity={0.45} />}
     </G>
   );
 }
@@ -64,10 +64,10 @@ function Plans({ s, t }: { s: Scene; t: (typeof TEINTES)[Moment] }) {
       {/* Plan 2 */}
       <Path d={`M0 ${HORIZON + 10} Q 100 ${HORIZON - (montagne ? 60 : 20)} 200 ${HORIZON} T 400 ${HORIZON - 5} V ${HORIZON + 40} H 0 Z`} fill={t.plans[1]} />
       {/* Plan 3 : sol, champs en bandes sur le plat. */}
-      <Rect x={0} y={HORIZON + 20} width={W} height={H - HORIZON} fill={t.plans[2]} />
+      <Rect x={-W} y={HORIZON + 20} width={3 * W} height={H - HORIZON} fill={t.plans[2]} />
       {!montagne &&
         [0, 1, 2, 3].map((i) => (
-          <Path key={i} d={`M0 ${HORIZON + 40 + i * 45} L 400 ${HORIZON + 30 + i * 52}`} stroke={t.plans[3]} strokeWidth={14 + i * 6} opacity={0.5} />
+          <Path key={i} d={`M-400 ${HORIZON + 40 + i * 45} L 800 ${HORIZON + 30 + i * 52}`} stroke={t.plans[3]} strokeWidth={14 + i * 6} opacity={0.5} />
         ))}
       {montagne &&
         [60, 340, 30, 370].map((x, i) => (
@@ -141,7 +141,7 @@ function Meteo({ s, decalage }: { s: Scene; decalage: number }) {
 function CoureurDeDos({ maillot, casque, image }: { maillot: string; casque: string; image: 0 | 1 }) {
   const g = image ? 6 : -6;
   return (
-    <G x={200} y={540}>
+    <G x={200} y={520}>
       {/* Roue arrière, vue de dos : une ellipse fine. */}
       <Ellipse cx={0} cy={80} rx={7} ry={46} fill="#0A2126" />
       <Ellipse cx={0} cy={80} rx={3} ry={40} fill="#2E3A3F" />
@@ -177,8 +177,28 @@ function TenteDeNuit({ maillot }: { maillot: string }) {
   );
 }
 
-export function VueCoureur({ s, maillot, casque, reduireAnimations }: { s: Scene; maillot: string; casque: string; reduireAnimations: boolean }) {
+/**
+ * `hautMasque` / `basMasque` : hauteurs (pt) couvertes par la bande du haut et le panneau du bas. La scène tient
+ * entre les deux, calée par le bas (route et coureur juste au-dessus du panneau) ; au-delà, ciel et sol continuent.
+ */
+export function VueCoureur({
+  s,
+  maillot,
+  casque,
+  reduireAnimations,
+  hautMasque,
+  basMasque,
+}: {
+  s: Scene;
+  maillot: string;
+  casque: string;
+  reduireAnimations: boolean;
+  hautMasque: number;
+  basMasque: number;
+}) {
   const decalage = useDefilement(s.defilementKmh, reduireAnimations);
+  const [zone, setZone] = useState({ w: 0, h: 0 });
+  const vb = cadrageScene(zone.w, zone.h);
   const image: 0 | 1 = s.defilementKmh > 0 && !reduireAnimations && Math.floor(decalage / 40) % 2 ? 1 : 0;
   const t = TEINTES[s.moment];
   const description = [
@@ -192,8 +212,13 @@ export function VueCoureur({ s, maillot, casque, reduireAnimations }: { s: Scene
     .filter(Boolean)
     .join(", ");
   return (
-    <View style={styles.plein} accessible accessibilityRole="image" accessibilityLabel={description}>
-      <Svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice">
+    <View style={[styles.plein, { backgroundColor: t.plans[2] }]} accessible accessibilityRole="image" accessibilityLabel={description}>
+      <View style={[styles.ciel, { height: hautMasque, backgroundColor: t.ciel[0] }]} />
+      <View
+        style={[styles.cadre, { top: hautMasque, bottom: basMasque }]}
+        onLayout={(e) => setZone({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
+      >
+      <Svg width="100%" height="100%" viewBox={`${vb.x} ${vb.y} ${vb.largeur} ${vb.hauteur}`} preserveAspectRatio="xMidYMax meet">
         <Defs>
           <LinearGradient id="ciel" x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={t.ciel[0]} />
@@ -207,8 +232,13 @@ export function VueCoureur({ s, maillot, casque, reduireAnimations }: { s: Scene
         {s.tente ? <TenteDeNuit maillot={maillot} /> : <CoureurDeDos maillot={maillot} casque={casque} image={image} />}
         <Meteo s={s} decalage={decalage} />
       </Svg>
+      </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({ plein: { flex: 1, backgroundColor: C.nuit } });
+const styles = StyleSheet.create({
+  plein: { flex: 1, backgroundColor: C.nuit },
+  cadre: { position: "absolute", left: 0, right: 0 },
+  ciel: { position: "absolute", top: 0, left: 0, right: 0 },
+});
