@@ -1,34 +1,11 @@
-// Jauges d'énergie et d'estomac, et onglet Ravito (achat en pignons).
+// Feuille Ravito (achat en pignons), ouverte depuis le panneau de la carte.
 // Prix et effets viennent du serveur (vue.ravito) : l'app n'en garde aucune copie.
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Jauges } from "./ui";
 import { EcranBoutique, PignonsManquants } from "./Boutique";
 import { api, ErreurServeur, type Aliment, type VueEtat } from "./api";
 import type { Instant } from "./trace";
-
-function Barre({ libelle, valeur, max, couleur, texte }: { libelle: string; valeur: number; max: number; couleur: string; texte: string }) {
-  const f = Math.max(0, Math.min(1, valeur / max));
-  return (
-    <View style={styles.jauge} accessibilityLabel={`${libelle} ${texte}`}>
-      <Text style={styles.jaugeLibelle}>{libelle}</Text>
-      <View style={styles.jaugeFond}>
-        <View style={[styles.jaugePlein, { width: `${f * 100}%`, backgroundColor: couleur }]} />
-      </View>
-      <Text style={styles.jaugeValeur}>{texte}</Text>
-    </View>
-  );
-}
-
-export function Jauges({ energie, estomac, capacite }: { energie: number; estomac: number; capacite: number }) {
-  const couleur = energie < 20 ? "#d1242f" : energie < 50 ? "#f08c00" : "#1a7f37";
-  return (
-    <View style={{ gap: 4, marginTop: 6 }}>
-      <Barre libelle="Énergie" valeur={energie} max={100} couleur={couleur} texte={`${Math.floor(energie)} %`} />
-      <Barre libelle="Estomac" valeur={estomac} max={capacite} couleur="#8250df" texte={`${Math.round(estomac)} / ${capacite}`} />
-    </View>
-  );
-}
 
 export function EcranRavito({ vue, jauges, onVue }: { vue: VueEtat; jauges: Instant; onVue: (v: VueEtat) => void }) {
   const [erreur, setErreur] = useState<string | null>(null);
@@ -58,20 +35,21 @@ export function EcranRavito({ vue, jauges, onVue }: { vue: VueEtat; jauges: Inst
 
   if (boutique)
     return (
-      <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
+      <View style={{ flex: 1 }}>
         <EcranBoutique
           onFermer={() => (setBoutique(false), setManque(null))}
           onCredit={() => void api.etat().then(onVue).catch(() => {})}
         />
-      </SafeAreaView>
+      </View>
     );
 
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
+    <View style={{ flex: 1 }}>
       <ScrollView contentContainerStyle={styles.page}>
-        <Text style={styles.titre}>Ravito</Text>
-        <Text style={styles.solde}>{vue.coureur.pignons} pignons</Text>
-        <Jauges energie={jauges.energie} estomac={jauges.estomac} capacite={r.estomacCapacite} />
+                <Text style={styles.solde}>{vue.coureur.pignons} pignons</Text>
+        <View style={{ backgroundColor: "#0E2A30", borderRadius: 12, padding: 12 }}>
+          <Jauges energie={jauges.energie} estomac={jauges.estomac} capacite={r.estomacCapacite} statut={jauges.statut} />
+        </View>
         <Pressable accessibilityRole="button" onPress={() => setBoutique(true)} hitSlop={8}>
           <Text style={styles.lien}>Acheter des pignons</Text>
         </Pressable>
@@ -130,7 +108,7 @@ export function EcranRavito({ vue, jauges, onVue }: { vue: VueEtat; jauges: Inst
           L'estomac digère {r.digestionParH} points par heure. Un gel relance un coureur en fringale immédiatement.
         </Text>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -147,9 +125,4 @@ const styles = StyleSheet.create({
   acheterTexte: { color: "#fff", fontWeight: "700", fontSize: 14 },
   aide: { fontSize: 13, color: "#59636e" },
   lien: { fontSize: 14, fontWeight: "600", color: "#0969da" },
-  jauge: { flexDirection: "row", alignItems: "center", gap: 8 },
-  jaugeLibelle: { width: 62, fontSize: 12, color: "#59636e" },
-  jaugeFond: { flex: 1, height: 8, borderRadius: 4, backgroundColor: "#eaeef2", overflow: "hidden" },
-  jaugePlein: { height: 8, borderRadius: 4 },
-  jaugeValeur: { width: 56, fontSize: 12, color: "#1f2328", textAlign: "right" },
 });

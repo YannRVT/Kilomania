@@ -1,22 +1,19 @@
 // Contrôles légers du contenu (projet « contenu seul »).
 // Usage : node scripts/verifie-contenu.mjs
-import { readFileSync, existsSync, readdirSync, statSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { readFileSync, existsSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const racine = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const erreurs = [];
 
-function markdowns(dossier) {
-  return readdirSync(dossier).flatMap((nom) => {
-    if (nom.startsWith(".") || nom === "node_modules") return [];
-    const chemin = join(dossier, nom);
-    if (statSync(chemin).isDirectory()) return markdowns(chemin);
-    return nom.endsWith(".md") ? [chemin] : [];
-  });
-}
-
-const fichiers = markdowns(racine);
+// Markdown suivis ou à suivre par git : les dossiers ignorés (app/ios généré, donnees/, node_modules) restent hors contrôle.
+const fichiers = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "*.md"], { cwd: racine, encoding: "utf8" })
+  .split("\n")
+  .filter(Boolean)
+  .map((f) => join(racine, f))
+  .filter((f) => existsSync(f));
 
 // 1. Fichiers non vides et liens relatifs valides
 for (const f of fichiers) {

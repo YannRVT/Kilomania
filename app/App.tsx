@@ -1,5 +1,12 @@
-// Kilomania — écran Carte : pseudo, choix d'étape, aperçu, coureur en direct, jauges et ravito rapide.
-// Onglet Ravito (phase 3) : achat de gels et de barres en pignons.
+// Kilomania — onglets Carte, Classements, Garage, Profil (docs/DESIGN.md).
+// Carte : coureur en direct, panneau du bas tirable (statut, jauges, étape, Manger / Ravito / Nuit).
+// Imports par graisse : seuls les trois fichiers utilisés entrent dans l'app.
+import { BarlowCondensed_600SemiBold } from "@expo-google-fonts/barlow-condensed/600SemiBold";
+import { DMSans_400Regular } from "@expo-google-fonts/dm-sans/400Regular";
+import { DMSans_600SemiBold } from "@expo-google-fonts/dm-sans/600SemiBold";
+import { useFonts } from "expo-font";
+import * as SplashScreen from "expo-splash-screen";
+import { ChevronDown, ChevronUp, Moon, Settings, ShoppingBag, Utensils } from "lucide-react-native";
 import { Camera, GeoJSONSource, Layer, Map, type CameraRef } from "@maplibre/maplibre-react-native";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -7,6 +14,7 @@ import {
   ActivityIndicator,
   FlatList,
   Linking,
+  PanResponder,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,7 +28,7 @@ import { AvertissementCols, AvertissementMeteo, IconeMeteo, Prevision } from "./
 import { CommandesMeteo, CouchesMeteo, useCalqueMeteo } from "./src/CalqueMeteo";
 import { EcranNuit } from "./src/Nuit";
 import { EcranGarage } from "./src/Garage";
-import { EcranRavito, Jauges } from "./src/Ravito";
+import { EcranRavito } from "./src/Ravito";
 import { Profil } from "./src/Profil";
 import { EcranProfil } from "./src/ProfilCoureur";
 import { activerPush } from "./src/push";
@@ -31,6 +39,8 @@ import { EcranClassements } from "./src/Classements";
 import { EcranPalmares } from "./src/Palmares";
 import { EcranReglages } from "./src/Reglages";
 import { EcranConnexion, EcranSuppression } from "./src/Compte";
+import { BarreOnglets, Bouton, Feuille, Jauges, Lien, type Onglet } from "./src/ui";
+import { C, F, R, T } from "./src/theme";
 import { finChronologie, formatDuree, formatHeure, formatKm, formatKmEntiers, formatVitesse, instant, messageHorsLigne, positionAnonyme, positionSurTrace, reglerUnites, traceParcourue } from "./src/trace";
 
 const STYLE_CARTE = "https://tiles.openfreemap.org/styles/liberty";
@@ -47,10 +57,18 @@ const STATUTS: Record<string, string> = {
 const GAIN_AFFICHE_MS = 60 * 60_000;
 
 type Panneau = "etat" | "villes" | "apercu";
-type Onglet = "carte" | "ravito" | "nuit" | "profil" | "reglages";
-type VoletProfil = "coureur" | "garage" | "classements" | "palmares" | "amis";
+type VoletProfil = "coureur" | "palmares" | "amis" | "reglages";
+
+void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export default function App() {
+  // Sans les polices (erreur de chargement), l'app démarre quand même avec celles du système.
+  const [polices, erreurPolices] = useFonts({ BarlowCondensed_600SemiBold, DMSans_400Regular, DMSans_600SemiBold });
+  const pret = polices || !!erreurPolices;
+  useEffect(() => {
+    if (pret) void SplashScreen.hideAsync().catch(() => {});
+  }, [pret]);
+  if (!pret) return null;
   return (
     <SafeAreaProvider>
       <Jeu />
@@ -97,6 +115,23 @@ function Jeu() {
   const [mode, setMode] = useState<ModeEtape>("remplacer");
   const [occupe, setOccupe] = useState(false);
   const [onglet, setOnglet] = useState<Onglet>("carte");
+  /** Feuille ouverte par-dessus la carte depuis le panneau. */
+  const [feuille, setFeuille] = useState<"ravito" | "nuit" | null>(null);
+  /** Panneau du bas déplié (étape, profil, file) ou replié (statut, jauges, actions). */
+  const [deplie, setDeplie] = useState(false);
+  /** Choix Gel / Barre ouvert sous « Manger ». */
+  const [choixManger, setChoixManger] = useState(false);
+  const tirette = useMemo(
+    () =>
+      PanResponder.create({
+        onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dy) > 8,
+        onPanResponderRelease: (_, g) => {
+          if (g.dy < -20) setDeplie(true);
+          else if (g.dy > 20) setDeplie(false);
+        },
+      }),
+    [],
+  );
   const [volet, setVolet] = useState<VoletProfil>("coureur");
   // Code reçu par un lien de partage (kilomania://ami/CODE) : l'onglet Amis présente l'invitation.
   const [codeInvitation, setCodeInvitation] = useState<string | null>(null);
@@ -225,6 +260,7 @@ function Jeu() {
     try {
       setOccupe(true);
       setVue(await api.manger(aliment));
+      setChoixManger(false);
     } catch (e) {
       setErreur(message(e));
     } finally {
@@ -330,13 +366,13 @@ function Jeu() {
     );
   if (suppression !== null)
     return (
-      <SafeAreaView style={styles.plein}>
+      <SafeAreaView style={styles.page}>
         <EcranSuppression effacementLe={suppression || null} onAnnule={() => (setSuppression(null), void rafraichir())} />
       </SafeAreaView>
     );
   if (sansJoueur && connexion)
     return (
-      <SafeAreaView style={styles.plein}>
+      <SafeAreaView style={styles.page}>
         <EcranConnexion onConnecte={() => void rafraichir()} onRetour={() => setConnexion(false)} />
       </SafeAreaView>
     );
@@ -362,65 +398,63 @@ function Jeu() {
       </SafeAreaView>
     );
 
-  if (onglet === "nuit")
+  const changerOnglet = (o: Onglet) => (setErreur(null), setFeuille(null), setOnglet(o));
+
+  if (onglet === "classements" || onglet === "garage")
     return (
       <View style={styles.plein}>
         <StatusBar style="dark" />
-        <EcranNuit vue={vue} onVue={setVue} />
-        <Onglets actif={onglet} onChange={setOnglet} />
+        <SafeAreaView edges={["top"]} style={styles.page}>
+          {onglet === "classements" ? <EcranClassements /> : <EcranGarage />}
+        </SafeAreaView>
+        <BarreOnglets actif={onglet} onChange={changerOnglet} />
       </View>
     );
 
   if (onglet === "profil")
     return (
       <View style={styles.plein}>
-        <StatusBar style="dark" />
+        <StatusBar style="light" />
         <SafeAreaView edges={["top"]} style={styles.plein}>
-          <View accessibilityRole="tablist" style={styles.volets}>
-            {(["coureur", "garage", "classements", "palmares", "amis"] as const).map((v) => (
-              <Pressable
-                key={v}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: volet === v }}
-                onPress={() => setVolet(v)}
-                style={[styles.volet, volet === v && styles.voletActif]}
-              >
-                <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.voletTexte, volet === v && styles.voletTexteActif]}>{{ coureur: "Coureur", garage: "Garage", classements: "Classements", palmares: "Palmarès", amis: "Amis" }[v]}</Text>
-              </Pressable>
-            ))}
+          <View style={styles.enTete}>
+            <View accessibilityRole="tablist" style={styles.volets}>
+              {(["coureur", "palmares", "amis"] as const).map((v) => (
+                <Pressable
+                  key={v}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: volet === v }}
+                  onPress={() => setVolet(v)}
+                  style={[styles.volet, volet === v && styles.voletActif]}
+                >
+                  <Text numberOfLines={1} style={[styles.voletTexte, volet === v && styles.voletTexteActif]}>{{ coureur: "Coureur", palmares: "Palmarès", amis: "Amis" }[v]}</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Réglages"
+              accessibilityState={{ selected: volet === "reglages" }}
+              onPress={() => setVolet("reglages")}
+              hitSlop={10}
+            >
+              <Settings size={24} color={volet === "reglages" ? C.turquoise : C.texte2} />
+            </Pressable>
           </View>
-          {volet === "coureur" && <EcranProfil onChoisirEtape={() => (setOnglet("carte"), void ouvrirVilles("remplacer"))} />}
-          {volet === "garage" && <EcranGarage />}
-          {volet === "classements" && <EcranClassements />}
-          {volet === "palmares" && <EcranPalmares />}
-          {volet === "amis" && (
-            <EcranAmis
-              codeInvitation={codeInvitation}
-              onFermerInvitation={oublierInvitation}
-              surLaCarte={new Set(connus.filter((c) => c.lien === "ami").map((c) => c.pseudo))}
-              onVoirSurCarte={(pseudo) => (setCentrage(pseudo), setOnglet("carte"))}
-            />
-          )}
+          <View style={styles.page}>
+            {volet === "coureur" && <EcranProfil onChoisirEtape={() => (setOnglet("carte"), void ouvrirVilles("remplacer"))} />}
+            {volet === "palmares" && <EcranPalmares />}
+            {volet === "amis" && (
+              <EcranAmis
+                codeInvitation={codeInvitation}
+                onFermerInvitation={oublierInvitation}
+                surLaCarte={new Set(connus.filter((c) => c.lien === "ami").map((c) => c.pseudo))}
+                onVoirSurCarte={(pseudo) => (setCentrage(pseudo), setOnglet("carte"))}
+              />
+            )}
+            {volet === "reglages" && <EcranReglages onCompte={() => void rafraichir()} />}
+          </View>
         </SafeAreaView>
-        <Onglets actif={onglet} onChange={setOnglet} />
-      </View>
-    );
-
-  if (onglet === "reglages")
-    return (
-      <View style={styles.plein}>
-        <StatusBar style="dark" />
-        <EcranReglages onCompte={() => void rafraichir()} />
-        <Onglets actif={onglet} onChange={setOnglet} />
-      </View>
-    );
-
-  if (onglet === "ravito")
-    return (
-      <View style={styles.plein}>
-        <StatusBar style="dark" />
-        <EcranRavito vue={vue} jauges={jauges} onVue={setVue} />
-        <Onglets actif={onglet} onChange={setOnglet} />
+        <BarreOnglets actif={onglet} onChange={changerOnglet} />
       </View>
     );
 
@@ -436,7 +470,8 @@ function Jeu() {
 
   return (
     <View style={styles.plein}>
-      <StatusBar style="dark" />
+      <StatusBar style="light" />
+      <View style={{ flex: 1 }}>
       <Map
         style={styles.plein}
         mapStyle={STYLE_CARTE}
@@ -583,43 +618,47 @@ function Jeu() {
       </Map>
 
       <SafeAreaView edges={["top"]} style={styles.bandeau} pointerEvents="box-none">
-        <View style={styles.carteInfo}>
-          <View style={styles.carteTexte}>
-          <Text style={styles.pseudo}>
-            {vue.joueur.pseudo}
-            {vue.joueur.cycliste && (
-              <Text style={styles.petit}>
-                {" "}
-                · {vue.joueur.cycliste.prenom}
-                {vue.joueur.apparence.velo ? `, ${vue.joueur.apparence.velo.toLowerCase()}` : ""}
-              </Text>
-            )}
-          </Text>
-          <Text style={styles.petit}>
-            Niveau {vue.coureur.niveau} · {vue.coureur.pignons} pignons · {formatKm(vue.coureur.distanceTotaleM + (etape && ici.inst ? ici.inst.parcouruM - etape.parcouruM : 0))} au compteur
-          </Text>
-          <Jauges energie={jauges.energie} estomac={jauges.estomac} capacite={vue.ravito.estomacCapacite} />
-          {gainRecent && (
+        <View style={styles.bandeauRangee} pointerEvents="box-none">
+          <View style={styles.pastille}>
+            <Text style={styles.pastilleTexte} numberOfLines={1}>
+              {vue.joueur.pseudo} · niv. {vue.coureur.niveau}
+            </Text>
+            <Text style={[styles.pastilleTexte, { color: C.or }]}>{vue.coureur.pignons} pignons</Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={calqueActif ? "Masquer le calque météo" : "Afficher le calque météo à 48 heures"}
+            onPress={() => setCalqueActif((x) => !x)}
+            style={[styles.pastille, calqueActif && styles.meteoActive]}
+          >
+            <IconeMeteo meteo={vue.coureur.meteo} />
+          </Pressable>
+        </View>
+        {gainRecent && (
+          <View style={[styles.pastille, { alignSelf: "flex-start", marginTop: 6 }]}>
             <Text style={styles.gain}>
               +{gainRecent.montant} pignons · {gainRecent.motif === "badge" ? "badge " : ""}
               {gainRecent.motif === "defi" ? "défi réussi : " : ""}
               {gainRecent.libelle ?? { col: "col", ville: "ville", badge: "", defi: "" }[gainRecent.motif]}
               {gainRecent.motif === "ville" ? " (nouvelle ville)" : ""}
             </Text>
-          )}
           </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={calqueActif ? "Masquer le calque météo" : "Afficher le calque météo à 48 heures"}
-            onPress={() => setCalqueActif((x) => !x)}
-            style={calqueActif && styles.meteoActive}
-          >
-            <IconeMeteo meteo={vue.coureur.meteo} />
-          </Pressable>
-        </View>
+        )}
       </SafeAreaView>
 
-      <SafeAreaView edges={["bottom"]} style={styles.panneau}>
+      <View style={styles.panneau}>
+        <View {...tirette.panHandlers}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={deplie ? "Replier le panneau" : "Déplier le panneau"}
+            onPress={() => setDeplie((d) => !d)}
+            style={styles.tirette}
+            hitSlop={8}
+          >
+            <View style={styles.poignee} />
+          </Pressable>
+        </View>
+        <ScrollView style={{ maxHeight: deplie ? 520 : 400 }} contentContainerStyle={{ paddingBottom: 12 }} keyboardShouldPersistTaps="handled">
         {calqueActif && <CommandesMeteo {...calqueMeteo} centre={zone && [(zone[0] + zone[2]) / 2, (zone[1] + zone[3]) / 2]} />}
         {!calqueActif && <AvertissementMeteo alertes={vue.alertes} />}
         {messageHorsLigne(vue, maintenant, horsLigne) && <Text style={styles.horsLigne}>{messageHorsLigne(vue, maintenant, horsLigne)}</Text>}
@@ -643,95 +682,131 @@ function Jeu() {
           </View>
         )}
 
-        {panneau === "etat" && vue.defis && (
-          <View style={[styles.bloc, { paddingBottom: 4 }]}>
-            {defisOuverts ? (
-              <>
-                <Defis d={vue.defis} />
-                <Lien titre="Masquer les défis" onPress={() => setDefisOuverts(false)} />
-              </>
-            ) : (
-              <Pressable accessibilityRole="button" onPress={() => setDefisOuverts(true)} style={styles.rangee}>
-                <Text style={styles.ligne}>
-                  Défis du jour · {vue.defis.liste.filter((x) => x.reussi).length}/{vue.defis.liste.length} réussis
-                </Text>
-                <Text style={styles.lien}>Voir</Text>
-              </Pressable>
-            )}
-          </View>
-        )}
         {panneau === "etat" && (
           <View style={styles.bloc}>
-            {etape && ici.inst ? (
-              <>
-                <Text style={styles.titre}>
-                  {arrive ? `Arrivé à ${etape.arrivee.nom}` : `Vers ${etape.arrivee.nom}`}
+            <View style={styles.rangee}>
+              <View style={{ flexShrink: 1 }}>
+                <Text style={[styles.statut, { color: jauges.statut === "fringale" ? C.corail : C.texte }]}>
+                  {etape && !arrive ? (STATUTS[jauges.statut] ?? jauges.statut) : arrive ? "arrivé" : "à l'arrêt"}
                 </Text>
-                {etape.ferry && (
-                  <Text style={styles.petit}>
-                    ⛴ Ferry {etape.ferry.depart} → {etape.ferry.arrivee}, traversée faite
-                  </Text>
-                )}
-                {!arrive && (
-                  <Text style={styles.ligne}>
-                    {formatVitesse(ici.inst.vitesseKmh)} · {STATUTS[ici.inst.statut] ?? ici.inst.statut} · reste {formatKm(etape.distanceM - ici.inst.parcouruM)}
-                  </Text>
-                )}
-                {vue.coureur.colFerme && !arrive && (
-                  <Text style={styles.erreur}>❄️ Arrêté au pied du {vue.coureur.colFerme.nom}, fermé par la neige : il repartira à sa réouverture.</Text>
-                )}
+                <Text style={styles.petit} numberOfLines={1}>
+                  {etape ? (arrive ? `À ${etape.arrivee.nom}` : `Vers ${etape.arrivee.nom}`) : "Entre deux étapes"}
+                </Text>
+              </View>
+              {etape && !arrive && <Text style={styles.vitesse}>{formatVitesse(jauges.vitesseKmh)}</Text>}
+            </View>
+            <Jauges energie={jauges.energie} estomac={jauges.estomac} capacite={vue.ravito.estomacCapacite} statut={jauges.statut} />
+            {jauges.statut === "fringale" && (
+              <Text style={styles.alerte} accessibilityRole="alert">
+                Fringale : ton coureur ralentit. Fais-le manger.
+              </Text>
+            )}
+            {vue.coureur.colFerme && etape && !arrive && (
+              <Text style={styles.erreur}>Arrêté au pied du {vue.coureur.colFerme.nom}, fermé par la neige : il repartira à sa réouverture.</Text>
+            )}
+
+            {etape && ici.inst ? (
+              <View style={{ gap: 4 }}>
+                <Profil points={etape.points} cols={etape.cols} parcouruM={ici.inst.parcouruM} />
                 <Text style={styles.petit}>
                   {formatKm(ici.inst.parcouruM)} / {formatKm(etape.distanceM)} · D+ {Math.round(etape.dplusM)} m
                   {etape.arriveePrevue && !arrive ? ` · arrivée prévue ${formatHeure(etape.arriveePrevue)}` : ""}
                 </Text>
-              </>
-            ) : (
-              <Text style={styles.titre}>Ton coureur attend sa prochaine étape.</Text>
-            )}
-            <View style={styles.rangeeBoutons}>
-              {(["gel", "barre"] as const).map((a) => (
-                <Pressable
-                  key={a}
-                  accessibilityRole="button"
-                  disabled={occupe || vue.coureur.musette[a] === 0}
-                  onPress={() => void manger(a)}
-                  style={[styles.boutonAliment, (occupe || vue.coureur.musette[a] === 0) && { opacity: 0.45 }]}
-                >
-                  <Text style={styles.boutonAlimentTexte}>
-                    {a === "gel" ? "Gel" : "Barre"} ×{vue.coureur.musette[a]}
+                {etape.ferry && (
+                  <Text style={styles.petit}>
+                    Ferry {etape.ferry.depart} → {etape.ferry.arrivee}, traversée faite
                   </Text>
-                </Pressable>
-              ))}
+                )}
+              </View>
+            ) : (
+              <Pressable accessibilityRole="button" onPress={() => void ouvrirVilles("remplacer")} style={styles.appel}>
+                <Text style={styles.appelTitre}>Choisis ta prochaine étape</Text>
+                <Text style={styles.petit}>Ton coureur attend au départ. Une ville entre 5 et 150 km.</Text>
+              </Pressable>
+            )}
+
+            <View style={styles.rangeeBoutons}>
+              <View style={{ flex: 1.4 }}>
+                <Bouton titre="Manger" icone={<Utensils size={18} color={C.surTurquoise} />} desactive={occupe} onPress={() => setChoixManger((x) => !x)} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Bouton titre="Ravito" secondaire icone={<ShoppingBag size={18} color={C.texte} />} onPress={() => setFeuille("ravito")} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Bouton titre="Nuit" secondaire icone={<Moon size={18} color={C.texte} />} onPress={() => setFeuille("nuit")} />
+              </View>
             </View>
-            {vue.file.length > 0 && (
-              <View style={{ gap: 4 }}>
-                <Text style={styles.sousTitre}>
-                  Ensuite ({vue.file.length}/{fileMax})
-                </Text>
-                {vue.file.map((f, i) => (
-                  <View key={f.id} style={styles.rangee}>
-                    <Text style={styles.petit}>
-                      {i + 1}. {f.arrivee.nom} · {formatKm(f.distanceM)}
-                      {f.arriveePrevue ? ` · ${formatHeure(f.arriveePrevue)}` : ""}
-                    </Text>
-                    <Lien titre="Retirer" onPress={() => void retirer(f.id)} />
+            {choixManger && (
+              <View style={styles.rangeeBoutons}>
+                {(["gel", "barre"] as const).map((a) => (
+                  <View key={a} style={{ flex: 1 }}>
+                    <Bouton
+                      titre={`${a === "gel" ? "Gel" : "Barre"} ×${vue.coureur.musette[a]}`}
+                      secondaire
+                      desactive={occupe || vue.coureur.musette[a] === 0}
+                      onPress={() => void manger(a)}
+                    />
                   </View>
                 ))}
               </View>
             )}
-            {vue.itineraire.prochainChangementDansMin > 0 && (
-              <Text style={styles.petit}>Prochain changement d'étape possible dans {vue.itineraire.prochainChangementDansMin} min.</Text>
-            )}
-            <View style={styles.rangeeBoutons}>
-              <View style={{ flex: 1 }}>
-                <Bouton titre={etape && !arrive ? "Changer d'étape" : "Choisir une étape"} onPress={() => void ouvrirVilles("remplacer")} />
-              </View>
-              {etape && !arrive && vue.file.length < fileMax && (
-                <View style={{ flex: 1 }}>
-                  <Bouton titre="Ajouter à la file" onPress={() => void ouvrirVilles("file")} />
+
+            <Pressable accessibilityRole="button" onPress={() => setDeplie((d) => !d)} style={styles.plus}>
+              <Text style={styles.lien}>{deplie ? "Moins" : "Étape, file et défis"}</Text>
+              {deplie ? <ChevronDown size={18} color={C.turquoise} /> : <ChevronUp size={18} color={C.turquoise} />}
+            </Pressable>
+
+            {deplie && (
+              <View style={{ gap: 8 }}>
+                {vue.defis &&
+                  (defisOuverts ? (
+                    <>
+                      <Defis d={vue.defis} />
+                      <Lien titre="Masquer les défis" onPress={() => setDefisOuverts(false)} />
+                    </>
+                  ) : (
+                    <Pressable accessibilityRole="button" onPress={() => setDefisOuverts(true)} style={styles.rangee}>
+                      <Text style={styles.ligne}>
+                        Défis du jour · {vue.defis.liste.filter((x) => x.reussi).length}/{vue.defis.liste.length} réussis
+                      </Text>
+                      <Text style={styles.lien}>Voir</Text>
+                    </Pressable>
+                  ))}
+                <Text style={styles.petit}>
+                  {formatKm(vue.coureur.distanceTotaleM + (etape && ici.inst ? ici.inst.parcouruM - etape.parcouruM : 0))} au compteur
+                  {vue.joueur.cycliste ? ` · ${vue.joueur.cycliste.prenom}${vue.joueur.apparence.velo ? `, ${vue.joueur.apparence.velo.toLowerCase()}` : ""}` : ""}
+                </Text>
+                {vue.file.length > 0 && (
+                  <View style={{ gap: 4 }}>
+                    <Text style={styles.sousTitre}>
+                      Ensuite ({vue.file.length}/{fileMax})
+                    </Text>
+                    {vue.file.map((f, i) => (
+                      <View key={f.id} style={styles.rangee}>
+                        <Text style={styles.petit}>
+                          {i + 1}. {f.arrivee.nom} · {formatKm(f.distanceM)}
+                          {f.arriveePrevue ? ` · ${formatHeure(f.arriveePrevue)}` : ""}
+                        </Text>
+                        <Lien titre="Retirer" onPress={() => void retirer(f.id)} />
+                      </View>
+                    ))}
+                  </View>
+                )}
+                {vue.itineraire.prochainChangementDansMin > 0 && (
+                  <Text style={styles.petit}>Prochain changement d'étape possible dans {vue.itineraire.prochainChangementDansMin} min.</Text>
+                )}
+                <View style={styles.rangeeBoutons}>
+                  <View style={{ flex: 1 }}>
+                    <Bouton secondaire titre={etape && !arrive ? "Changer d'étape" : "Choisir une étape"} onPress={() => void ouvrirVilles("remplacer")} />
+                  </View>
+                  {etape && !arrive && vue.file.length < fileMax && (
+                    <View style={{ flex: 1 }}>
+                      <Bouton secondaire titre="Ajouter à la file" onPress={() => void ouvrirVilles("file")} />
+                    </View>
+                  )}
                 </View>
-              )}
-            </View>
+              </View>
+            )}
           </View>
         )}
 
@@ -805,10 +880,10 @@ function Jeu() {
                         accessibilityRole="button"
                         accessibilityState={{ selected: i === choix }}
                         onPress={() => setChoix(i)}
-                        style={[styles.boutonAliment, i === choix && { backgroundColor: "#d1242f" }]}
+                        style={[styles.boutonAliment, i === choix && styles.boutonAlimentActif]}
                       >
-                        <Text style={[styles.boutonAlimentTexte, i === choix && { color: "#fff" }]}>{v.variante}</Text>
-                        <Text style={[styles.petit, i === choix && { color: "#fff" }]}>
+                        <Text style={[styles.boutonAlimentTexte, i === choix && { color: C.surTurquoise }]}>{v.variante}</Text>
+                        <Text style={[styles.petit, i === choix && { color: C.surTurquoise }]}>
                           {formatKm(v.distanceM)} · D+ {v.dplusM} m
                         </Text>
                       </Pressable>
@@ -845,78 +920,72 @@ function Jeu() {
             )}
           </ScrollView>
         )}
-        <Onglets actif={onglet} onChange={(o) => (setErreur(null), setOnglet(o))} />
-      </SafeAreaView>
+        </ScrollView>
+      </View>
+      </View>
+      <BarreOnglets actif={onglet} onChange={changerOnglet} />
+      {feuille && (
+        <Feuille titre={feuille === "ravito" ? "Ravito" : "Nuit"} onFermer={() => setFeuille(null)}>
+          {feuille === "ravito" ? <EcranRavito vue={vue} jauges={jauges} onVue={setVue} /> : <EcranNuit vue={vue} onVue={setVue} />}
+        </Feuille>
+      )}
     </View>
   );
 }
 
-function Bouton({ titre, onPress, desactive }: { titre: string; onPress: () => void; desactive?: boolean }) {
-  return (
-    <Pressable accessibilityRole="button" disabled={desactive} onPress={onPress} style={[styles.bouton, desactive && { opacity: 0.5 }]}>
-      <Text style={styles.boutonTexte}>{titre}</Text>
-    </Pressable>
-  );
-}
-
-function Onglets({ actif, onChange }: { actif: Onglet; onChange: (o: Onglet) => void }) {
-  return (
-    <SafeAreaView edges={actif === "carte" ? [] : ["bottom"]} style={styles.onglets}>
-      {(["carte", "ravito", "nuit", "profil", "reglages"] as const).map((o) => (
-        <Pressable key={o} accessibilityRole="tab" accessibilityState={{ selected: actif === o }} onPress={() => onChange(o)} style={styles.onglet}>
-          <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.ongletTexte, actif === o && styles.ongletActif]}>
-            {{ carte: "Carte", ravito: "Ravito", nuit: "Nuit", profil: "Profil", reglages: "Réglages" }[o]}
-          </Text>
-        </Pressable>
-      ))}
-    </SafeAreaView>
-  );
-}
-
-function Lien({ titre, onPress }: { titre: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" onPress={onPress} hitSlop={10}>
-      <Text style={styles.lien}>{titre}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  plein: { flex: 1, backgroundColor: "#f6f8fa" },
+  plein: { flex: 1, backgroundColor: C.nuit },
+  page: { flex: 1, backgroundColor: "#f6f8fa" },
   centre: { alignItems: "center", justifyContent: "center" },
   bandeau: { position: "absolute", top: 0, left: 0, right: 0, paddingHorizontal: 12 },
-  // Opaque : les noms de la carte ne doivent pas transparaître sous le texte.
-  carteInfo: { flexDirection: "row", alignItems: "flex-start", gap: 10, backgroundColor: "#fff", borderRadius: 12, padding: 10, marginTop: 6 },
-  carteTexte: { flex: 1, minWidth: 0 },
-  panneau: { position: "absolute", left: 0, right: 0, bottom: 0, backgroundColor: "#fff", borderTopLeftRadius: 16, borderTopRightRadius: 16, paddingTop: 8, shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 12, elevation: 8 },
-  bloc: { paddingHorizontal: 16, paddingBottom: 12, gap: 6 },
-  rangee: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  logo: { fontSize: 32, fontWeight: "800", color: "#d1242f" },
-  pseudo: { fontSize: 16, fontWeight: "700", color: "#1f2328" },
-  titre: { fontSize: 17, fontWeight: "700", color: "#1f2328", flexShrink: 1 },
-  sousTitre: { fontSize: 14, fontWeight: "700", color: "#1f2328", marginTop: 4 },
-  ligne: { fontSize: 15, color: "#1f2328" },
-  petit: { fontSize: 13, color: "#59636e" },
-  erreur: { fontSize: 14, color: "#d1242f", paddingHorizontal: 16, paddingBottom: 4 },
-  horsLigne: { fontSize: 14, color: "#9a6700", fontWeight: "600", paddingHorizontal: 16, paddingBottom: 4 },
-  anonyme: { marginHorizontal: 16, marginBottom: 8, padding: 12, borderRadius: 12, backgroundColor: "#f6f8fa", gap: 4 },
-  champ: { borderWidth: 1, borderColor: "#d1d9e0", borderRadius: 10, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, backgroundColor: "#fff" },
-  bouton: { backgroundColor: "#d1242f", borderRadius: 12, paddingVertical: 14, paddingHorizontal: 20, alignItems: "center", marginTop: 6 },
-  boutonTexte: { color: "#fff", fontSize: 16, fontWeight: "700" },
-  lien: { color: "#1f6feb", fontSize: 15, fontWeight: "600" },
-  rangeeBoutons: { flexDirection: "row", gap: 8, marginTop: 4 },
-  boutonAliment: { flex: 1, borderWidth: 1, borderColor: "#d1242f", borderRadius: 12, paddingVertical: 10, alignItems: "center" },
-  boutonAlimentTexte: { color: "#d1242f", fontSize: 15, fontWeight: "700" },
-  onglets: { flexDirection: "row", borderTopWidth: StyleSheet.hairlineWidth, borderColor: "#d1d9e0", backgroundColor: "#fff" },
-  onglet: { flex: 1, alignItems: "center", paddingVertical: 10 },
-  meteoActive: { borderRadius: 12, borderWidth: 2, borderColor: "#0969da" },
-  volets: { flexDirection: "row", marginHorizontal: 16, marginTop: 8, marginBottom: 4, padding: 3, borderRadius: 10, backgroundColor: "#e6eaef" },
-  volet: { flex: 1, alignItems: "center", paddingVertical: 7, borderRadius: 8 },
-  voletActif: { backgroundColor: "#fff", shadowColor: "#000", shadowOpacity: 0.08, shadowRadius: 3, elevation: 1 },
-  voletTexte: { fontSize: 14, fontWeight: "600", color: "#59636e" },
-  voletTexteActif: { color: "#1f2328" },
-  ongletTexte: { fontSize: 14, fontWeight: "600", color: "#59636e" },
-  ongletActif: { color: "#d1242f" },
-  gain: { fontSize: 13, fontWeight: "600", color: "#1a7f37", marginTop: 2 },
-  ville: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: "#d1d9e0" },
+  bandeauRangee: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", marginTop: 6 },
+  // Surfaces opaques : les noms de la carte ne transparaissent pas sous le texte.
+  pastille: { backgroundColor: C.panneauPlein, borderRadius: R.md, borderWidth: 1, borderColor: C.lisere, paddingHorizontal: 12, paddingVertical: 8 },
+  pastilleTexte: { fontSize: T.aide, fontFamily: F.texteFort, color: C.texte, fontVariant: ["tabular-nums"] },
+  panneau: {
+    position: "absolute",
+    left: 8,
+    right: 8,
+    bottom: 8,
+    backgroundColor: C.panneauPlein,
+    borderRadius: R.lg,
+    borderWidth: 1,
+    borderColor: C.lisere,
+    shadowColor: "#000",
+    shadowOpacity: 0.3,
+    shadowRadius: 16,
+    elevation: 10,
+  },
+  tirette: { alignItems: "center", paddingVertical: 8 },
+  poignee: { width: 40, height: 4, borderRadius: 2, backgroundColor: C.texte3 },
+  bloc: { paddingHorizontal: 16, paddingBottom: 4, gap: 10 },
+  rangee: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 8 },
+  enTete: { flexDirection: "row", alignItems: "center", gap: 12, paddingRight: 16 },
+  statut: { fontSize: T.bloc, fontFamily: F.titre, textTransform: "uppercase", letterSpacing: 0.5 },
+  vitesse: { fontSize: T.vitesse, fontFamily: F.titre, color: C.texte, fontVariant: ["tabular-nums"] },
+  titre: { fontSize: T.fort, fontFamily: F.texteFort, color: C.texte, flexShrink: 1 },
+  sousTitre: { fontSize: T.texte, fontFamily: F.texteFort, color: C.texte, marginTop: 4 },
+  ligne: { fontSize: T.texte, fontFamily: F.texte, color: C.texte },
+  petit: { fontSize: T.aide, fontFamily: F.texte, color: C.texte2 },
+  erreur: { fontSize: T.aide, fontFamily: F.texte, color: C.corail, paddingHorizontal: 16, paddingBottom: 4 },
+  alerte: { fontSize: T.aide, fontFamily: F.texteFort, color: C.corail },
+  horsLigne: { fontSize: T.aide, fontFamily: F.texteFort, color: C.ambre, paddingHorizontal: 16, paddingBottom: 4 },
+  anonyme: { marginHorizontal: 16, marginBottom: 8, padding: 12, borderRadius: R.md, backgroundColor: C.releve, gap: 4 },
+  appel: { padding: 12, borderRadius: R.md, backgroundColor: C.releve, borderWidth: 1, borderColor: C.turquoise, gap: 2 },
+  appelTitre: { fontSize: T.fort, fontFamily: F.texteFort, color: C.turquoise },
+  champ: { borderWidth: 1, borderColor: C.lisere, borderRadius: R.sm, paddingHorizontal: 12, paddingVertical: 10, fontSize: 16, fontFamily: F.texte, color: C.texte, backgroundColor: C.releve },
+  lien: { color: C.turquoise, fontSize: T.texte, fontFamily: F.texteFort },
+  plus: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4, paddingVertical: 2 },
+  rangeeBoutons: { flexDirection: "row", gap: 8 },
+  boutonAliment: { flex: 1, borderWidth: 1, borderColor: C.lisere, backgroundColor: C.releve, borderRadius: R.md, paddingVertical: 10, alignItems: "center" },
+  boutonAlimentActif: { backgroundColor: C.turquoise, borderColor: C.turquoise },
+  boutonAlimentTexte: { color: C.texte, fontSize: T.texte, fontFamily: F.texteFort },
+  meteoActive: { borderColor: C.info, borderWidth: 2 },
+  volets: { flex: 1, flexDirection: "row", marginLeft: 16, marginTop: 8, marginBottom: 8, padding: 3, borderRadius: R.md, backgroundColor: C.releve },
+  volet: { flex: 1, alignItems: "center", paddingVertical: 7, borderRadius: R.sm },
+  voletActif: { backgroundColor: C.panneauPlein },
+  voletTexte: { fontSize: T.aide, fontFamily: F.texteFort, color: C.texte2 },
+  voletTexteActif: { color: C.turquoise },
+  gain: { fontSize: T.aide, fontFamily: F.texteFort, color: C.or },
+  ville: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: C.lisere },
 });
