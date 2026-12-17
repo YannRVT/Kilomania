@@ -768,9 +768,9 @@ En vue large, une carte vectorielle redessinée dans la palette sombre ; en zoom
 
 ### Critères d'acceptation
 
-- [ ] **P27-C1** : Un joueur voit la France entière, il voit la carte sombre aux couleurs de l'app.
-- [ ] **P27-C2** : Un joueur zoome sur son coureur, il voit la photo aérienne de la route à partir de l'échelle de la commune, avec les noms de lieux lisibles.
-- [ ] **P27-C3** : Un joueur regarde son étape, il voit la partie parcourue en trait plein et la partie à venir en pointillés.
+- [x] **P27-C1** : Un joueur voit la France entière, il voit la carte sombre aux couleurs de l'app.
+- [x] **P27-C2** : Un joueur zoome sur son coureur, il voit la photo aérienne de la route à partir de l'échelle de la commune, avec les noms de lieux lisibles.
+- [x] **P27-C3** : Un joueur regarde son étape, il voit la partie parcourue en trait plein et la partie à venir en pointillés.
 - [ ] **P27-C4** : Un joueur qui a acheté une couleur de trace la voit sur la partie parcourue.
 - [ ] **P27-C5** : Un joueur sans réseau regarde la carte, il voit la carte déjà chargée et le bandeau hors ligne, sans écran vide.
 

@@ -34,6 +34,13 @@ export function traceParcourue(points: PointTrace[], d: number): LonLat[] {
   return r.length >= 2 ? r : [r[0], r[0]];
 }
 
+/** Trace restant à faire depuis la distance `d` : commence là où `traceParcourue` finit. */
+export function traceAVenir(points: PointTrace[], d: number): LonLat[] {
+  const r: LonLat[] = [positionSurTrace(points, d)];
+  for (const q of points) if (q[3] > d) r.push([q[0], q[1]]);
+  return r.length >= 2 ? r : [r[0], r[0]];
+}
+
 export interface Instant {
   parcouruM: number;
   energie: number;

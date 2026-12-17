@@ -41,9 +41,10 @@ import { EcranReglages } from "./src/Reglages";
 import { EcranConnexion, EcranSuppression } from "./src/Compte";
 import { BarreOnglets, Bouton, Feuille, Jauges, Lien, type Onglet } from "./src/ui";
 import { C, F, R, T } from "./src/theme";
-import { finChronologie, formatDuree, formatHeure, formatKm, formatKmEntiers, formatVitesse, instant, messageHorsLigne, positionAnonyme, positionSurTrace, reglerUnites, traceParcourue } from "./src/trace";
+import { styleCarte } from "./src/styleCarte";
+import { finChronologie, formatDuree, formatHeure, formatKm, formatKmEntiers, formatVitesse, instant, messageHorsLigne, positionAnonyme, positionSurTrace, reglerUnites, traceAVenir, traceParcourue } from "./src/trace";
 
-const STYLE_CARTE = "https://tiles.openfreemap.org/styles/liberty";
+const STYLE_CARTE = styleCarte();
 const STATUTS: Record<string, string> = {
   roule: "roule",
   fringale: "fringale",
@@ -463,6 +464,7 @@ function Jeu() {
   const gainRecent = vue.gains.find((g) => Date.parse(vue.maintenant) - Date.parse(g.t) <= GAIN_AFFICHE_MS) ?? null;
   const traceEtape = etape ? etape.points.map((q) => [q[0], q[1]]) : null;
   const parcourue = etape && ici.inst ? traceParcourue(etape.points, ici.inst.parcouruM) : null;
+  const aVenir = etape && ici.inst ? traceAVenir(etape.points, ici.inst.parcouruM) : traceEtape;
   const villesFiltrees = (villes ?? []).filter((v) => v.nom.toLowerCase().includes(filtre.trim().toLowerCase()));
 
   // Centrage demandé depuis le volet Amis : la carte s'ouvre sur l'ami, sa fiche ouverte.
@@ -497,12 +499,12 @@ function Jeu() {
               })),
             }}
           >
-            <Layer id="villes-points" type="circle" paint={{ "circle-radius": 4, "circle-color": "#1f6feb", "circle-stroke-color": "#fff", "circle-stroke-width": 1 }} />
+            <Layer id="villes-points" type="circle" paint={{ "circle-radius": 4, "circle-color": C.info, "circle-stroke-color": C.nuit, "circle-stroke-width": 1.5 }} />
             <Layer
               id="villes-noms"
               type="symbol"
               layout={{ "text-field": ["get", "nom"], "text-font": ["Noto Sans Regular"], "text-size": 11, "text-offset": [0, 1.1], "text-anchor": "top" }}
-              paint={{ "text-color": "#1f2328", "text-halo-color": "#fff", "text-halo-width": 1.2 }}
+              paint={{ "text-color": C.texte, "text-halo-color": C.nuit, "text-halo-width": 1.4 }}
             />
           </GeoJSONSource>
         )}
@@ -514,22 +516,44 @@ function Jeu() {
               features: vue.file.map((f) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: f.points.map((q) => [q[0], q[1]]) } })),
             }}
           >
-            <Layer id="file-ligne" type="line" paint={{ "line-color": "#8250df", "line-width": 3, "line-dasharray": [1, 2], "line-opacity": 0.8 }} />
+            <Layer id="file-ligne" type="line" paint={{ "line-color": C.texte2, "line-width": 2, "line-dasharray": [1, 2.5], "line-opacity": 0.6 }} layout={{ "line-cap": "round" }} />
           </GeoJSONSource>
         )}
         {apercu && variante && (
           <GeoJSONSource id="apercu" data={{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: variante.points.map((q) => [q[0], q[1]]) } }}>
-            <Layer id="apercu-ligne" type="line" paint={{ "line-color": "#f08c00", "line-width": 4, "line-opacity": 0.9 }} layout={{ "line-cap": "round", "line-join": "round" }} />
+            <Layer id="apercu-ligne" type="line" paint={{ "line-color": C.info, "line-width": 4, "line-opacity": 0.95 }} layout={{ "line-cap": "round", "line-join": "round" }} />
           </GeoJSONSource>
         )}
-        {traceEtape && !apercu && (
-          <GeoJSONSource id="etape" data={{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: traceEtape } }}>
-            <Layer id="etape-ligne" type="line" paint={{ "line-color": "#8c959f", "line-width": 4, "line-dasharray": [1, 1.5] }} />
+        {aVenir && !apercu && (
+          <GeoJSONSource id="etape" data={{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: aVenir } }}>
+            <Layer id="etape-ligne" type="line" paint={{ "line-color": C.texte, "line-width": 2.5, "line-opacity": 0.85, "line-dasharray": [1.5, 1.5] }} layout={{ "line-cap": "round" }} />
           </GeoJSONSource>
         )}
         {parcourue && !apercu && (
           <GeoJSONSource id="parcourue" data={{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: parcourue } }}>
-            <Layer id="parcourue-ligne" type="line" paint={{ "line-color": vue.joueur.apparence.trace ?? "#d1242f", "line-width": 5 }} layout={{ "line-cap": "round", "line-join": "round" }} />
+            <Layer id="parcourue-ligne" type="line" paint={{ "line-color": vue.joueur.apparence.trace ?? C.turquoise, "line-width": 5 }} layout={{ "line-cap": "round", "line-join": "round" }} />
+          </GeoJSONSource>
+        )}
+        {etape && !apercu && etape.cols.length > 0 && (
+          // Cols de l'étape : nom et altitude au sommet, au-dessus de la photo comme du vectoriel.
+          <GeoJSONSource
+            id="cols"
+            data={{
+              type: "FeatureCollection",
+              features: etape.cols.map((c) => ({
+                type: "Feature" as const,
+                properties: { nom: `${c.nom} · ${Math.round(c.altitude)} m` },
+                geometry: { type: "Point" as const, coordinates: positionSurTrace(etape.points, c.sommetM) },
+              })),
+            }}
+          >
+            <Layer id="cols-point" type="circle" paint={{ "circle-radius": 4, "circle-color": C.texte, "circle-stroke-color": C.nuit, "circle-stroke-width": 1.5 }} />
+            <Layer
+              id="cols-nom"
+              type="symbol"
+              layout={{ "text-field": ["get", "nom"], "text-font": ["Noto Sans Regular"], "text-size": 12, "text-offset": [0, 1], "text-anchor": "top" }}
+              paint={{ "text-color": C.texte, "text-halo-color": C.nuit, "text-halo-width": 1.6 }}
+            />
           </GeoJSONSource>
         )}
         {etape && !apercu && vue.alertes.some((a) => a.parcouruM !== null) && (
@@ -545,12 +569,12 @@ function Jeu() {
               ),
             }}
           >
-            <Layer id="alertes-point" type="circle" paint={{ "circle-radius": 9, "circle-color": "#d1242f", "circle-stroke-color": "#fff", "circle-stroke-width": 2 }} />
+            <Layer id="alertes-point" type="circle" paint={{ "circle-radius": 9, "circle-color": C.corail, "circle-stroke-color": C.nuit, "circle-stroke-width": 2 }} />
             <Layer
               id="alertes-nom"
               type="symbol"
               layout={{ "text-field": ["get", "nom"], "text-font": ["Noto Sans Regular"], "text-size": 12, "text-offset": [0, 1.3], "text-anchor": "top", "text-allow-overlap": true }}
-              paint={{ "text-color": "#d1242f", "text-halo-color": "#fff", "text-halo-width": 1.5 }}
+              paint={{ "text-color": C.corail, "text-halo-color": C.nuit, "text-halo-width": 1.5 }}
             />
           </GeoJSONSource>
         )}
@@ -571,7 +595,8 @@ function Jeu() {
             setCycliste(peloton.find((c) => c.cle === cle) ?? null);
           }}
         >
-          <Layer id="peloton-point" type="circle" paint={{ "circle-radius": 6, "circle-color": "#8c959f", "circle-stroke-color": "#fff", "circle-stroke-width": 1.5 }} />
+          {/* Peloton anonyme : pas de couleur transmise par le serveur, un point neutre. */}
+          <Layer id="peloton-point" type="circle" paint={{ "circle-radius": 5, "circle-color": C.texte3, "circle-stroke-color": C.nuit, "circle-stroke-width": 1.5 }} />
         </GeoJSONSource>
         <GeoJSONSource
           id="connus"
@@ -595,8 +620,8 @@ function Jeu() {
             paint={{
               "circle-radius": 7,
               "circle-color": ["get", "couleur"],
-              // Amis : contour sombre ; rivaux de ligue : contour blanc.
-              "circle-stroke-color": ["case", ["get", "ami"], "#1f2328", "#ffffff"],
+              // Amis : contour clair ; rivaux de ligue : contour sombre. Le turquoise reste à ton coureur.
+              "circle-stroke-color": ["case", ["get", "ami"], C.texte, C.nuit],
               "circle-stroke-width": 2,
             }}
           />
@@ -604,7 +629,7 @@ function Jeu() {
             id="connus-pseudo"
             type="symbol"
             layout={{ "text-field": ["get", "pseudo"], "text-font": ["Noto Sans Regular"], "text-size": 12, "text-offset": [0, 1.1], "text-anchor": "top", "text-allow-overlap": true }}
-            paint={{ "text-color": "#1f2328", "text-halo-color": "#ffffff", "text-halo-width": 1.5 }}
+            paint={{ "text-color": C.texte, "text-halo-color": C.nuit, "text-halo-width": 1.5 }}
           />
         </GeoJSONSource>
         <GeoJSONSource id="coureur" data={{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: ici.pos } }}>
@@ -612,7 +637,7 @@ function Jeu() {
           <Layer
             id="coureur-point"
             type="circle"
-            paint={{ "circle-radius": 7, "circle-color": vue.joueur.apparence.couleur, "circle-stroke-color": vue.joueur.apparence.casque ?? "#1f2328", "circle-stroke-width": 2 }}
+            paint={{ "circle-radius": 7, "circle-color": vue.joueur.apparence.couleur, "circle-stroke-color": C.turquoise, "circle-stroke-width": 3 }}
           />
         </GeoJSONSource>
       </Map>

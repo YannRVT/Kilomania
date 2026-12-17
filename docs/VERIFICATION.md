@@ -214,8 +214,13 @@
 | P26-C4 | Manger, Ravito, Nuit sans quitter la carte | contrôle sur iPhone ; actions serveur déjà couvertes (P3, P8) |
 | P26-C5 | Jauge turquoise / ambre sous 30 % / corail en fringale | tests/theme.test.ts (règle, invariant et contrastes 4,5:1) |
 | P26-C6 | Sans étape : appel à choisir sa prochaine étape | contrôle sur iPhone |
+| P27-C1 | France entière : carte sombre aux couleurs de l'app | tests/carte.test.ts (style valide pour MapLibre, fond nuit, pas de photo en vue large) ; rendu sur iPhone |
+| P27-C2 | Zoom sur le coureur : photo aérienne IGN, noms lisibles | tests/carte.test.ts (fondu 11,5 → 13, source IGN, noms au-dessus du voile) ; rendu sur iPhone |
+| P27-C3 | Parcouru en trait plein, à venir en pointillés | tests/carte.test.ts (les deux traces se rejoignent au coureur et couvrent toute l'étape) |
+| P27-C4 | Couleur de trace achetée sur la partie parcourue | e2e/p22-c1-c4-cosmetiques.test.ts (apparence.trace servie) ; rendu sur iPhone |
+| P27-C5 | Sans réseau : carte déjà chargée et bandeau hors ligne | tests/hors-ligne.test.ts (bandeau) ; cache des tuiles : contrôle sur iPhone |
 
-Couverture : 166/193 parcours (phases 1 à 26 ; phases 27 à 31 pas encore commencées) : 156 par tests automatiques ; P26-C1 à C4 et C6 à contrôler sur iPhone ; P25-C1 et P25-C4 par la commande de préparation ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
+Couverture : 171/193 parcours (phases 1 à 27 ; phases 28 à 31 pas encore commencées) : 159 par tests automatiques ; P26-C1 à C4 et C6, P27-C4 et C5 à contrôler sur iPhone ; P25-C1 et P25-C4 par la commande de préparation ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
 
 ## Parcours
 
