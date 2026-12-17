@@ -219,8 +219,14 @@
 | P27-C3 | Parcouru en trait plein, à venir en pointillés | tests/carte.test.ts (les deux traces se rejoignent au coureur et couvrent toute l'étape) |
 | P27-C4 | Couleur de trace achetée sur la partie parcourue | e2e/p22-c1-c4-cosmetiques.test.ts (apparence.trace servie) ; rendu sur iPhone |
 | P27-C5 | Sans réseau : carte déjà chargée et bandeau hors ligne | tests/hors-ligne.test.ts (bandeau) ; cache des tuiles : contrôle sur iPhone |
+| P28-C1 | Cycliste orienté selon la route, qui pédale | tests/coureur-carte.test.ts (cap du segment, rotation selon la carte, pédalage) ; rendu sur iPhone |
+| P28-C2 | Pause ou repos : pied à terre | tests/coureur-carte.test.ts (aspect par statut) |
+| P28-C3 | Nuit : sous une tente | tests/coureur-carte.test.ts (aspect par statut) |
+| P28-C4 | Fringale : halo corail | tests/coureur-carte.test.ts (aspect par statut) |
+| P28-C5 | Nouveau maillot ou casque : nouvelles couleurs | e2e/p22-c1-c4-cosmetiques.test.ts (apparence servie) ; rendu sur iPhone |
+| P28-C6 | « Réduire les animations » : immobile, toujours orienté | tests/coureur-carte.test.ts (pas de pédalage, cap inchangé) ; réglage système à essayer sur iPhone |
 
-Couverture : 171/193 parcours (phases 1 à 27 ; phases 28 à 31 pas encore commencées) : 159 par tests automatiques ; P26-C1 à C4 et C6, P27-C4 et C5 à contrôler sur iPhone ; P25-C1 et P25-C4 par la commande de préparation ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
+Couverture : 177/193 parcours (phases 1 à 28 ; phases 29 à 31 pas encore commencées) : 163 par tests automatiques ; P26-C1 à C4 et C6, P27-C4 et C5, P28-C1 et C5 à contrôler sur iPhone ; P25-C1 et P25-C4 par la commande de préparation ; P2-C9, P9-C2, P9-C3 et P10-C5 contrôlés à la main sur simulateur iPhone (6 décembre 2026).
 
 ## Parcours
 
