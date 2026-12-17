@@ -7,7 +7,7 @@ import { DMSans_600SemiBold } from "@expo-google-fonts/dm-sans/600SemiBold";
 import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 import { ChevronDown, ChevronUp, Moon, Settings, ShoppingBag, Utensils } from "lucide-react-native";
-import { Camera, GeoJSONSource, Layer, Map, type CameraRef } from "@maplibre/maplibre-react-native";
+import { Camera, GeoJSONSource, Layer, Map, Marker, type CameraRef } from "@maplibre/maplibre-react-native";
 import { StatusBar } from "expo-status-bar";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -42,6 +42,8 @@ import { EcranConnexion, EcranSuppression } from "./src/Compte";
 import { BarreOnglets, Bouton, Feuille, Jauges, Lien, type Onglet } from "./src/ui";
 import { C, F, R, T } from "./src/theme";
 import { styleCarte } from "./src/styleCarte";
+import { CoureurCarte, useReduireAnimations } from "./src/CoureurCarte";
+import { aspectCoureur, capSurTrace, enPictogramme, pedale, rotationEcran, ZOOM_PICTO } from "./src/reglesCoureur";
 import { finChronologie, formatDuree, formatHeure, formatKm, formatKmEntiers, formatVitesse, instant, messageHorsLigne, positionAnonyme, positionSurTrace, reglerUnites, traceAVenir, traceParcourue } from "./src/trace";
 
 const STYLE_CARTE = styleCarte();
@@ -151,6 +153,9 @@ function Jeu() {
   const [horsLigne, setHorsLigne] = useState(false);
   /** Zone visible de la carte (ouest, sud, est, nord) et cyclistes anonymes qui y roulent. */
   const [zone, setZone] = useState<[number, number, number, number] | null>(null);
+  /** Zoom et orientation de la carte : pictogramme ou point, et rotation du cycliste à l'écran. */
+  const [camera2, setCamera2] = useState({ zoom: 11, orientation: 0 });
+  const reduireAnimations = useReduireAnimations();
   /** Calque météo à 48 h, ouvert en touchant l'icône météo. */
   const [calqueActif, setCalqueActif] = useState(false);
   const calqueMeteo = useCalqueMeteo(calqueActif, zone);
@@ -464,6 +469,8 @@ function Jeu() {
   const gainRecent = vue.gains.find((g) => Date.parse(vue.maintenant) - Date.parse(g.t) <= GAIN_AFFICHE_MS) ?? null;
   const traceEtape = etape ? etape.points.map((q) => [q[0], q[1]]) : null;
   const parcourue = etape && ici.inst ? traceParcourue(etape.points, ici.inst.parcouruM) : null;
+  // Arrivé : pied à terre, même avant la réponse du serveur ; en route, le statut de l'instant affiché.
+  const aspect = aspectCoureur(arrive ? "arrive" : etape ? jauges.statut : vue.coureur.statut);
   const aVenir = etape && ici.inst ? traceAVenir(etape.points, ici.inst.parcouruM) : traceEtape;
   const villesFiltrees = (villes ?? []).filter((v) => v.nom.toLowerCase().includes(filtre.trim().toLowerCase()));
 
@@ -479,7 +486,10 @@ function Jeu() {
         mapStyle={STYLE_CARTE}
         attribution
         logo={false}
-        onRegionDidChange={(e) => setZone(e.nativeEvent.bounds)}
+        onRegionDidChange={(e) => {
+          setZone(e.nativeEvent.bounds);
+          setCamera2({ zoom: e.nativeEvent.zoom, orientation: e.nativeEvent.bearing });
+        }}
         onPress={() => setCycliste(null)}
         onLongPress={(e) => {
           if (panneau === "villes" || panneau === "apercu") void demanderApercu({ lon: e.nativeEvent.lngLat[0], lat: e.nativeEvent.lngLat[1] });
@@ -632,14 +642,26 @@ function Jeu() {
             paint={{ "text-color": C.texte, "text-halo-color": C.nuit, "text-halo-width": 1.5 }}
           />
         </GeoJSONSource>
+        {/* Vue large : un point au contour turquoise ; zoom serré : le pictogramme (Marker ci-dessous). */}
         <GeoJSONSource id="coureur" data={{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: ici.pos } }}>
-          <Layer id="coureur-halo" type="circle" paint={{ "circle-radius": 14, "circle-color": vue.joueur.apparence.couleur, "circle-opacity": 0.25 }} />
           <Layer
             id="coureur-point"
             type="circle"
-            paint={{ "circle-radius": 7, "circle-color": vue.joueur.apparence.couleur, "circle-stroke-color": C.turquoise, "circle-stroke-width": 3 }}
+            maxzoom={ZOOM_PICTO}
+            paint={{ "circle-radius": 7, "circle-color": vue.joueur.apparence.couleur, "circle-stroke-color": jauges.statut === "fringale" ? C.corail : C.turquoise, "circle-stroke-width": 3 }}
           />
         </GeoJSONSource>
+        {enPictogramme(camera2.zoom) && (
+          <Marker id="coureur-picto" lngLat={ici.pos} anchor="center">
+            <CoureurCarte
+              aspect={aspect}
+              maillot={vue.joueur.apparence.couleur}
+              casque={vue.joueur.apparence.casque ?? "#EAF6F4"}
+              rotation={rotationEcran(etape && ici.inst ? capSurTrace(etape.points, ici.inst.parcouruM) : 0, camera2.orientation)}
+              pedale={pedale(aspect, reduireAnimations)}
+            />
+          </Marker>
+        )}
       </Map>
 
       <SafeAreaView edges={["top"]} style={styles.bandeau} pointerEvents="box-none">

@@ -795,11 +795,11 @@ Le coureur devient un pictogramme de cycliste vu du dessus, orienté selon le ca
 ### Critères d'acceptation
 
 - [ ] **P28-C1** : Un joueur dont le coureur roule zoome sur lui, il voit un cycliste orienté dans le sens de la route, qui pédale.
-- [ ] **P28-C2** : Un joueur dont le coureur est en pause ou au repos le voit pied à terre.
-- [ ] **P28-C3** : Un joueur dont le coureur dort la nuit le voit sous une tente.
-- [ ] **P28-C4** : Un joueur dont le coureur est en fringale voit un halo corail autour de lui.
+- [x] **P28-C2** : Un joueur dont le coureur est en pause ou au repos le voit pied à terre.
+- [x] **P28-C3** : Un joueur dont le coureur dort la nuit le voit sous une tente.
+- [x] **P28-C4** : Un joueur dont le coureur est en fringale voit un halo corail autour de lui.
 - [ ] **P28-C5** : Un joueur qui change de maillot ou de casque voit son cycliste avec les nouvelles couleurs.
-- [ ] **P28-C6** : Un joueur qui a activé « Réduire les animations » voit son cycliste immobile, toujours orienté.
+- [x] **P28-C6** : Un joueur qui a activé « Réduire les animations » voit son cycliste immobile, toujours orienté.
 
 ### Invariants
 
