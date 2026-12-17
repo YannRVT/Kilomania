@@ -44,6 +44,8 @@ import { C, F, R, T } from "./src/theme";
 import { styleCarte } from "./src/styleCarte";
 import { CoureurCarte, useReduireAnimations } from "./src/CoureurCarte";
 import { VueCoureur } from "./src/VueCoureur";
+import { CarteCelebration, useCelebration } from "./src/Celebration";
+import type { VueLigue } from "../serveur/ligues";
 import { heureLocale, scene } from "./src/scene";
 import { aspectCoureur, capSurTrace, enPictogramme, pedale, rotationEcran, ZOOM_PICTO } from "./src/reglesCoureur";
 import { finChronologie, formatDuree, formatHeure, formatKm, formatKmEntiers, formatVitesse, instant, messageHorsLigne, positionAnonyme, positionSurTrace, reglerUnites, traceAVenir, traceParcourue } from "./src/trace";
@@ -160,6 +162,13 @@ function Jeu() {
   const reduireAnimations = useReduireAnimations();
   /** Bascule de l'onglet Carte : la carte, ou la scène où l'on voit son coureur de dos. */
   const [vueCoureur, setVueCoureur] = useState(false);
+  /** Ligue, lue une fois par ouverture de l'app pour célébrer une montée (null : indisponible). */
+  const [ligue, setLigue] = useState<VueLigue | null | undefined>(undefined);
+  const vueChargee = vue !== null;
+  useEffect(() => {
+    if (vueChargee && ligue === undefined) api.ligue().then(setLigue, () => setLigue(null));
+  }, [vueChargee, ligue]);
+  const { celebration, fini: celebrationFinie } = useCelebration(vue?.gains ?? null, ligue);
   /** Calque météo à 48 h, ouvert en touchant l'icône météo. */
   const [calqueActif, setCalqueActif] = useState(false);
   const calqueMeteo = useCalqueMeteo(calqueActif, zone);
@@ -1008,6 +1017,7 @@ function Jeu() {
       </View>
       </View>
       <BarreOnglets actif={onglet} onChange={changerOnglet} />
+      {celebration && onglet === "carte" && !feuille && <CarteCelebration c={celebration} reduireAnimations={reduireAnimations} onFini={celebrationFinie} />}
       {feuille && (
         <Feuille titre={feuille === "ravito" ? "Ravito" : "Nuit"} onFermer={() => setFeuille(null)}>
           {feuille === "ravito" ? <EcranRavito vue={vue} jauges={jauges} onVue={setVue} /> : <EcranNuit vue={vue} onVue={setVue} />}
