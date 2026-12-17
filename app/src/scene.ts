@@ -113,3 +113,22 @@ export function scene(e: EntreeScene): Scene {
 
 /** Heure locale du coureur (minutes depuis minuit) à l'instant `t` (ms), selon son décalage horaire. */
 export const heureLocale = (tMs: number, decalageHoraireMin: number) => (((Math.floor(tMs / 60_000) + decalageHoraireMin) % 1440) + 1440) % 1440;
+
+/** Dimensions du dessin de la scène (unités du SVG) et bande où se trouve le coureur (casque → roue). */
+export const DESSIN = { largeur: 400, hauteur: 700, coureurHaut: 440, coureurBas: 660 } as const;
+
+/**
+ * Fenêtre du dessin à montrer dans une zone de `w` × `h` points, sans déformer : calée en bas (la route et le
+ * coureur au-dessus du panneau), coupée sur les côtés si la zone est étroite, et jamais plus basse que la bande
+ * du coureur — quand la place manque, la fenêtre s'élargit au lieu de lui couper la tête.
+ */
+export function cadrageScene(w: number, h: number): { x: number; y: number; largeur: number; hauteur: number } {
+  const { largeur: L, hauteur: H, coureurHaut } = DESSIN;
+  if (w <= 0 || h <= 0) return { x: 0, y: 0, largeur: L, hauteur: H };
+  const ratio = h / w;
+  let vbL: number = L;
+  let vbH = L * ratio;
+  if (vbH > H) [vbH, vbL] = [H, H / ratio];
+  if (vbH < H - coureurHaut) [vbH, vbL] = [H - coureurHaut, (H - coureurHaut) / ratio];
+  return { x: (L - vbL) / 2, y: H - vbH, largeur: vbL, hauteur: vbH };
+}

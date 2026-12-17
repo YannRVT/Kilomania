@@ -126,6 +126,9 @@ function Jeu() {
   const [feuille, setFeuille] = useState<"ravito" | "nuit" | null>(null);
   /** Panneau du bas déplié (étape, profil, file) ou replié (statut, jauges, actions). */
   const [deplie, setDeplie] = useState(false);
+  /** Hauteur réelle du panneau du bas : la vue coureur s'arrête au-dessus pour qu'il ne cache pas le cycliste. */
+  const [hauteurPanneau, setHauteurPanneau] = useState(0);
+  const [hauteurBandeau, setHauteurBandeau] = useState(0);
   /** Choix Gel / Barre ouvert sous « Manger ». */
   const [choixManger, setChoixManger] = useState(false);
   const tirette = useMemo(
@@ -693,11 +696,11 @@ function Jeu() {
       {/* La carte reste montée sous la scène : on y revient au même endroit et au même zoom. */}
       {laScene && (
         <View style={StyleSheet.absoluteFill}>
-          <VueCoureur s={laScene} maillot={vue.joueur.apparence.couleur} casque={vue.joueur.apparence.casque ?? C.texte} reduireAnimations={reduireAnimations} />
+          <VueCoureur s={laScene} maillot={vue.joueur.apparence.couleur} casque={vue.joueur.apparence.casque ?? C.texte} reduireAnimations={reduireAnimations} hautMasque={hauteurBandeau} basMasque={hauteurPanneau} />
         </View>
       )}
 
-      <SafeAreaView edges={["top"]} style={styles.bandeau} pointerEvents="box-none">
+      <SafeAreaView edges={["top"]} style={styles.bandeau} pointerEvents="box-none" onLayout={(e) => setHauteurBandeau(Math.round(e.nativeEvent.layout.height))}>
         <View style={styles.bandeauRangee} pointerEvents="box-none">
           <View style={styles.pastille}>
             <Text style={styles.pastilleTexte} numberOfLines={1}>
@@ -739,7 +742,7 @@ function Jeu() {
         )}
       </SafeAreaView>
 
-      <View style={styles.panneau}>
+      <View style={styles.panneau} onLayout={(e) => setHauteurPanneau(Math.round(e.nativeEvent.layout.height) + 8)}>
         <View {...tirette.panHandlers}>
           <Pressable
             accessibilityRole="button"

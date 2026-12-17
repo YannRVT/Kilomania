@@ -1,7 +1,7 @@
 // Vue coureur (phase 29) : la scène ne dépend que de l'état du coureur.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { colEnVue, heureLocale, moment, penteDevant, scene, terrain, ventRessenti, type EntreeScene } from "../app/src/scene.ts";
+import { cadrageScene, colEnVue, DESSIN, heureLocale, moment, penteDevant, scene, terrain, ventRessenti, type EntreeScene } from "../app/src/scene.ts";
 import type { ColEtape, PointTrace } from "../serveur/routage.ts";
 
 // Étape : 2 km de plat à 200 m, puis 3 km de montée à 6 % jusqu'au col (380 m), puis 1 km de descente.
@@ -82,4 +82,17 @@ test("invariant : même état, même scène (et l'entrée n'est pas modifiée)",
     }
   }
   assert.deepEqual(base, copie);
+});
+
+test("cadrage : le coureur est entier au-dessus du panneau, quelle que soit la place laissée", () => {
+  // Zones d'écran (pt) : plein écran, panneau replié, panneau déplié, très peu de place, écran large.
+  for (const [w, h] of [[390, 844], [390, 400], [390, 206], [390, 90], [430, 300], [1024, 600]]) {
+    const c = cadrageScene(w, h);
+    assert.ok(Math.abs(c.largeur / c.hauteur - w / h) < 1e-9, `pas de déformation (${w}×${h})`);
+    assert.ok(c.y <= DESSIN.coureurHaut && c.y + c.hauteur >= DESSIN.coureurBas, `coureur entier (${w}×${h})`);
+    assert.equal(c.y + c.hauteur, DESSIN.hauteur, "calé en bas");
+    assert.ok(Math.abs(c.x + c.largeur / 2 - DESSIN.largeur / 2) < 1e-9, "centré");
+  }
+  // Assez de place : rien d'élargi, on remplit la largeur du dessin (ou moins) sans vide sur les côtés.
+  assert.ok(cadrageScene(390, 400).largeur <= DESSIN.largeur);
 });
